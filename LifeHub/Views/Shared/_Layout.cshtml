@@ -36,6 +36,7 @@
             new[] { "Finance", "Tài chính", "Finance", "finance", "₫" },
             new[] { "Goal", "Mục tiêu", "Goal", "goal", "◎" },
             new[] { "Habit", "Thói quen", "Habit", "habit", "↻" },
+            new[] { "Knowledge", "Kiến thức & tài liệu", "Knowledge", "knowledge", "▧" },
             new[] { "Lifestyle", "Sinh hoạt cá nhân", "Lifestyle", "lifestyle", "♡" }
         }),
 
@@ -73,7 +74,8 @@
         ["Time"] = new List<string[]> {
             new[] { "TimeOverview", "Tổng quan thời gian" },
             new[] { "Calendar", "Lịch cá nhân" },
-            new[] { "CombinedCalendar", "Lịch tổng hợp" }
+            new[] { "Events", "Sự kiện" },
+            new[] { "Pomodoro", "Pomodoro" }
         },
 
         ["Finance"] = new List<string[]> {
@@ -95,15 +97,9 @@
         ["Habit"] = new List<string[]> {
             new[] { "HabitOverview", "Tổng quan thói quen" },
             new[] { "HabitList", "Danh sách thói quen" },
-            new[] { "Category", "Danh mục" },
-            new[] { "Habittatistics", "Thống kê" }
-        },
-
-        ["Knowledge"] = new List<string[]> {
-            new[] { "KnowledgeOverview", "Tổng quan kiến thức" },
-            new[] { "NoteList", "Danh sách ghi chú" },
-            new[] { "NoteCategory", "Danh mục ghi chú" },
-            new[] { "Document", "Tài liệu" }
+            new[] { "HabitTracking", "Check-in" },
+            new[] { "HabitStreak", "Chuỗi duy trì" },
+            new[] { "HabitStatistics", "Thống kê" }
         },
 
         ["Lifestyle"] = new List<string[]> {
@@ -227,6 +223,7 @@
                                             "Category" => "Category",
                                             "Wallet" => "Wallet",
                                             "SavingGoal" => "SavingGoal",
+                                            "TaskList" or "TaskCategory" => "Task",
 
                                             "Semester" or "Course" or "Schedule"
                                             or "Assignment" or "Grade" or "StudyDocument"
@@ -240,9 +237,14 @@
                                             "GoalOverview" or "HabitOverview"
                                             or "TimeOverview" => "Index",
 
+                                            "TaskList" => "Task",
+                                            "TaskCategory" => "Category",
+                                            "ProjectList" => "All",
+
                                             // PHÂN HỆ TIME
                                             "Calendar" => "Calendar",
-                                            "CombinedCalendar" => "CombinedCalendar",
+                                            "Events" => "Events",
+                                            "Pomodoro" => "Pomodoro",
 
                                             // PHÂN HỆ GOAL
                                             "GoalList" => "GoalList",

@@ -32,30 +32,28 @@ namespace LifeHub.Controllers
         }
 
         [HttpGet]
-        public IActionResult Create() => View("~/Views/Finance/Wallet/Create.cshtml");
+        public IActionResult Create() => RedirectToAction(nameof(Index));
 
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
             var userId=User.GetUserId(); var wallet=await _context.Wallets.AsNoTracking().FirstOrDefaultAsync(w=>w.Id==id&&w.UserId==userId);
             if(wallet==null)return NotFound();
-            ViewBag.Id=wallet.Id; ViewBag.Name=wallet.Name; ViewBag.Kind=wallet.WalletType; ViewBag.Color=wallet.Color;
-            return View("~/Views/Finance/Wallet/Edit.cshtml");
+            return RedirectToAction(nameof(Index));
         }
 
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
             var userId=User.GetUserId(); var wallet=await _context.Wallets.AsNoTracking().FirstOrDefaultAsync(w=>w.Id==id&&w.UserId==userId);
-            if(wallet==null)return NotFound(); ViewBag.Id=wallet.Id; ViewBag.Name=wallet.Name;
-            return View("~/Views/Finance/Wallet/Delete.cshtml");
+            if(wallet==null)return NotFound();
+            return RedirectToAction(nameof(Index));
         }
 
         [HttpGet]
         public async Task<IActionResult> Transfer()
         {
-            await PopulateWalletOptionsAsync(User.GetUserId());
-            return View("~/Views/Finance/Wallet/Transfer.cshtml");
+            return RedirectToAction(nameof(Index));
         }
 
         // POST /Wallet/Create
@@ -64,7 +62,7 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> Create(SaveWalletInput input)
         {
             input.Name=input.Name?.Trim()??"";
-            if(!ModelState.IsValid||!AllowedKind(input.Kind)){ModelState.AddModelError(nameof(input.Kind),"Loại ví không hợp lệ.");return View("~/Views/Finance/Wallet/Create.cshtml",input);}
+            if(!ModelState.IsValid||!AllowedKind(input.Kind)){TempData["ErrorMessage"]="Thông tin ví không hợp lệ. Hãy kiểm tra tên, loại ví, số dư ban đầu và màu.";return RedirectToAction(nameof(Index));}
             var userId=User.GetUserId();
             _context.Wallets.Add(new Wallet {UserId=userId,Name=input.Name,WalletType=input.Kind,Currency="VND",Color=ValidColor(input.Color)?input.Color:"#e11d48",InitialBalance=input.OpeningBalance,IsActive=true,CreatedAt=DateTime.Now});
             await _context.SaveChangesAsync(); TempData["SuccessMessage"]="Đã tạo ví."; return RedirectToAction(nameof(Index));
@@ -76,7 +74,7 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> Edit(SaveWalletInput input)
         {
             var userId=User.GetUserId(); input.Name=input.Name?.Trim()??"";
-            if(!ModelState.IsValid||!AllowedKind(input.Kind)||!ValidColor(input.Color)){ModelState.AddModelError(string.Empty,"Thông tin ví không hợp lệ.");ViewBag.Id=input.Id;ViewBag.Name=input.Name;ViewBag.Kind=input.Kind;ViewBag.Color=input.Color;return View("~/Views/Finance/Wallet/Edit.cshtml",input);}
+            if(!ModelState.IsValid||!AllowedKind(input.Kind)||!ValidColor(input.Color)){TempData["ErrorMessage"]="Thông tin chỉnh sửa ví không hợp lệ.";return RedirectToAction(nameof(Index));}
             var wallet=await _context.Wallets.FirstOrDefaultAsync(w=>w.Id==input.Id&&w.UserId==userId); if(wallet==null)return NotFound();
             wallet.Name=input.Name; wallet.WalletType=input.Kind; wallet.Color=input.Color; await _context.SaveChangesAsync();
             TempData["SuccessMessage"]="Đã cập nhật ví."; return RedirectToAction(nameof(Index));
@@ -100,18 +98,17 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> Transfer(TransferInput input)
         {
             var userId=User.GetUserId();
-            if(!ModelState.IsValid||input.FromWalletId==input.ToWalletId){ModelState.AddModelError(string.Empty,"Hãy chọn hai ví khác nhau và số tiền hợp lệ.");await PopulateWalletOptionsAsync(userId);return View("~/Views/Finance/Wallet/Transfer.cshtml",input);}
+            if(!ModelState.IsValid||input.FromWalletId==input.ToWalletId){TempData["ErrorMessage"]="Hãy chọn hai ví khác nhau và nhập số tiền hợp lệ.";return RedirectToAction(nameof(Index));}
             await using var dbTransaction=await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var wallets=await _context.Wallets.Where(w=>w.UserId==userId&&w.IsActive&&(w.Id==input.FromWalletId||w.Id==input.ToWalletId)).OrderBy(w=>w.Id).ToListAsync();
             var source=wallets.FirstOrDefault(w=>w.Id==input.FromWalletId); var target=wallets.FirstOrDefault(w=>w.Id==input.ToWalletId);
             if(source==null||target==null||source.Currency!=target.Currency||source.InitialBalance<input.Amount)
-            {await dbTransaction.RollbackAsync();ModelState.AddModelError(string.Empty,"Không thể chuyển tiền. Hãy kiểm tra quyền sở hữu, tiền tệ và số dư.");await PopulateWalletOptionsAsync(userId);return View("~/Views/Finance/Wallet/Transfer.cshtml",input);}
+            {await dbTransaction.RollbackAsync();TempData["ErrorMessage"]="Không thể chuyển tiền. Hãy kiểm tra quyền sở hữu, tiền tệ và số dư ví nguồn.";return RedirectToAction(nameof(Index));}
             source.InitialBalance-=input.Amount; target.InitialBalance+=input.Amount;
             _context.Transactions.Add(new Transaction {UserId=userId,WalletId=source.Id,ToWalletId=target.Id,TransactionType="Transfer",Amount=input.Amount,TransactionDate=DateOnly.FromDateTime(DateTime.Today),Note=input.Note?.Trim(),CreatedAt=DateTime.Now});
             await _context.SaveChangesAsync(); await dbTransaction.CommitAsync(); TempData["SuccessMessage"]="Đã chuyển tiền."; return RedirectToAction(nameof(Index));
         }
 
-        private async Task PopulateWalletOptionsAsync(int userId)=>ViewBag.Wallets=await _context.Wallets.AsNoTracking().Where(w=>w.UserId==userId&&w.IsActive).OrderBy(w=>w.Name).Select(w=>new WalletOption{Id=w.Id,Name=w.Name,Balance=w.InitialBalance}).ToListAsync();
         private static bool AllowedKind(string? kind)=>kind is "cash" or "bank" or "ewallet" or "savings";
         private static bool ValidColor(string? color)=>color is {Length:7}&&color[0]=='#'&&color.Skip(1).All(Uri.IsHexDigit);
     }

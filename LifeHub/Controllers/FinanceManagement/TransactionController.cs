@@ -321,9 +321,7 @@ public class TransactionController : Controller
     [HttpGet]
     public async Task<IActionResult> Create()
     {
-        var model = new TransactionCreateViewModel();
-        await PopulateCreateOptionsAsync(User.GetUserId());
-        return View("~/Views/Finance/Transaction/Create.cshtml", model);
+        return RedirectToAction(nameof(Index));
     }
 
     // POST: /Transaction/Create
@@ -337,58 +335,52 @@ public class TransactionController : Controller
         await TryUpdateModelAsync(model, prefix ? "CreateTransaction" : string.Empty);
         if (!ModelState.IsValid)
         {
-            await PopulateCreateOptionsAsync(userId);
-            return View("~/Views/Finance/Transaction/Create.cshtml", model);
+            TempData["ErrorMessage"] = "Thông tin giao dịch chưa hợp lệ. Hãy kiểm tra loại giao dịch, ví, số tiền và ngày.";
+            return RedirectToCreateReturn(form["ReturnTo"]);
         }
         var transaction = await _transactionService.CreateAsync(userId, model.TransactionType, model.WalletId,
             model.ToWalletId, model.CategoryId, model.SavingsGoalId, model.Amount, model.TransactionDate, model.Note);
         if (transaction == null)
         {
             ModelState.AddModelError(string.Empty, "Không thể lưu giao dịch. Hãy kiểm tra ví, danh mục, số dư và dữ liệu.");
-            await PopulateCreateOptionsAsync(userId);
-            return View("~/Views/Finance/Transaction/Create.cshtml", model);
+            TempData["ErrorMessage"] = "Không thể lưu giao dịch. Hãy kiểm tra ví, danh mục, số dư và dữ liệu.";
+            return RedirectToCreateReturn(form["ReturnTo"]);
         }
         TempData["SuccessMessage"] = "Đã lưu giao dịch.";
         return RedirectToAction("Index", "Finance");
     }
 
-    private async Task PopulateCreateOptionsAsync(int userId)
-    {
-        ViewBag.Wallets = await _context.Wallets.AsNoTracking().Where(w => w.UserId == userId && w.IsActive)
-            .OrderBy(w => w.Name).Select(w => new { w.Id, w.Name, Balance = w.InitialBalance }).ToListAsync();
-        ViewBag.Categories = await _context.Categories.AsNoTracking().Where(c => c.UserId == null || c.UserId == userId)
-            .OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.Type }).ToListAsync();
-        ViewBag.SavingsGoals = await _context.SavingsGoals.AsNoTracking().Where(g => g.UserId == userId && !g.IsAchieved)
-            .OrderBy(g => g.Title).Select(g => new { g.Id, Name = g.Title }).ToListAsync();
-    }
+    private IActionResult RedirectToCreateReturn(string? returnTo) =>
+        string.Equals(returnTo, "list", StringComparison.OrdinalIgnoreCase)
+            ? RedirectToAction(nameof(Index))
+            : RedirectToAction("Index", "Finance");
 
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
         var userId=User.GetUserId();var tx=await _context.Transactions.AsNoTracking().FirstOrDefaultAsync(t=>t.Id==id&&t.UserId==userId);
         if(tx==null||tx.TransactionType=="Transfer")return NotFound();
-        await PopulateCreateOptionsAsync(userId);FillEditViewBag(tx);
-        return View("~/Views/Finance/Transaction/Edit.cshtml");
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(SaveTransactionInput input)
+    public async Task<IActionResult> Edit(SaveTransactionInput input, string? ReturnTo)
     {
         var userId=User.GetUserId();
         if(!ModelState.IsValid||input.Amount<=0||input.Type is not ("income" or "expense" or "Income" or "Expense"))
-        {await PopulateCreateOptionsAsync(userId);FillEditViewBag(input);return View("~/Views/Finance/Transaction/Edit.cshtml");}
+        {TempData["ErrorMessage"]="Thông tin chỉnh sửa giao dịch không hợp lệ. Hãy kiểm tra tên, loại, ví, số tiền và ngày.";return RedirectToCreateReturn(ReturnTo);}
         input.Type=input.Type.Equals("income",StringComparison.OrdinalIgnoreCase)?"Income":"Expense";
         if(!await _transactionService.UpdateAsync(userId,input))
-        {ModelState.AddModelError(string.Empty,"Không thể cập nhật giao dịch. Hãy kiểm tra quyền sở hữu, danh mục và số dư.");await PopulateCreateOptionsAsync(userId);FillEditViewBag(input);return View("~/Views/Finance/Transaction/Edit.cshtml");}
-        TempData["SuccessMessage"]="Đã cập nhật giao dịch.";return RedirectToAction(nameof(Index));
+        {TempData["ErrorMessage"]="Không thể cập nhật giao dịch. Hãy kiểm tra quyền sở hữu, danh mục và số dư.";return RedirectToCreateReturn(ReturnTo);}
+        TempData["SuccessMessage"]="Đã cập nhật giao dịch.";return RedirectToCreateReturn(ReturnTo);
     }
 
     [HttpGet]
     public async Task<IActionResult> Delete(int id)
     {
         var userId=User.GetUserId();var tx=await _context.Transactions.AsNoTracking().FirstOrDefaultAsync(t=>t.Id==id&&t.UserId==userId);if(tx==null)return NotFound();
-        ViewBag.Id=tx.Id;ViewBag.Name=tx.Note??"Giao dịch";return View("~/Views/Finance/Transaction/Delete.cshtml");
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
@@ -399,9 +391,5 @@ public class TransactionController : Controller
         TempData["SuccessMessage"]="Đã xóa giao dịch và cân đối lại số dư.";return RedirectToAction(nameof(Index));
     }
 
-    private void FillEditViewBag(Transaction tx)
-    {ViewBag.Id=tx.Id;ViewBag.Name=tx.Note??"";ViewBag.Type=tx.TransactionType.ToLowerInvariant();ViewBag.CategoryId=tx.CategoryId;ViewBag.WalletId=tx.WalletId;ViewBag.Amount=tx.Amount;ViewBag.Date=tx.TransactionDate.ToString("yyyy-MM-dd");}
-    private void FillEditViewBag(SaveTransactionInput input)
-    {ViewBag.Id=input.Id;ViewBag.Name=input.Name;ViewBag.Type=input.Type;ViewBag.CategoryId=input.CategoryId;ViewBag.WalletId=input.WalletId;ViewBag.Amount=input.Amount;ViewBag.Date=input.Date.ToString("yyyy-MM-dd");}
 }
 
