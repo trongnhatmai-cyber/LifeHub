@@ -27,29 +27,28 @@ namespace LifeHub.Controllers
         }
 
         [HttpGet]
-        public IActionResult Create() => View("~/Views/Finance/SavingGoal/Create.cshtml");
+        public IActionResult Create() => RedirectToAction(nameof(Index));
 
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
             var uid=User.GetUserId();var g=await _context.SavingsGoals.AsNoTracking().FirstOrDefaultAsync(x=>x.Id==id&&x.UserId==uid);if(g==null)return NotFound();
-            ViewBag.Id=g.Id;ViewBag.Title=g.Title;ViewBag.TargetAmount=g.TargetAmount;ViewBag.Deadline=g.Deadline?.ToString("yyyy-MM-dd");ViewBag.Color=g.Color;
-            return View("~/Views/Finance/SavingGoal/Edit.cshtml");
+            return RedirectToAction(nameof(Index));
         }
 
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
             var uid=User.GetUserId();var g=await _context.SavingsGoals.AsNoTracking().FirstOrDefaultAsync(x=>x.Id==id&&x.UserId==uid);if(g==null)return NotFound();
-            ViewBag.Id=g.Id;ViewBag.Title=g.Title;return View("~/Views/Finance/SavingGoal/Delete.cshtml");
+            return RedirectToAction(nameof(Index));
         }
 
         [HttpGet]
         public async Task<IActionResult> Contribute(int id)
         {
             var uid = User.GetUserId();
-            if (!await LoadContributionViewData(id, uid)) return NotFound();
-            return View("~/Views/Finance/SavingGoal/Contribute.cshtml", new ContributeInput { GoalId = id });
+            if (!await _context.SavingsGoals.AnyAsync(g => g.Id == id && g.UserId == uid && !g.IsAchieved)) return NotFound();
+            return RedirectToAction(nameof(Index));
         }
 
         // POST /SavingGoal/Create
@@ -57,7 +56,7 @@ namespace LifeHub.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(SaveSavingGoalInput input)
         {
-            input.Title=input.Title?.Trim()??"";if(!ModelState.IsValid||input.TargetAmount<=0||!ValidColor(input.Color)){ModelState.AddModelError(string.Empty,"Thông tin mục tiêu không hợp lệ.");return View("~/Views/Finance/SavingGoal/Create.cshtml",input);}
+            input.Title=input.Title?.Trim()??"";if(!ModelState.IsValid||input.TargetAmount<=0||!ValidColor(input.Color)){TempData["ErrorMessage"]="Thông tin mục tiêu không hợp lệ. Hãy kiểm tra tên, số tiền, thời hạn và màu.";return RedirectToAction(nameof(Index));}
             var uid=User.GetUserId();_context.SavingsGoals.Add(new SavingsGoal {UserId=uid,Title=input.Title,TargetAmount=input.TargetAmount,CurrentAmount=0,Deadline=input.Deadline.HasValue?DateOnly.FromDateTime(input.Deadline.Value):null,Color=input.Color,IsAchieved=false,CreatedAt=DateTime.Now});
             await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã tạo mục tiêu.";return RedirectToAction(nameof(Index));
         }
@@ -67,7 +66,7 @@ namespace LifeHub.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(SaveSavingGoalInput input)
         {
-            var uid=User.GetUserId();input.Title=input.Title?.Trim()??"";if(!ModelState.IsValid||input.TargetAmount<=0||!ValidColor(input.Color)){ModelState.AddModelError(string.Empty,"Thông tin mục tiêu không hợp lệ.");ViewBag.Id=input.Id;ViewBag.Title=input.Title;ViewBag.TargetAmount=input.TargetAmount;ViewBag.Deadline=input.Deadline?.ToString("yyyy-MM-dd");ViewBag.Color=input.Color;return View("~/Views/Finance/SavingGoal/Edit.cshtml",input);}
+            var uid=User.GetUserId();input.Title=input.Title?.Trim()??"";if(!ModelState.IsValid||input.TargetAmount<=0||!ValidColor(input.Color)){TempData["ErrorMessage"]="Thông tin chỉnh sửa mục tiêu không hợp lệ.";return RedirectToAction(nameof(Index));}
             var g=await _context.SavingsGoals.FirstOrDefaultAsync(x=>x.Id==input.Id&&x.UserId==uid);if(g==null)return NotFound();g.Title=input.Title;g.TargetAmount=input.TargetAmount;g.Deadline=input.Deadline.HasValue?DateOnly.FromDateTime(input.Deadline.Value):null;g.Color=input.Color;g.IsAchieved=(g.CurrentAmount??0)>=g.TargetAmount;await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã cập nhật mục tiêu.";return RedirectToAction(nameof(Index));
         }
 
@@ -90,8 +89,8 @@ namespace LifeHub.Controllers
             var uid = User.GetUserId();
             if (!ModelState.IsValid)
             {
-                if (!await LoadContributionViewData(input.GoalId, uid)) return NotFound();
-                return View("~/Views/Finance/SavingGoal/Contribute.cshtml", input);
+                TempData["ErrorMessage"]="Hãy kiểm tra ví nguồn và số tiền muốn nạp.";
+                return RedirectToAction(nameof(Index));
             }
 
             await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
@@ -101,16 +100,14 @@ namespace LifeHub.Controllers
             if (wallet == null)
             {
                 await tx.RollbackAsync();
-                ModelState.AddModelError(nameof(input.WalletId), "Hãy chọn một ví nguồn hợp lệ.");
-                await LoadContributionViewData(input.GoalId, uid);
-                return View("~/Views/Finance/SavingGoal/Contribute.cshtml", input);
+                TempData["ErrorMessage"]="Hãy chọn một ví nguồn hợp lệ.";
+                return RedirectToAction(nameof(Index));
             }
             if (wallet.InitialBalance < input.Amount)
             {
                 await tx.RollbackAsync();
-                ModelState.AddModelError(nameof(input.Amount), "Số dư ví nguồn không đủ cho khoản đóng góp này.");
-                await LoadContributionViewData(input.GoalId, uid);
-                return View("~/Views/Finance/SavingGoal/Contribute.cshtml", input);
+                TempData["ErrorMessage"]="Số dư ví nguồn không đủ cho khoản đóng góp này.";
+                return RedirectToAction(nameof(Index));
             }
 
             wallet.InitialBalance -= input.Amount;
@@ -132,29 +129,6 @@ namespace LifeHub.Controllers
             await tx.CommitAsync();
             TempData["SuccessMessage"] = "Đã ghi nhận đóng góp.";
             return RedirectToAction(nameof(Index));
-        }
-
-        private async Task<bool> LoadContributionViewData(int goalId, int userId)
-        {
-            var goal = await _context.SavingsGoals.AsNoTracking()
-                .FirstOrDefaultAsync(g => g.Id == goalId && g.UserId == userId && !g.IsAchieved);
-            if (goal == null) return false;
-
-            ViewBag.GoalTitle = goal.Title;
-            ViewBag.CurrentAmount = goal.CurrentAmount ?? 0m;
-            ViewBag.TargetAmount = goal.TargetAmount;
-            ViewBag.Wallets = await _context.Wallets.AsNoTracking()
-                .Where(w => w.UserId == userId && w.IsActive && w.WalletType.ToLower() != "savings")
-                .OrderBy(w => w.Name)
-                .Select(w => new WalletOption
-                {
-                    Id = w.Id,
-                    Name = w.Name,
-                    Kind = w.WalletType.ToLower(),
-                    Balance = w.InitialBalance
-                })
-                .ToListAsync();
-            return true;
         }
 
         private static bool ValidColor(string? color)=>color is {Length:7}&&color[0]=='#'&&color.Skip(1).All(Uri.IsHexDigit);

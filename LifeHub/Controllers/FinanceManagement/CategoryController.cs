@@ -47,7 +47,7 @@ public class CategoryController : Controller
     [HttpGet]
     public IActionResult Create()
     {
-        return View("~/Views/Finance/Category/Create.cshtml");
+        return RedirectToAction(nameof(Index));
     }
 
     // POST: /Category/Create
@@ -56,7 +56,7 @@ public class CategoryController : Controller
     public async Task<IActionResult> Create(CategoryViewModel model)
     {
         if (!ModelState.IsValid)
-            return View("~/Views/Finance/Category/Create.cshtml", model);
+        {TempData["ErrorMessage"]="Thông tin danh mục không hợp lệ. Hãy kiểm tra tên, loại và màu.";return RedirectToAction(nameof(Index));}
 
         int userId = User.GetUserId();
 
@@ -76,7 +76,8 @@ public class CategoryController : Controller
                 "Không thể tạo danh mục. Vui lòng kiểm tra dữ liệu hoặc tên danh mục đã tồn tại."
             );
 
-            return View("~/Views/Finance/Category/Create.cshtml", model);
+            TempData["ErrorMessage"]="Không thể tạo danh mục. Hãy kiểm tra dữ liệu hoặc tên danh mục đã tồn tại.";
+            return RedirectToAction(nameof(Index));
         }
 
         return RedirectToAction(nameof(Index));
@@ -107,7 +108,7 @@ public class CategoryController : Controller
             ParentId = category.ParentId
         };
 
-        return View("~/Views/Finance/Category/Edit.cshtml", model);
+        return RedirectToAction(nameof(Index));
     }
 
     // POST: /Category/Edit
@@ -116,7 +117,7 @@ public class CategoryController : Controller
     public async Task<IActionResult> Edit(CategoryViewModel model)
     {
         if (!ModelState.IsValid)
-            return View("~/Views/Finance/Category/Edit.cshtml", model);
+        {TempData["ErrorMessage"]="Thông tin chỉnh sửa danh mục không hợp lệ.";return RedirectToAction(nameof(Index));}
 
         int userId = User.GetUserId();
 
@@ -137,7 +138,8 @@ public class CategoryController : Controller
                 "Không thể cập nhật danh mục. Vui lòng kiểm tra dữ liệu."
             );
 
-            return View("~/Views/Finance/Category/Edit.cshtml", model);
+            TempData["ErrorMessage"]="Không thể cập nhật danh mục. Hãy kiểm tra dữ liệu.";
+            return RedirectToAction(nameof(Index));
         }
 
         return RedirectToAction(nameof(Index));
@@ -149,8 +151,7 @@ public class CategoryController : Controller
         int userId = User.GetUserId();
         var category = await _categoryService.GetByIdAsync(id, userId);
         if (category == null || category.UserId != userId || category.IsDefault) return NotFound();
-        return View("~/Views/Finance/Category/Delete.cshtml", new CategoryViewModel { Id=category.Id, Name=category.Name,
-            Type=category.Type, Icon=category.Icon, Color=category.Color, ParentId=category.ParentId });
+        return RedirectToAction(nameof(Index));
     }
 
     // POST: /Category/Delete/5
@@ -163,7 +164,7 @@ public class CategoryController : Controller
         bool success = await _categoryService.DeleteAsync(model.Id, userId);
 
         if (!success)
-            return NotFound();
+        {TempData["ErrorMessage"]="Không thể xóa danh mục vì danh mục đang được sử dụng.";return RedirectToAction(nameof(Index));}
 
         return RedirectToAction(nameof(Index));
     }

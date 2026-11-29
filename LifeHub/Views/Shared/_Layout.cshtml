@@ -1,9 +1,5 @@
 @using System.Globalization
 @using System.Security.Claims
-@using LifeHub.Controllers
-@using LifeHub.Extensions
-@using Microsoft.EntityFrameworkCore
-@inject LifeHub.DataAccessLayer.ApplicationDbContext LayoutDb
 @{
     var active = ViewData["ActivePage"] as string;
 
@@ -21,45 +17,32 @@
     var userEmail = User.FindFirst(ClaimTypes.Email)?.Value ?? string.Empty;
     var today = DateTime.Now.ToString("dddd, dd/MM/yyyy", new CultureInfo("vi-VN"));
 
-    var savedTheme = "light";
-    HashSet<string> visibleModules = SettingsController.ParseVisibleModules(null);
-    if (User.Identity?.IsAuthenticated == true)
-    {
-        var uid = User.GetUserId();
-        var userSetting = LayoutDb.UserSettings.AsNoTracking()
-            .FirstOrDefault(x => x.UserId == uid);
-        if (userSetting != null)
-        {
-            savedTheme = userSetting.ThemeMode == "dark" ? "dark" : "light";
-            visibleModules = SettingsController.ParseVisibleModules(userSetting.VisibleModules);
-        }
-    }
-
     // CẤU TRÚC MENU CHA
-    // { ActivePage, Label, Controller, Color, IconId (trong _IconSprite) }
+    // { ActivePage, Label, Controller, Color, Icon }
     var groups = new List<(string Title, List<string[]> Items)>
     {
         ("Tổng quan", new List<string[]> {
-            new[] { "Dashboard", "Tổng quan", "Dashboard", "study", "i-grid" }
+            new[] { "Dashboard", "Tổng quan", "Dashboard", "study", "◧" }
         }),
 
         ("Học tập và công việc", new List<string[]> {
-            new[] { "Study", "Học tập", "Study", "study", "i-book" },
-            new[] { "Task", "Công việc", "Task", "task", "i-check-square" },
-            new[] { "Project", "Dự án", "Project", "project", "i-folder" },
-            new[] { "Time", "Lịch và thời gian", "Time", "time", "i-calendar" }
+            new[] { "Study", "Học tập", "Study", "study", "✎" },
+            new[] { "Task", "Công việc", "Task", "task", "☑" },
+            new[] { "Project", "Dự án", "Project", "project", "❖" },
+            new[] { "Time", "Lịch và thời gian", "Time", "time", "◷" }
         }),
 
         ("Quản lý cá nhân", new List<string[]> {
             new[] { "Finance", "Tài chính", "Finance", "finance", "i-wallet" },
             new[] { "Goal", "Mục tiêu", "Goal", "goal", "i-target" },
             new[] { "Habit", "Thói quen", "Habit", "habit", "i-flame" },
+            new[] { "Knowledge", "Kiến thức & tài liệu", "Knowledge", "knowledge", "i-file" },
             new[] { "Lifestyle", "Sinh hoạt cá nhân", "Lifestyle", "lifestyle", "i-heart" }
         }),
 
         ("Tiện ích", new List<string[]> {
-            new[] { "AI", "Trợ lý AI", "AI", "ai", "i-sparkle" },
-            new[] { "Report", "Thống kê & báo cáo", "Report", "report", "i-chart" }
+            new[] { "AI", "Trợ lý AI", "AI", "ai", "✦" },
+            new[] { "Report", "Thống kê & báo cáo", "Report", "report", "▤" }
         })
     };
 
@@ -90,8 +73,8 @@
 
         ["Time"] = new List<string[]> {
             new[] { "TimeOverview", "Tổng quan thời gian" },
-            new[] { "Calendar", "Lịch cá nhân" },
-            new[] { "CombinedCalendar", "Lịch tổng hợp" },
+            new[] { "TimeCalendar", "Lịch cá nhân" },
+            new[] { "TimeEvents", "Sự kiện" },
             new[] { "TimePomodoro", "Pomodoro" }
         },
 
@@ -114,15 +97,9 @@
         ["Habit"] = new List<string[]> {
             new[] { "HabitOverview", "Tổng quan thói quen" },
             new[] { "HabitList", "Danh sách thói quen" },
-            new[] { "Category", "Danh mục" },
-            new[] { "Habittatistics", "Thống kê" }
-        },
-
-        ["Knowledge"] = new List<string[]> {
-            new[] { "KnowledgeOverview", "Tổng quan kiến thức" },
-            new[] { "NoteList", "Danh sách ghi chú" },
-            new[] { "NoteCategory", "Danh mục ghi chú" },
-            new[] { "Document", "Tài liệu" }
+            new[] { "HabitTracking", "Check-in" },
+            new[] { "HabitStreak", "Chuỗi duy trì" },
+            new[] { "HabitStatistics", "Thống kê" }
         },
 
         ["Lifestyle"] = new List<string[]> {
@@ -135,7 +112,7 @@
 }
 
 <!DOCTYPE html>
-<html lang="vi" data-theme="@savedTheme">
+<html lang="vi" data-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -144,11 +121,19 @@
 
     <script>
         (function () {
-            var serverTheme = "@savedTheme";
             try {
-                localStorage.setItem("lifehub_theme", serverTheme);
-            } catch (e) { /* bỏ qua */ }
-            document.documentElement.dataset.theme = serverTheme;
+                var t = localStorage.getItem("lifehub_theme");
+
+                if (!t && window.matchMedia &&
+                    matchMedia("(prefers-color-scheme: dark)").matches) {
+                    t = "dark";
+                }
+
+                document.documentElement.dataset.theme =
+                    t === "dark" ? "dark" : "light";
+            } catch (e) {
+                document.documentElement.dataset.theme = "light";
+            }
         })();
     </script>
 
@@ -186,20 +171,13 @@
                      asp-append-version="true" />
             </a>
 
-            <!-- Vùng menu cuộn riêng; Thông báo và Cài đặt ở dưới luôn hiện -->
-            <div class="sidebar-scroll">
             @foreach (var g in groups)
             {
-                var visibleItems = g.Items
-                    .Where(item => item[0] == "Dashboard" || visibleModules.Contains(item[0]))
-                    .ToList();
-                if (visibleItems.Count == 0) continue;
-
                 <div class="menu-label">@g.Title</div>
 
                 <nav class="menu" aria-label="@g.Title">
 
-                    @foreach (var item in visibleItems)
+                    @foreach (var item in g.Items)
                     {
                         var kids = children.TryGetValue(item[0], out var childList)
                             ? childList
@@ -225,7 +203,7 @@
                                         <span class="menu-sym"
                                               style="color:var(--pastel-@(item[3])-accent)"
                                               aria-hidden="true">
-                                            <svg class="lh-ico"><use href="#@item[4]"></use></svg>
+                                            @item[4]
                                         </span>
 
                                         <span class="menu-text">@item[1]</span>
@@ -245,6 +223,7 @@
                                             "Category" => "Category",
                                             "Wallet" => "Wallet",
                                             "SavingGoal" => "SavingGoal",
+                                            "TaskList" or "TaskCategory" => "Task",
 
                                             "Semester" or "Course" or "Schedule"
                                             or "Assignment" or "Grade" or "StudyDocument"
@@ -258,9 +237,13 @@
                                             "GoalOverview" or "HabitOverview"
                                             or "TimeOverview" => "Index",
 
+                                            "TaskList" => "Task",
+                                            "TaskCategory" => "Category",
+                                            "ProjectList" => "All",
+
                                             // PHÂN HỆ TIME
-                                            "Calendar" => "Calendar",
-                                            "CombinedCalendar" => "CombinedCalendar",
+                                            "TimeCalendar" => "Calendar",
+                                            "TimeEvents" => "Events",
                                             "TimePomodoro" => "Pomodoro",
 
                                             // PHÂN HỆ GOAL
@@ -307,13 +290,13 @@
                         {
                             <a asp-controller="@item[2]"
                                asp-action="Index"
-                               class="menu-link @(isSelf ? "active" : "")"
+                               class="submenu-link @(isSelf ? "active" : "")"
                                aria-current="@(isSelf ? "page" : null)">
 
                                 <span class="menu-sym"
                                       style="color:var(--pastel-@(item[3])-accent)"
                                       aria-hidden="true">
-                                    <svg class="lh-ico"><use href="#@item[4]"></use></svg>
+                                    @item[4]
                                 </span>
 
                                 <span class="menu-text">@item[1]</span>
@@ -324,7 +307,7 @@
                 </nav>
             }
 
-            </div>
+            <div class="sidebar-spacer"></div>
 
             <div class="sidebar-foot">
 
@@ -364,8 +347,7 @@
                     data-url-recent="@Url.Action("Recent", "Notification")"
                     data-url-markread="@Url.Action("MarkRead", "Notification")"
                     data-url-markall="@Url.Action("MarkAllRead", "Notification")"
-                    data-url-search="@Url.Action("Query", "Search")"
-                    data-url-theme="@Url.Action("SetTheme", "Settings")">
+                    data-url-search="@Url.Action("Query", "Search")">
 
                 <!-- TÌM KIẾM TOÀN HỆ THỐNG -->
                 <button type="button"

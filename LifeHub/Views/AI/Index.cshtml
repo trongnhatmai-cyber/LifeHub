@@ -1,148 +1,327 @@
-@model LifeHub.Models.ViewModels.AIManagement.AIAssistantViewModel
+@model LifeHub.Models.ViewModels.AIManagement.AIOverviewViewModel
+@using System.Globalization
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Trợ lý AI";
     ViewData["ActivePage"] = "AI";
+
+    var vi = new CultureInfo("vi-VN");
+    var ctx = Model.ContextSnapshot;
+    var activeConv = Model.ActiveConversation;
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/ai.css" asp-append-version="true" />
 }
 
-<!-- === TRANG TRỢ LÝ AI (Views/AI/Index.cshtml) === -->
-<div class="ai-page" data-ask-url="@Url.Action("Ask", "AI")">
-    <form id="aiTokenForm" hidden>@Html.AntiForgeryToken()</form>
+<div class="ai-page">
+    <partial name="_AIFlash" />
 
-    @if (TempData["AISuccess"] is string ok && !string.IsNullOrWhiteSpace(ok))
-    {
-        <div class="ai-flash success" role="status">@ok</div>
-    }
-    @if (TempData["AIError"] is string err && !string.IsNullOrWhiteSpace(err))
-    {
-        <div class="ai-flash error" role="alert">@err</div>
-    }
-
-    <!-- 1. TIÊU ĐỀ TRANG -->
+    <!-- 1. TIÊU ĐỀ PHÂN HỆ TRỢ LÝ AI -->
     <header class="ai-heading">
         <div>
-            <span class="ai-label">TRỢ LÝ CÁ NHÂN</span>
-            <h1>Trợ lý AI</h1>
-            <p>Phân tích trực tiếp dữ liệu công việc, học tập, tài chính và thời gian tập trung của @Model.UserName.</p>
+            <span class="ai-label">AI ASSISTANT · PERSONAL PLANNER</span>
+            <h1>Trợ lý AI của bạn</h1>
+            <p>Hỏi đáp trực tiếp trên dữ liệu cá nhân để tổng hợp học tập, công việc, thu chi và gợi ý lịch trình mỗi ngày.</p>
         </div>
-        <a class="ai-btn" asp-controller="Time" asp-action="Pomodoro">Mở Pomodoro</a>
+
+        <div class="heading-actions">
+            <a asp-controller="Report" asp-action="Index" class="ai-btn">
+                Xem thống kê
+            </a>
+            <button type="button" class="ai-btn primary" data-open="createConvModal">
+                + Cuộc trò chuyện mới
+            </button>
+        </div>
     </header>
 
-    <!-- 2. BỐN THẺ TÓM TẮT DỮ LIỆU THẬT -->
-    <section class="ai-summary" aria-label="Tổng hợp nhanh">
-        <div class="summary-card">
-            <div class="summary-top"><span>Việc chưa xong</span><span class="summary-badge">TASK</span></div>
-            <h2>@Model.PendingTasks.ToString("00")</h2>
-            <p>@Model.HighPriorityTasks việc ưu tiên cao</p>
-        </div>
-        <div class="summary-card">
-            <div class="summary-top"><span>Deadline 7 ngày</span><span class="summary-badge">DUE</span></div>
-            <h2>@Model.UpcomingDeadlines.ToString("00")</h2>
-            <p>@Model.TodayEvents sự kiện hôm nay</p>
-        </div>
-        <div class="summary-card">
-            <div class="summary-top"><span>Tập trung hôm nay</span><span class="summary-badge">FOCUS</span></div>
-            <h2>@Model.FocusMinutesToday<small style="font-size:var(--fs-md);font-weight:700">p</small></h2>
-            <p>Phút Pomodoro đã hoàn thành</p>
-        </div>
-        <div class="summary-card">
-            <div class="summary-top"><span>Mục tiêu &amp; Thói quen</span><span class="summary-badge">GOAL</span></div>
-            <h2>@Model.ActiveGoals / @Model.ActiveHabits</h2>
-            <p>Mục tiêu / Thói quen đang chạy</p>
-        </div>
+    <!-- 2. 4 THẺ CHỈ SỐ PASTEL XANH BẦU TRỜI (SKY BLUE) -->
+    <section class="ai-summary">
+        <article class="summary-card">
+            <div class="summary-top">
+                <span>Cuộc trò chuyện</span>
+                <span class="summary-badge">THREADS</span>
+            </div>
+            <h2>@Model.TotalConversations.ToString("00")</h2>
+            <p>Phiên hội thoại đã lưu</p>
+        </article>
+
+        <article class="summary-card">
+            <div class="summary-top">
+                <span>Lượt trao đổi</span>
+                <span class="summary-badge">MESSAGES</span>
+            </div>
+            <h2>@Model.TotalMessages.ToString("00")</h2>
+            <p>Tổng tin nhắn hỏi &amp; đáp</p>
+        </article>
+
+        <article class="summary-card">
+            <div class="summary-top">
+                <span>Việc đang mở</span>
+                <span class="summary-badge">TASKS</span>
+            </div>
+            <h2>@Model.OpenTasksCount.ToString("00")</h2>
+            <p>@(ctx.OverdueTasksCount > 0 ? $"{ctx.OverdueTasksCount} việc quá hạn cần chú ý" : "Sẵn sàng lập kế hoạch")</p>
+        </article>
+
+        <article class="summary-card">
+            <div class="summary-top">
+                <span>Mục tiêu &amp; Thói quen</span>
+                <span class="summary-badge">FOCUS</span>
+            </div>
+            <h2>@Model.ActiveGoalsAndHabitsCount.ToString("00")</h2>
+            <p>@(ctx.UncheckedHabitsTodayCount > 0 ? $"Còn {ctx.UncheckedHabitsTodayCount} thói quen chưa check-in" : "Đang theo dõi tích cực")</p>
+        </article>
     </section>
 
-    <!-- 3. KHUNG CHAT & BẢNG NHẬN ĐỊNH -->
-    <div class="ai-grid">
-        <!-- Cột trái: Hội thoại với Trợ lý AI -->
-        <section class="ai-card ai-chat-card" aria-labelledby="aiChatTitle">
-            <div class="ai-card-head">
-                <div>
-                    <h3 id="aiChatTitle">Hỏi đáp &amp; Lập kế hoạch</h3>
-                    <p>Hỏi về lịch hôm nay, deadline, tài chính hoặc gõ "Tạo việc: Tên công việc".</p>
-                </div>
-            </div>
+    <!-- 3. KHÔNG GIAN HỘI THOẠI 2 CỘT -->
+    <div class="ai-workspace">
 
-            <div class="ai-chat-log" id="aiChatLog" aria-live="polite">
-                <div class="ai-msg bot">Xin chào @Model.UserName! Tôi đã tổng hợp dữ liệu hiện tại của bạn (@Model.PendingTasks việc đang mở, @Model.UpcomingDeadlines deadline trong 7 ngày tới). Bạn muốn tôi hỗ trợ phần nào trước?</div>
-            </div>
+        <!-- CỘT TRÁI: LỊCH SỬ HỘI THOẠI & NGỮ CẢNH DỮ LIỆU HÔM NAY -->
+        <div class="ai-side-stack">
 
-            <div class="ai-chips" aria-label="Gợi ý câu hỏi nhanh">
-                <button type="button" class="ai-chip" data-prompt="Hôm nay tôi nên làm gì?">Hôm nay nên làm gì?</button>
-                <button type="button" class="ai-chip" data-prompt="Các bài tập sắp đến hạn">Bài tập sắp đến hạn</button>
-                <button type="button" class="ai-chip" data-prompt="Tình hình chi tiêu tháng này">Chi tiêu tháng này</button>
-                <button type="button" class="ai-chip" data-prompt="Gợi ý mục tiêu và thói quen">Mục tiêu &amp; thói quen</button>
-            </div>
-
-            <form class="ai-chat-form" id="aiChatForm">
-                <input type="text" id="aiPromptInput" placeholder="Nhập câu hỏi hoặc 'Tạo việc: ...'" autocomplete="off" maxlength="300" required />
-                <button type="submit" class="ai-btn primary">Gửi</button>
-            </form>
-        </section>
-
-        <!-- Cột phải: Nhận định tự động & Tạo nhanh việc -->
-        <div class="ai-side">
-            <section class="ai-card" aria-labelledby="aiInsightTitle">
-                <div class="ai-card-head">
+            <!-- Danh sách cuộc trò chuyện -->
+            <section class="ai-card">
+                <div class="section-heading">
                     <div>
-                        <h3 id="aiInsightTitle">Nhận định hôm nay</h3>
-                        <p>Tự động phân tích từ các phân hệ của bạn</p>
+                        <h3>Lịch sử trò chuyện</h3>
+                        <p>Chọn lại phiên cũ hoặc tạo chủ đề mới</p>
+                    </div>
+                    <span class="summary-badge">@Model.Conversations.Count</span>
+                </div>
+
+                <form asp-controller="AI" asp-action="Index" method="get" class="ai-search-bar">
+                    @if (activeConv != null)
+                    {
+                        <input type="hidden" name="id" value="@activeConv.Id" />
+                    }
+                    <input type="search"
+                           name="q"
+                           value="@Model.SearchQuery"
+                           placeholder="Tìm theo tiêu đề hội thoại..."
+                           aria-label="Tìm kiếm cuộc trò chuyện" />
+                    @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+                    {
+                        <a asp-controller="AI" asp-action="Index" class="ai-clear-search" title="Xóa bộ lọc">×</a>
+                    }
+                </form>
+
+                @if (Model.Conversations.Count == 0)
+                {
+                    <div class="ai-empty-small">
+                        @(string.IsNullOrWhiteSpace(Model.SearchQuery)
+                            ? "Chưa có cuộc trò chuyện nào. Hãy gửi câu hỏi đầu tiên ở khung bên phải!"
+                            : "Không tìm thấy cuộc trò chuyện phù hợp với từ khóa.")
+                    </div>
+                }
+                else
+                {
+                    <div class="ai-conv-list">
+                        @foreach (var c in Model.Conversations)
+                        {
+                            <div class="ai-conv-item @(c.IsActive ? "active" : "")">
+                                <a asp-controller="AI"
+                                   asp-action="Index"
+                                   asp-route-id="@c.Id"
+                                   asp-route-q="@Model.SearchQuery"
+                                   class="ai-conv-link">
+                                    <div class="ai-conv-title-row">
+                                        <span class="ai-conv-title">@c.Title</span>
+                                        <time class="ai-conv-time">@c.TimeLabel</time>
+                                    </div>
+                                    <p class="ai-conv-preview">@c.PreviewText</p>
+                                </a>
+
+                                <div class="ai-conv-actions">
+                                    <button type="button"
+                                            class="row-btn"
+                                            title="Đổi tên"
+                                            aria-label="Đổi tên @c.Title"
+                                            @Html.Raw(c.RenameAttrs)>✎</button>
+                                    <button type="button"
+                                            class="row-btn danger"
+                                            title="Xóa"
+                                            aria-label="Xóa @c.Title"
+                                            @Html.Raw(c.DeleteAttrs)>×</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <!-- Ngữ cảnh dữ liệu cá nhân trực tiếp -->
+            <section class="ai-card">
+                <div class="section-heading">
+                    <div>
+                        <h3>Ngữ cảnh cá nhân hôm nay</h3>
+                        <p>Dữ liệu thực tế AI dùng để tư vấn cho bạn</p>
                     </div>
                 </div>
-                <div class="ai-insight-list">
-                    @foreach (var item in Model.Insights)
+
+                <div class="ai-context-list">
+                    <div class="ai-context-row">
+                        <span>☑ Việc đến hạn hôm nay</span>
+                        <strong>@ctx.TodayTasksCount việc</strong>
+                    </div>
+                    <div class="ai-context-row">
+                        <span>✎ Bài tập / kỳ thi sắp tới</span>
+                        <strong>@ctx.UpcomingAssignmentsCount mục</strong>
+                    </div>
+                    <div class="ai-context-row">
+                        <span>❖ Dự án đang tham gia</span>
+                        <strong>@ctx.ActiveProjectsCount dự án</strong>
+                    </div>
+                    <div class="ai-context-row">
+                        <span>◷ Tập trung hôm nay</span>
+                        <strong>@ctx.TodayFocusMinutes phút</strong>
+                    </div>
+                    <div class="ai-context-row">
+                        <span>₫ Chênh lệch tháng</span>
+                        <strong>@((ctx.MonthlyIncome - ctx.MonthlyExpense).ToString("N0", vi)) ₫</strong>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- CỘT PHẢI: KHUNG TRÒ CHUYỆN CHÍNH -->
+        <section class="ai-card ai-chat-panel">
+
+            <!-- Đầu khung chat -->
+            <header class="ai-chat-head">
+                <div class="ai-chat-head-info">
+                    <div class="ai-avatar-badge" aria-hidden="true">✦</div>
+                    <div>
+                        <h2>@(activeConv?.Title ?? "Bắt đầu cuộc trò chuyện mới")</h2>
+                        <p>
+                            @(activeConv != null
+                                ? $"{Model.Messages.Count} tin nhắn · Khởi tạo ngày {activeConv.CreatedAt:dd/MM/yyyy}"
+                                : "Chọn một gợi ý bên dưới hoặc nhập trực tiếp câu hỏi của bạn")
+                        </p>
+                    </div>
+                </div>
+
+                @if (activeConv != null)
+                {
+                    <div class="ai-chat-head-actions">
+                        <button type="button"
+                                class="ai-btn small"
+                                @Html.Raw(activeConv.RenameAttrs)>
+                            Đổi tên
+                        </button>
+
+                        @if (Model.Messages.Count > 0)
+                        {
+                            <form asp-controller="AI" asp-action="ClearMessages" method="post" class="inline-form">
+                                <input type="hidden" name="id" value="@activeConv.Id" />
+                                <button type="submit" class="ai-btn small">Làm mới</button>
+                            </form>
+                        }
+
+                        <button type="button"
+                                class="ai-btn small danger-soft"
+                                @Html.Raw(activeConv.DeleteAttrs)>
+                            Xóa
+                        </button>
+                    </div>
+                }
+            </header>
+
+            <!-- Danh sách tin nhắn hoặc Màn hình chào mừng kèm gợi ý -->
+            <div class="ai-chat-stream"
+                 id="aiChatStream"
+                 data-pending-ai-reply="@Model.HasPendingAiReply.ToString().ToLowerInvariant()"
+                 data-conversation-id="@(activeConv?.Id ?? 0)"
+                 data-resume-url="@Url.Action("ResumePending", "AI")">
+                @if (Model.Messages.Count == 0)
+                {
+                    <div class="ai-welcome">
+                        <div class="ai-welcome-icon" aria-hidden="true">✦</div>
+                        <h3>Xin chào! Mình có thể hỗ trợ gì cho bạn hôm nay?</h3>
+                        <p>
+                            Trợ lý LifeHub AI đọc trực tiếp các môn học, công việc, ngân sách, mục tiêu và thói quen của riêng bạn để đưa ra bản tóm tắt và gợi ý hành động sát thực tế nhất.
+                        </p>
+
+                        <div class="ai-prompt-grid">
+                            @foreach (var item in Model.SuggestedPrompts)
+                            {
+                                <button type="button"
+                                        class="ai-prompt-card"
+                                        data-prompt="@item.Prompt">
+                                    <span class="ai-prompt-cat" style="color:@item.AccentColor">@item.Category</span>
+                                    <strong>@item.Title</strong>
+                                    <small>@item.Prompt</small>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var msg in Model.Messages)
                     {
-                        <article class="ai-insight">
-                            <div class="ai-insight-top">
-                                <span class="summary-badge">@item.Badge</span>
+                        <article class="ai-msg @(msg.IsUser ? "is-user" : "is-assistant")">
+                            @if (!msg.IsUser)
+                            {
+                                <div class="ai-msg-avatar" aria-hidden="true">✦</div>
+                            }
+
+                            <div class="ai-msg-body">
+                                <div class="ai-msg-meta">
+                                    <strong>@msg.AuthorLabel</strong>
+                                    <time>@msg.TimeLabel</time>
+                                </div>
+                                <div class="ai-msg-bubble">@msg.Content</div>
                             </div>
-                            <strong>@item.Title</strong>
-                            <p>@item.Detail</p>
-                            <a class="ai-link" href="@item.ActionUrl">@item.ActionLabel →</a>
                         </article>
                     }
-                    @if (!Model.Insights.Any())
-                    {
-                        <div class="ai-insight">
-                            <strong>Mọi thứ đang ổn định</strong>
-                            <p>Bạn chưa có cảnh báo gấp nào. Hãy giữ nhịp làm việc và học tập đều đặn.</p>
-                        </div>
-                    }
-                </div>
-            </section>
+                }
+            </div>
 
-            <section class="ai-card" aria-labelledby="aiPriorityTitle">
-                <div class="ai-card-head">
-                    <div>
-                        <h3 id="aiPriorityTitle">Việc ưu tiên &amp; Thêm nhanh</h3>
-                        <p>5 đầu việc gần nhất hoặc tạo mới ngay tại đây</p>
-                    </div>
-                </div>
-                <div class="ai-priority-list">
-                    @foreach (var t in Model.TopPriorities)
-                    {
-                        <div class="ai-priority-row">
-                            <div>
-                                <strong>@t.Title</strong>
-                                <small>Hạn: @t.DeadlineLabel</small>
-                            </div>
-                            <span class="summary-badge">@t.Priority.ToUpperInvariant()</span>
-                        </div>
-                    }
+            <!-- Thanh gợi ý nhanh phía trên ô nhập -->
+            <div class="ai-quick-chips" aria-label="Câu hỏi gợi ý nhanh">
+                @foreach (var item in Model.SuggestedPrompts)
+                {
+                    <button type="button"
+                            class="ai-chip"
+                            data-prompt="@item.Prompt">
+                        ✦ @item.Title
+                    </button>
+                }
+            </div>
+
+            <!-- Biểu mẫu gửi tin nhắn -->
+            <form asp-controller="AI"
+                  asp-action="SendMessage"
+                  method="post"
+                  class="ai-composer"
+                  id="aiComposerForm"
+                  novalidate>
+                <input type="hidden" name="ConversationId" value="@(activeConv?.Id ?? 0)" />
+
+                <div class="ai-composer-box">
+                    <textarea id="aiMessageInput"
+                              name="Content"
+                              rows="2"
+                              maxlength="2000"
+                              required
+                              placeholder="Nhập câu hỏi cho Trợ lý AI... (Nhấn Enter để gửi, Shift + Enter để xuống dòng)">@Model.DraftMessage</textarea>
+
+                    <button type="submit" class="ai-btn primary ai-send-btn">
+                        Gửi <span>→</span>
+                    </button>
                 </div>
 
-                <form class="ai-quick-form" asp-controller="AI" asp-action="QuickCreateTask" method="post">
-                    @Html.AntiForgeryToken()
-                    <input type="text" name="title" placeholder="Thêm nhanh công việc mới..." maxlength="200" required />
-                    <button type="submit" class="ai-btn primary">Thêm</button>
-                </form>
-            </section>
-        </div>
+                @Html.ValidationMessage("Content", null, new { @class = "ai-field-error" })
+                <p class="ai-field-error" id="aiClientError" hidden></p>
+            </form>
+
+        </section>
+
     </div>
+
+    <partial name="_AIModals" />
 </div>
 
 @section Scripts {

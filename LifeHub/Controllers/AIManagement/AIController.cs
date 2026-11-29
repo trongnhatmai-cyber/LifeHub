@@ -1,349 +1,595 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using LifeHub.BusinessLogicLayer.AI;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
+using LifeHub.Models.AIManagement;
 using LifeHub.Models.ViewModels.AIManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using TaskEntity = LifeHub.Models.TaskManagement.Task;
 
 namespace LifeHub.Controllers
 {
-    /// <summary>
-    /// Trợ lý AI cá nhân: tổng hợp dữ liệu thật từ các phân hệ của người dùng,
-    /// gợi ý ưu tiên, lập kế hoạch tập trung và tạo nhanh công việc.
-    /// </summary>
     [Authorize]
+    [AutoValidateAntiforgeryToken]
     public class AIController : Controller
     {
+        private static readonly ConcurrentDictionary<int, SemaphoreSlim> PendingReplyLocks = new();
         private readonly ApplicationDbContext _context;
-        public AIController(ApplicationDbContext context) => _context = context;
+        private readonly IAiChatService _aiChatService;
 
-        // GET /AI/Index
+        public AIController(ApplicationDbContext context,IAiChatService aiChatService)
+        {
+            _context = context;
+            _aiChatService = aiChatService;
+        }
+
+        // GET: /AI
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int? id = null, string? q = null, bool tooManyRequests = false)
         {
             ViewData["Title"] = "Trợ lý AI";
             ViewData["ActivePage"] = "AI";
 
-            var uid = User.GetUserId();
-            var now = DateTime.Now;
-            var today = now.Date;
-            var tomorrow = today.AddDays(1);
-            var weekAhead = today.AddDays(7);
-            var monthStart = new DateTime(today.Year, today.Month, 1);
-
-            var openTasks = await _context.Tasks.AsNoTracking()
-                .Where(t => t.UserId == uid && t.Status != "done" && t.Status != "completed")
-                .OrderBy(t => t.Deadline == null).ThenBy(t => t.Deadline)
-                .ToListAsync();
-
-            var userCourseIds = _context.Courses.AsNoTracking()
-                .Where(c => c.UserId == uid)
-                .Select(c => c.Id);
-
-            var upcomingAssignments = await _context.Assignments.AsNoTracking()
-                .Where(a => userCourseIds.Contains(a.CourseId) && !a.IsSubmitted && a.DueDate >= today && a.DueDate <= weekAhead)
-                .OrderBy(a => a.DueDate)
-                .ToListAsync();
-
-            var todayEventsCount = await _context.Events.AsNoTracking()
-                .CountAsync(e => e.UserId == uid && e.StartTime >= today && e.StartTime < tomorrow);
-
-            var focusMinutesToday = await _context.PomodoroSessions.AsNoTracking()
-                .Where(p => p.UserId == uid && p.IsCompleted && p.CompletedAt >= today && p.CompletedAt < tomorrow)
-                .SumAsync(p => (int?)p.DurationMinutes) ?? 0;
-
-            var activeGoals = await _context.Goals.AsNoTracking()
-                .CountAsync(g => g.UserId == uid && g.Status != "completed" && g.Status != "cancelled");
-
-            var activeHabits = await _context.Habits.AsNoTracking()
-                .CountAsync(h => h.UserId == uid && h.Active);
-
-            var monthStartDate = DateOnly.FromDateTime(monthStart);
-            var monthTx = await _context.Transactions.AsNoTracking()
-                .Where(t => t.UserId == uid && t.TransactionDate >= monthStartDate)
-                .Select(t => new { t.TransactionType, t.Amount })
-                .ToListAsync();
-
-            var monthIncome = monthTx.Where(t => t.TransactionType == "income").Sum(t => t.Amount);
-            var monthExpense = monthTx.Where(t => t.TransactionType == "expense").Sum(t => t.Amount);
-
-            var highTasks = openTasks.Count(t => t.Priority == "high" || t.Priority == "urgent");
-            var dueSoonTasks = openTasks.Count(t => t.Deadline.HasValue && t.Deadline.Value.Date <= weekAhead);
-
-            var insights = new List<AIInsightItem>();
-
-            if (highTasks > 0)
+            if (tooManyRequests)
             {
-                insights.Add(new AIInsightItem
-                {
-                    Badge = "ƯU TIÊN",
-                    Title = $"Có {highTasks} công việc mức ưu tiên cao chưa xong",
-                    Detail = "Nên xử lý ít nhất 1 việc ưu tiên cao trong khung giờ tập trung đầu ngày.",
-                    ActionUrl = Url.Action("Task", "Task") ?? "/Task/Task",
-                    ActionLabel = "Mở danh sách việc"
-                });
+                TempData["ErrorMessage"] = "Bạn đang gửi yêu cầu quá nhanh. Vui lòng đợi một phút rồi thử lại.";
             }
 
-            if (upcomingAssignments.Count > 0)
+            var model = await BuildOverviewModelAsync(User.GetUserId(), id, q);
+            model.DraftMessage = TempData["DraftMessage"] as string ?? model.DraftMessage;
+            if (TempData["PausePendingAi"] is true || tooManyRequests)
             {
-                var next = upcomingAssignments[0];
-                insights.Add(new AIInsightItem
-                {
-                    Badge = "HỌC TẬP",
-                    Title = $"{upcomingAssignments.Count} bài tập đến hạn trong 7 ngày tới",
-                    Detail = $"Gần nhất: {next.Title} (hạn {next.DueDate:dd/MM HH:mm}).",
-                    ActionUrl = Url.Action("Assignments", "Study") ?? "/Study/Assignments",
-                    ActionLabel = "Xem bài tập"
-                });
+                model.HasPendingAiReply = false;
             }
-
-            if (focusMinutesToday == 0)
-            {
-                insights.Add(new AIInsightItem
-                {
-                    Badge = "TẬP TRUNG",
-                    Title = "Chưa ghi nhận phiên Pomodoro nào hôm nay",
-                    Detail = "Thử bắt đầu 1 phiên 25 phút để tạo đà hoàn thành công việc đầu tiên.",
-                    ActionUrl = Url.Action("Pomodoro", "Time") ?? "/Time/Pomodoro",
-                    ActionLabel = "Mở Pomodoro"
-                });
-            }
-            else
-            {
-                insights.Add(new AIInsightItem
-                {
-                    Badge = "TẬP TRUNG",
-                    Title = $"Đã tập trung {focusMinutesToday} phút hôm nay",
-                    Detail = "Giữ nhịp nghỉ ngắn 5 phút giữa các phiên để duy trì hiệu suất.",
-                    ActionUrl = Url.Action("Pomodoro", "Time") ?? "/Time/Pomodoro",
-                    ActionLabel = "Tiếp tục Pomodoro"
-                });
-            }
-
-            if (monthExpense > 0)
-            {
-                insights.Add(new AIInsightItem
-                {
-                    Badge = "TÀI CHÍNH",
-                    Title = $"Chi tiêu tháng này: {monthExpense:N0} đ",
-                    Detail = monthIncome > 0
-                        ? $"Thu nhập ghi nhận: {monthIncome:N0} đ. Tỷ lệ chi/thu: {Math.Round(monthExpense * 100m / monthIncome, 0)}%."
-                        : "Theo dõi các khoản chi nhỏ để giữ cân đối ngân sách tháng.",
-                    ActionUrl = Url.Action("Index", "Finance") ?? "/Finance",
-                    ActionLabel = "Xem tài chính"
-                });
-            }
-
-            var vm = new AIAssistantViewModel
-            {
-                UserName = string.IsNullOrWhiteSpace(User.Identity?.Name) ? "Bạn" : User.Identity!.Name!,
-                PendingTasks = openTasks.Count,
-                HighPriorityTasks = highTasks,
-                UpcomingDeadlines = dueSoonTasks + upcomingAssignments.Count,
-                TodayEvents = todayEventsCount,
-                FocusMinutesToday = focusMinutesToday,
-                ActiveGoals = activeGoals,
-                ActiveHabits = activeHabits,
-                MonthIncome = monthIncome,
-                MonthExpense = monthExpense,
-                Insights = insights,
-                TopPriorities = openTasks.Take(5).Select(t => new AIPrioritySuggestion
-                {
-                    TaskId = t.Id,
-                    Title = t.Title,
-                    Priority = t.Priority,
-                    DeadlineLabel = t.Deadline.HasValue ? t.Deadline.Value.ToString("dd/MM HH:mm", CultureInfo.InvariantCulture) : "Chưa đặt hạn"
-                }).ToList()
-            };
-
-            return View(vm);
+            return View("~/Views/AI/Index.cshtml", model);
         }
 
-        // POST /AI/Ask - Trả lời câu hỏi dựa trên dữ liệu thực tế của người dùng
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Ask([FromBody] AIAskInput input)
+        // POST: /AI/CreateConversation
+        [HttpPost]
+        [EnableRateLimiting("ai-requests")]
+        public async Task<IActionResult> CreateConversation(CreateConversationInput input)
         {
-            var rawPrompt = (input?.Prompt ?? string.Empty).Trim();
-            if (string.IsNullOrWhiteSpace(rawPrompt))
-                return BadRequest(new { ok = false, reply = "Vui lòng nhập câu hỏi hoặc yêu cầu." });
+            var userId = User.GetUserId();
+            var title = input.Title?.Trim();
+            var prompt = input.InitialPrompt?.Trim();
 
-            var uid = User.GetUserId();
-            var q = rawPrompt.ToLowerInvariant();
-            var now = DateTime.Now;
-            var today = now.Date;
-            var weekAhead = today.AddDays(7);
-
-            // Tạo nhanh công việc nếu người dùng yêu cầu: "tạo việc: ..." hoặc "thêm công việc ..."
-            if (q.StartsWith("tạo việc:") || q.StartsWith("tạo công việc:") || q.StartsWith("thêm việc:"))
+            if (!ModelState.IsValid)
             {
-                var idx = rawPrompt.IndexOf(':');
-                var title = idx >= 0 ? rawPrompt[(idx + 1)..].Trim() : string.Empty;
-                if (string.IsNullOrWhiteSpace(title))
-                {
-                    return Json(new { ok = true, reply = "Hãy nhập theo mẫu `Tạo việc: Tên công việc` để tôi thêm ngay vào danh sách của bạn." });
-                }
-
-                var task = new TaskEntity
-                {
-                    UserId = uid,
-                    Title = title.Length > 200 ? title[..200] : title,
-                    Priority = "medium",
-                    Status = "todo",
-                    CreatedAt = now,
-                    UpdatedAt = now
-                };
-                _context.Tasks.Add(task);
-                await _context.SaveChangesAsync();
-
-                return Json(new
-                {
-                    ok = true,
-                    createdTask = new { id = task.Id, title = task.Title },
-                    reply = $"Đã tạo công việc mới: **\"{task.Title}\"** (trạng thái Cần làm, ưu tiên Trung bình). Bạn có thể xem hoặc đặt hạn trong mục Công việc."
-                });
-            }
-
-            var sb = new StringBuilder();
-
-            if (q.Contains("hôm nay") || q.Contains("kế hoạch") || q.Contains("làm gì") || q.Contains("ưu tiên"))
-            {
-                var tasks = await _context.Tasks.AsNoTracking()
-                    .Where(t => t.UserId == uid && t.Status != "done" && t.Status != "completed")
-                    .OrderByDescending(t => t.Priority == "urgent" || t.Priority == "high")
-                    .ThenBy(t => t.Deadline == null).ThenBy(t => t.Deadline)
-                    .Take(4).ToListAsync();
-
-                var events = await _context.Events.AsNoTracking()
-                    .Where(e => e.UserId == uid && e.StartTime >= today && e.StartTime < today.AddDays(1))
-                    .OrderBy(e => e.StartTime).Take(4).ToListAsync();
-
-                sb.AppendLine("Dưới đây là gợi ý trọng tâm hôm nay dựa trên dữ liệu của bạn:");
-                if (tasks.Any())
-                {
-                    sb.AppendLine("\n**Việc nên ưu tiên trước:**");
-                    foreach (var t in tasks)
-                    {
-                        var dl = t.Deadline.HasValue ? $" (hạn {t.Deadline.Value:dd/MM HH:mm})" : "";
-                        sb.AppendLine($"• {t.Title}{dl}");
-                    }
-                }
-                else
-                {
-                    sb.AppendLine("\n• Hiện bạn không có công việc tồn đọng nào.");
-                }
-
-                if (events.Any())
-                {
-                    sb.AppendLine("\n**Lịch trình trong ngày:**");
-                    foreach (var e in events)
-                        sb.AppendLine($"• {e.StartTime:HH:mm} – {e.Title}");
-                }
-
-                sb.AppendLine("\n**Gợi ý nhịp làm việc:** Chia 2 phiên Pomodoro (25 phút tập trung / 5 phút nghỉ) cho việc ưu tiên cao nhất trước khi chuyển sang việc khác.");
-            }
-            else if (q.Contains("học") || q.Contains("bài tập") || q.Contains("deadline") || q.Contains("môn"))
-            {
-                var courseIds = _context.Courses.AsNoTracking().Where(c => c.UserId == uid).Select(c => c.Id);
-                var assignments = await _context.Assignments.AsNoTracking()
-                    .Where(a => courseIds.Contains(a.CourseId) && !a.IsSubmitted && a.DueDate >= today)
-                    .OrderBy(a => a.DueDate).Take(5).ToListAsync();
-
-                if (assignments.Any())
-                {
-                    sb.AppendLine($"Bạn đang có **{assignments.Count} bài tập** sắp tới:");
-                    foreach (var a in assignments)
-                        sb.AppendLine($"• {a.Title} — hạn {a.DueDate:dd/MM/yyyy HH:mm}");
-                    sb.AppendLine("\nHãy gắn bài tập gần nhất vào Pomodoro để tập trung hoàn thành sớm.");
-                }
-                else
-                {
-                    sb.AppendLine("Hiện không có bài tập nào sắp đến hạn. Bạn có thể xem lại điểm số hoặc tài liệu ôn tập trong phân hệ Học tập.");
-                }
-            }
-            else if (q.Contains("tiền") || q.Contains("chi tiêu") || q.Contains("tài chính") || q.Contains("ngân sách"))
-            {
-                var monthStartDate = DateOnly.FromDateTime(new DateTime(today.Year, today.Month, 1));
-                var txs = await _context.Transactions.AsNoTracking()
-                    .Where(t => t.UserId == uid && t.TransactionDate >= monthStartDate)
-                    .Select(t => new { t.TransactionType, t.Amount }).ToListAsync();
-
-                var inc = txs.Where(t => t.TransactionType == "income").Sum(t => t.Amount);
-                var exp = txs.Where(t => t.TransactionType == "expense").Sum(t => t.Amount);
-
-                sb.AppendLine($"**Tổng hợp tài chính tháng {today:MM/yyyy}:**");
-                sb.AppendLine($"• Tổng thu: {inc:N0} đ");
-                sb.AppendLine($"• Tổng chi: {exp:N0} đ");
-                sb.AppendLine($"• Chênh lệch: {(inc - exp):N0} đ");
-                if (inc > 0 && exp > inc * 0.8m)
-                    sb.AppendLine("\nLưu ý: Mức chi hiện đã vượt 80% thu nhập tháng này, nên rà soát lại các khoản chi linh hoạt.");
-            }
-            else if (q.Contains("tập trung") || q.Contains("pomodoro") || q.Contains("thói quen") || q.Contains("mục tiêu"))
-            {
-                var habits = await _context.Habits.AsNoTracking()
-                    .Where(h => h.UserId == uid && h.Active).Take(5).ToListAsync();
-                var goals = await _context.Goals.AsNoTracking()
-                    .Where(g => g.UserId == uid && g.Status != "completed").Take(4).ToListAsync();
-
-                sb.AppendLine($"Bạn đang theo dõi **{goals.Count} mục tiêu** và **{habits.Count} thói quen** hoạt động.");
-                if (goals.Any())
-                {
-                    sb.AppendLine("\n**Mục tiêu đang chạy:**");
-                    foreach (var g in goals)
-                        sb.AppendLine($"• {g.Title}");
-                }
-                sb.AppendLine("\nMẹo: Kết hợp 1 phiên Pomodoro 25 phút cho công việc gắn với mục tiêu chính mỗi ngày để giữ đà tiến độ.");
-            }
-            else
-            {
-                var openCount = await _context.Tasks.AsNoTracking()
-                    .CountAsync(t => t.UserId == uid && t.Status != "done" && t.Status != "completed");
-                var courseIds = _context.Courses.AsNoTracking().Where(c => c.UserId == uid).Select(c => c.Id);
-                var assignCount = await _context.Assignments.AsNoTracking()
-                    .CountAsync(a => courseIds.Contains(a.CourseId) && !a.IsSubmitted && a.DueDate >= today && a.DueDate <= weekAhead);
-
-                sb.AppendLine($"Hiện tại bạn có **{openCount} công việc chưa hoàn thành** và **{assignCount} bài tập** đến hạn trong 7 ngày tới.");
-                sb.AppendLine("\nBạn có thể hỏi tôi về:");
-                sb.AppendLine("• *\"Hôm nay tôi nên làm gì?\"*");
-                sb.AppendLine("• *\"Các bài tập sắp đến hạn\"*");
-                sb.AppendLine("• *\"Tình hình chi tiêu tháng này\"*");
-                sb.AppendLine("• *\"Tạo việc: Ôn tập chương 5\"*");
-            }
-
-            return Json(new { ok = true, reply = sb.ToString().Trim() });
-        }
-
-        // POST /AI/QuickCreateTask - Tạo nhanh 1 công việc từ gợi ý Trợ lý AI
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> QuickCreateTask([FromForm] string title, [FromForm] string? priority)
-        {
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                TempData["AIError"] = "Tên công việc không được để trống.";
+                var firstErr = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage
+                    ?? "Thông tin tạo cuộc trò chuyện chưa hợp lệ.";
+                TempData["ErrorMessage"] = firstErr;
                 return RedirectToAction(nameof(Index));
             }
 
-            var p = priority is "high" or "medium" or "low" ? priority : "medium";
-            var now = DateTime.Now;
-            _context.Tasks.Add(new TaskEntity
+            if (string.IsNullOrWhiteSpace(title))
             {
-                UserId = User.GetUserId(),
-                Title = title.Trim().Length > 200 ? title.Trim()[..200] : title.Trim(),
-                Priority = p,
-                Status = "todo",
-                CreatedAt = now,
-                UpdatedAt = now
-            });
+                title = !string.IsNullOrWhiteSpace(prompt)
+                    ? BuildAutoTitle(prompt)
+                    : $"Kế hoạch ngày {DateTime.Now:dd/MM}";
+            }
+
+            var now = DateTime.Now;
+            var conv = new AiConversation
+            {
+                UserId = userId,
+                Title = title,
+                CreatedAt = now
+            };
+
+            _context.AiConversations.Add(conv);
             await _context.SaveChangesAsync();
 
-            TempData["AISuccess"] = $"Đã thêm công việc \"{title.Trim()}\" vào danh sách.";
+            if (!string.IsNullOrWhiteSpace(prompt))
+            {
+                var userMessage = new AiMessage
+                {
+                    ConversationId = conv.Id,
+                    Role = "user",
+                    Content = prompt,
+                    CreatedAt = now
+                };
+                _context.AiMessages.Add(userMessage);
+                await _context.SaveChangesAsync();
+
+                try
+                {
+                    await ProcessPendingUserMessageAsync(userId, conv.Id, userMessage.Id);
+                }
+                catch (TaskCanceledException)
+                {
+                    TempData["PausePendingAi"] = true;
+                    TempData["ErrorMessage"] = "AI phản hồi quá lâu. Hãy thử lại với câu hỏi ngắn hơn hoặc kiểm tra Ollama.";
+                    return RedirectToAction(nameof(Index), new { id = conv.Id });
+                }
+                catch (HttpRequestException)
+                {
+                    TempData["PausePendingAi"] = true;
+                    TempData["ErrorMessage"] = "Không kết nối được với AI. Prompt đã lưu và sẽ được thử lại khi mở hội thoại.";
+                    return RedirectToAction(nameof(Index), new { id = conv.Id });
+                }
+            }
+            else
+            {
+                _context.AiMessages.Add(new AiMessage
+                {
+                    ConversationId = conv.Id,
+                    Role = "assistant",
+                    Content = "Xin chào! Mình là Trợ lý LifeHub AI. Bạn có thể hỏi mình về công việc ưu tiên hôm nay, lịch học & bài tập sắp đến hạn, tình hình thu chi trong tháng hoặc nhờ mình gợi ý lịch tập trung Pomodoro nhé.",
+                    CreatedAt = now
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Đã tạo cuộc trò chuyện mới.";
+            return RedirectToAction(nameof(Index), new { id = conv.Id });
+        }
+
+        // POST: /AI/SendMessage
+        [HttpPost]
+        [EnableRateLimiting("ai-requests")]
+        public async Task<IActionResult> SendMessage(SendMessageInput input)
+        {
+            var userId = User.GetUserId();
+            var content = input.Content?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                ModelState.AddModelError(nameof(input.Content), "Vui lòng nhập nội dung câu hỏi cho Trợ lý AI.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                ViewData["Title"] = "Trợ lý AI";
+                ViewData["ActivePage"] = "AI";
+                var invalidModel = await BuildOverviewModelAsync(userId, input.ConversationId, null);
+                invalidModel.DraftMessage = input.Content ?? string.Empty;
+                return View("~/Views/AI/Index.cshtml", invalidModel);
+            }
+
+            AiConversation? conv = null;
+            if (input.ConversationId.HasValue && input.ConversationId.Value > 0)
+            {
+                conv = await _context.AiConversations
+                    .FirstOrDefaultAsync(c => c.Id == input.ConversationId.Value && c.UserId == userId);
+            }
+
+            if (conv == null)
+            {
+                conv = new AiConversation
+                {
+                    UserId = userId,
+                    Title = BuildAutoTitle(content),
+                    CreatedAt = DateTime.Now
+                };
+                _context.AiConversations.Add(conv);
+                await _context.SaveChangesAsync();
+            }
+
+            var userMsg = new AiMessage
+            {
+                ConversationId = conv.Id,
+                Role = "user",
+                Content = content,
+                CreatedAt = DateTime.Now
+            };
+            _context.AiMessages.Add(userMsg);
+            await _context.SaveChangesAsync();
+
+            try
+            {
+                await ProcessPendingUserMessageAsync(userId, conv.Id, userMsg.Id);
+            }
+            catch (TaskCanceledException)
+            {
+                TempData["PausePendingAi"] = true;
+                TempData["ErrorMessage"] = "AI phản hồi quá lâu. Hãy thử lại với câu hỏi ngắn hơn hoặc kiểm tra Ollama.";
+                return RedirectToAction(nameof(Index), new { id = conv.Id });
+            }
+            catch (HttpRequestException)
+            {
+                TempData["PausePendingAi"] = true;
+                TempData["ErrorMessage"] = "Không kết nối được với AI. Prompt đã lưu và sẽ được thử lại khi mở hội thoại.";
+            }
+            return RedirectToAction(nameof(Index), new { id = conv.Id });
+        }
+
+        // POST: /AI/ResumePending
+        [HttpPost]
+        [EnableRateLimiting("ai-requests")]
+        public async Task<IActionResult> ResumePending(int conversationId)
+        {
+            var userId = User.GetUserId();
+            var conversationExists = await _context.AiConversations
+                .AnyAsync(c => c.Id == conversationId && c.UserId == userId);
+
+            if (!conversationExists)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy cuộc trò chuyện cần tiếp tục.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var latestMessage = await _context.AiMessages
+                .Where(m => m.ConversationId == conversationId)
+                .OrderByDescending(m => m.Id)
+                .FirstOrDefaultAsync();
+
+            if (latestMessage?.Role == "user")
+            {
+                try
+                {
+                    await ProcessPendingUserMessageAsync(userId, conversationId, latestMessage.Id);
+                }
+                catch (TaskCanceledException)
+                {
+                    TempData["PausePendingAi"] = true;
+                    TempData["ErrorMessage"] = "AI phản hồi quá lâu. Prompt vẫn được lưu; bạn có thể mở lại hội thoại để thử tiếp.";
+                }
+                catch (HttpRequestException)
+                {
+                    TempData["PausePendingAi"] = true;
+                    TempData["ErrorMessage"] = "Không kết nối được với AI. Prompt vẫn được lưu; hãy kiểm tra Ollama rồi mở lại hội thoại.";
+                }
+            }
+
+            return RedirectToAction(nameof(Index), new { id = conversationId });
+        }
+
+        // POST: /AI/RenameConversation
+        [HttpPost]
+        public async Task<IActionResult> RenameConversation(RenameConversationInput input)
+        {
+            var userId = User.GetUserId();
+            var newTitle = input.Title?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(newTitle))
+            {
+                ModelState.AddModelError(nameof(input.Title), "Vui lòng nhập tiêu đề cuộc trò chuyện.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                var err = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage
+                    ?? "Tiêu đề cuộc trò chuyện không hợp lệ.";
+                TempData["ErrorMessage"] = err;
+                return RedirectToAction(nameof(Index), new { id = input.Id });
+            }
+
+            var conv = await _context.AiConversations
+                .FirstOrDefaultAsync(c => c.Id == input.Id && c.UserId == userId);
+
+            if (conv == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy cuộc trò chuyện cần đổi tên.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            conv.Title = newTitle;
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Đã cập nhật tên cuộc trò chuyện.";
+            return RedirectToAction(nameof(Index), new { id = conv.Id });
+        }
+
+        // POST: /AI/DeleteConversation
+        [HttpPost]
+        public async Task<IActionResult> DeleteConversation(DeleteConversationInput input)
+        {
+            var userId = User.GetUserId();
+            var conv = await _context.AiConversations
+                .FirstOrDefaultAsync(c => c.Id == input.Id && c.UserId == userId);
+
+            if (conv == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy cuộc trò chuyện cần xóa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var messages = await _context.AiMessages
+                .Where(m => m.ConversationId == conv.Id)
+                .ToListAsync();
+
+            if (messages.Count > 0)
+            {
+                _context.AiMessages.RemoveRange(messages);
+            }
+
+            _context.AiConversations.Remove(conv);
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Đã xóa cuộc trò chuyện.";
             return RedirectToAction(nameof(Index));
+        }
+
+        // POST: /AI/ClearMessages
+        [HttpPost]
+        public async Task<IActionResult> ClearMessages(int id)
+        {
+            var userId = User.GetUserId();
+            var conv = await _context.AiConversations
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+
+            if (conv == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy cuộc trò chuyện cần làm mới.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var messages = await _context.AiMessages
+                .Where(m => m.ConversationId == id)
+                .ToListAsync();
+
+            if (messages.Count > 0)
+            {
+                _context.AiMessages.RemoveRange(messages);
+                await _context.SaveChangesAsync();
+            }
+
+            TempData["SuccessMessage"] = "Đã làm mới nội dung cuộc trò chuyện.";
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
+        // =====================================================================
+        // Dựng ViewModel & Phân tích dữ liệu cá nhân để phản hồi thông minh
+        // =====================================================================
+        private async Task<AIOverviewViewModel> BuildOverviewModelAsync(int userId, int? activeId, string? searchQuery)
+        {
+            var today = DateTime.Today;
+            var todayDate = DateOnly.FromDateTime(today);
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+
+            // 1. Tải toàn bộ cuộc hội thoại của người dùng
+            var allConvs = await _context.AiConversations.AsNoTracking()
+                .Where(c => c.UserId == userId)
+                .OrderByDescending(c => c.CreatedAt)
+                .ToListAsync();
+
+            var allConvIds = allConvs.Select(c => c.Id).ToArray();
+            var allMessages = allConvIds.Length == 0
+                ? new List<AiMessage>()
+                : await _context.AiMessages.AsNoTracking()
+                    .Where(m => allConvIds.Contains(m.ConversationId))
+                    .OrderBy(m => m.CreatedAt)
+                    .ThenBy(m => m.Id)
+                    .ToListAsync();
+
+            var msgByConv = allMessages
+                .GroupBy(m => m.ConversationId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var convItems = allConvs.Select(c =>
+            {
+                msgByConv.TryGetValue(c.Id, out var list);
+                var lastMsg = list?.LastOrDefault();
+                var preview = lastMsg == null
+                    ? "Bấm để bắt đầu trò chuyện"
+                    : Truncate(lastMsg.Content, 56);
+
+                return new AIConversationItem
+                {
+                    Id = c.Id,
+                    Title = string.IsNullOrWhiteSpace(c.Title) ? $"Hội thoại #{c.Id}" : c.Title!,
+                    PreviewText = preview,
+                    MessageCount = list?.Count ?? 0,
+                    CreatedAt = c.CreatedAt,
+                    LastActivityAt = lastMsg?.CreatedAt ?? c.CreatedAt
+                };
+            })
+            .OrderByDescending(c => c.LastActivityAt)
+            .ToList();
+
+            var filteredConvs = string.IsNullOrWhiteSpace(searchQuery)
+                ? convItems
+                : convItems.Where(c =>
+                    c.Title.Contains(searchQuery.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    c.PreviewText.Contains(searchQuery.Trim(), StringComparison.OrdinalIgnoreCase))
+                  .ToList();
+
+            var selectedConv = activeId.HasValue
+                ? convItems.FirstOrDefault(c => c.Id == activeId.Value)
+                : filteredConvs.FirstOrDefault() ?? convItems.FirstOrDefault();
+
+            if (selectedConv != null)
+            {
+                selectedConv.IsActive = true;
+            }
+
+            var activeMessages = selectedConv != null && msgByConv.TryGetValue(selectedConv.Id, out var mList)
+                ? mList.Select(m => new AIMessageItem
+                {
+                    Id = m.Id,
+                    Role = m.Role,
+                    Content = m.Content,
+                    CreatedAt = m.CreatedAt
+                }).ToList()
+                : new List<AIMessageItem>();
+
+            // 2. Thu thập bức tranh dữ liệu cá nhân thực tế
+            var openTasks = await _context.Tasks.AsNoTracking()
+                .Where(t => (t.UserId == userId || t.AssignedTo == userId) && t.Status != "done" && t.Status != "completed")
+                .ToListAsync();
+
+            var todayTasksCount = openTasks.Count(t => t.Deadline.HasValue && t.Deadline.Value.Date == today);
+            var overdueTasksCount = openTasks.Count(t => t.Deadline.HasValue && t.Deadline.Value.Date < today);
+
+            var courseIds = await _context.Courses.AsNoTracking()
+                .Where(c => c.UserId == userId)
+                .Select(c => c.Id)
+                .ToArrayAsync();
+
+            var upcomingAssignmentsCount = courseIds.Length == 0
+                ? 0
+                : await _context.Assignments.AsNoTracking()
+                    .CountAsync(a => courseIds.Contains(a.CourseId) && !a.IsSubmitted && a.DueDate >= today);
+
+            var activeProjectsCount = await _context.Projects.AsNoTracking()
+                .CountAsync(p => (p.CreatedBy == userId || _context.ProjectMembers.Any(pm => pm.ProjectId == p.Id && pm.UserId == userId)) && p.Status != "completed");
+
+            var activeGoalsCount = await _context.Goals.AsNoTracking()
+                .CountAsync(g => g.UserId == userId && !g.IsCompleted);
+
+            var activeHabits = await _context.Habits.AsNoTracking()
+                .Where(h => h.UserId == userId && h.Active)
+                .Select(h => h.Id)
+                .ToArrayAsync();
+
+            var checkedTodayCount = activeHabits.Length == 0
+                ? 0
+                : await _context.HabitLogs.AsNoTracking()
+                    .CountAsync(l => activeHabits.Contains(l.HabitId) && l.CheckDate == todayDate && l.IsCompleted);
+
+            var todayFocusMinutes = await _context.PomodoroSessions.AsNoTracking()
+                .Where(p => p.UserId == userId && p.IsCompleted && p.StartedAt >= today)
+                .SumAsync(p => (int?)p.DurationMinutes) ?? 0;
+
+            var monthTx = await _context.Transactions.AsNoTracking()
+                .Where(t => t.UserId == userId && t.TransactionDate >= monthStart && t.TransactionDate <= todayDate)
+                .ToListAsync();
+
+            var monthlyIncome = monthTx.Where(t => t.TransactionType == "Income").Sum(t => t.Amount);
+            var monthlyExpense = monthTx.Where(t => t.TransactionType == "Expense").Sum(t => t.Amount);
+
+            return new AIOverviewViewModel
+            {
+                TotalConversations = allConvs.Count,
+                TotalMessages = allMessages.Count,
+                OpenTasksCount = openTasks.Count,
+                ActiveGoalsAndHabitsCount = activeGoalsCount + activeHabits.Length,
+                SearchQuery = searchQuery,
+                Conversations = filteredConvs,
+                ActiveConversation = selectedConv,
+                Messages = activeMessages,
+                HasPendingAiReply = activeMessages.LastOrDefault()?.IsUser ?? false,
+                ContextSnapshot = new AIContextSnapshot
+                {
+                    TodayTasksCount = todayTasksCount,
+                    OverdueTasksCount = overdueTasksCount,
+                    UpcomingAssignmentsCount = upcomingAssignmentsCount,
+                    ActiveProjectsCount = activeProjectsCount,
+                    ActiveGoalsCount = activeGoalsCount,
+                    UncheckedHabitsTodayCount = Math.Max(0, activeHabits.Length - checkedTodayCount),
+                    TodayFocusMinutes = todayFocusMinutes,
+                    MonthlyIncome = monthlyIncome,
+                    MonthlyExpense = monthlyExpense
+                },
+                SuggestedPrompts = GetSuggestedPrompts()
+            };
+        }
+
+        private Task<string> GenerateAssistantReplyAsync(string prompt)
+        {
+            return _aiChatService.GenerateReplyAsync(prompt);
+        }
+
+        private async Task ProcessPendingUserMessageAsync(int userId, int conversationId, int userMessageId)
+        {
+            var messageLock = PendingReplyLocks.GetOrAdd(userMessageId, _ => new SemaphoreSlim(1, 1));
+            await messageLock.WaitAsync();
+
+            try
+            {
+                var belongsToUser = await _context.AiConversations
+                    .AnyAsync(c => c.Id == conversationId && c.UserId == userId);
+                if (!belongsToUser)
+                {
+                    return;
+                }
+
+                var userMessage = await _context.AiMessages
+                    .FirstOrDefaultAsync(m => m.Id == userMessageId &&
+                                              m.ConversationId == conversationId &&
+                                              m.Role == "user");
+                if (userMessage == null)
+                {
+                    return;
+                }
+
+                var nextMessage = await _context.AiMessages
+                    .Where(m => m.ConversationId == conversationId && m.Id > userMessageId)
+                    .OrderBy(m => m.Id)
+                    .FirstOrDefaultAsync();
+                if (nextMessage?.Role == "assistant")
+                {
+                    return;
+                }
+
+                var reply = await GenerateAssistantReplyAsync(userMessage.Content);
+                _context.AiMessages.Add(new AiMessage
+                {
+                    ConversationId = conversationId,
+                    Role = "assistant",
+                    Content = reply,
+                    CreatedAt = DateTime.Now
+                });
+                await _context.SaveChangesAsync();
+            }
+            finally
+            {
+                messageLock.Release();
+            }
+        }
+
+        private static List<AIPromptSuggestion> GetSuggestedPrompts() => new()
+        {
+            new()
+            {
+                Category = "KẾ HOẠCH NGÀY",
+                AccentColor = "#ea580c",
+                Title = "Sắp xếp việc ưu tiên hôm nay",
+                Prompt = "Tổng hợp các công việc cần ưu tiên và gợi ý kế hoạch làm việc hôm nay cho mình."
+            },
+            new()
+            {
+                Category = "HỌC TẬP",
+                AccentColor = "#2563eb",
+                Title = "Kiểm tra bài tập & kỳ thi sắp tới",
+                Prompt = "Cho mình biết tiến độ học tập và các bài tập, lịch thi nào sắp đến hạn nộp?"
+            },
+            new()
+            {
+                Category = "TÀI CHÍNH",
+                AccentColor = "#e11d48",
+                Title = "Phân tích thu chi tháng này",
+                Prompt = "Phân tích tình hình thu chi, số dư ví và tiến độ tiết kiệm tháng này của mình."
+            },
+            new()
+            {
+                Category = "MỤC TIÊU & HABIT",
+                AccentColor = "#4f46e5",
+                Title = "Rà soát OKR & chuỗi thói quen",
+                Prompt = "Kiểm tra tiến độ mục tiêu và các thói quen nào hôm nay mình chưa check-in?"
+            }
+        };
+
+        private static bool ContainsAny(string source, params string[] keywords)
+        {
+            foreach (var kw in keywords)
+            {
+                if (source.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private static string BuildAutoTitle(string content)
+        {
+            var clean = content.Replace("\r", " ").Replace("\n", " ").Trim();
+            return clean.Length <= 48 ? clean : clean[..48].TrimEnd() + "…";
+        }
+
+        private static string Truncate(string text, int maxLen)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+            var oneLine = text.Replace("\r", " ").Replace("\n", " ").Trim();
+            return oneLine.Length <= maxLen ? oneLine : oneLine[..maxLen].TrimEnd() + "…";
         }
     }
 }

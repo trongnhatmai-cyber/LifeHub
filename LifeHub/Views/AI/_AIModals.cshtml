@@ -1,0 +1,100 @@
+@* Các hộp thoại dùng chung của phân hệ Trợ lý AI:
+   - #createConvModal : Tạo cuộc trò chuyện mới (kèm câu hỏi mở đầu tùy chọn)
+   - #renameConvModal : Đổi tên cuộc trò chuyện
+   - #deleteConvModal : Xác nhận xóa cuộc trò chuyện
+   Bắt buộc đặt làm con trực tiếp của .ai-page. *@
+
+<!-- 1. TẠO CUỘC TRÒ CHUYỆN MỚI -->
+<div class="ai-modal" id="createConvModal" role="dialog" aria-modal="true" aria-labelledby="createConvModalTitle" hidden>
+    <div class="ai-modal-box">
+        <div class="ai-modal-head">
+            <h3 id="createConvModalTitle">Cuộc trò chuyện mới</h3>
+            <button type="button" class="ai-modal-close" data-close aria-label="Đóng">&times;</button>
+        </div>
+
+        <form asp-controller="AI" asp-action="CreateConversation" method="post" data-validate="create-conv" novalidate>
+            <div class="ai-form-grid">
+                <div class="field full">
+                    <label for="convTitle">Tiêu đề cuộc trò chuyện (tùy chọn)</label>
+                    <input id="convTitle"
+                           name="Title"
+                           type="text"
+                           maxlength="150"
+                           placeholder="VD: Kế hoạch ôn thi học kỳ, Cân đối chi tiêu tháng..." />
+                    <small class="field-hint">Để trống hệ thống sẽ tự đặt tên theo ngày hoặc câu hỏi đầu tiên.</small>
+                </div>
+
+                <div class="field full">
+                    <label for="convPrompt">Câu hỏi mở đầu (tùy chọn)</label>
+                    <textarea id="convPrompt"
+                              name="InitialPrompt"
+                              rows="3"
+                              maxlength="2000"
+                              placeholder="VD: Gợi ý giúp mình thứ tự ưu tiên các công việc trong hôm nay..."></textarea>
+                </div>
+            </div>
+
+            <p class="form-error" data-form-error hidden></p>
+
+            <div class="ai-modal-foot">
+                <button type="button" class="ai-btn" data-close>Hủy</button>
+                <button type="submit" class="ai-btn primary">Bắt đầu trò chuyện</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 2. ĐỔI TÊN CUỘC TRÒ CHUYỆN -->
+<div class="ai-modal" id="renameConvModal" role="dialog" aria-modal="true" aria-labelledby="renameConvModalTitle" hidden>
+    <div class="ai-modal-box">
+        <div class="ai-modal-head">
+            <h3 id="renameConvModalTitle">Đổi tên cuộc trò chuyện</h3>
+            <button type="button" class="ai-modal-close" data-close aria-label="Đóng">&times;</button>
+        </div>
+
+        <form asp-controller="AI" asp-action="RenameConversation" method="post" data-validate="rename-conv" novalidate>
+            <input type="hidden" name="Id" value="" />
+
+            <div class="ai-form-grid">
+                <div class="field full">
+                    <label for="renameConvTitle">Tiêu đề mới</label>
+                    <input id="renameConvTitle"
+                           name="Title"
+                           type="text"
+                           maxlength="150"
+                           required
+                           placeholder="Nhập tên cuộc trò chuyện..." />
+                </div>
+            </div>
+
+            <p class="form-error" data-form-error hidden></p>
+
+            <div class="ai-modal-foot">
+                <button type="button" class="ai-btn" data-close>Hủy</button>
+                <button type="submit" class="ai-btn primary">Lưu tên mới</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 3. XÁC NHẬN XÓA CUỘC TRÒ CHUYỆN -->
+<div class="ai-modal" id="deleteConvModal" role="dialog" aria-modal="true" aria-labelledby="deleteConvModalTitle" hidden>
+    <div class="ai-modal-box">
+        <div class="ai-modal-head">
+            <h3 id="deleteConvModalTitle">Xác nhận xóa cuộc trò chuyện</h3>
+            <button type="button" class="ai-modal-close" data-close aria-label="Đóng">&times;</button>
+        </div>
+
+        <p class="ai-note">
+            Bạn có chắc muốn xóa cuộc trò chuyện <strong data-text="name"></strong> cùng toàn bộ tin nhắn bên trong? Thao tác này không thể hoàn tác.
+        </p>
+
+        <form asp-controller="AI" asp-action="DeleteConversation" method="post">
+            <input type="hidden" name="Id" value="" />
+            <div class="ai-modal-foot">
+                <button type="button" class="ai-btn" data-close>Hủy</button>
+                <button type="submit" class="ai-btn danger">Xóa cuộc trò chuyện</button>
+            </div>
+        </form>
+    </div>
+</div>
