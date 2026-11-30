@@ -434,5 +434,27 @@ namespace LifeHub.Controllers
             Page("Trợ giúp & hỗ trợ");
             return View();
         }
+
+        // ---------------------------------------------------------------- 10. Góp ý & báo lỗi (nằm cuối trang Trợ giúp)
+        // Chưa có bảng riêng cho phản hồi: lưu vào system_logs (action = "feedback"), xem được ở Nhật ký hoạt động.
+        private static readonly Dictionary<string, string> FeedbackTypes = new()
+        {
+            ["idea"] = "Ý tưởng / Đề xuất tính năng",
+            ["bug"] = "Báo lỗi",
+            ["ux"] = "Góp ý về trải nghiệm sử dụng",
+            ["other"] = "Ý kiến khác"
+        };
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendFeedback(FeedbackInput input)
+        {
+            if (!ModelState.IsValid || !FeedbackTypes.TryGetValue(input.Type, out var typeLabel))
+                return Back(nameof(Help), error: "Phản hồi chưa hợp lệ. Tiêu đề cần từ 5 ký tự và nội dung cần từ 10 ký tự.");
+
+            var userId = User.GetUserId();
+            Log(userId, "feedback", $"[{typeLabel}] {input.Title.Trim()}\n{input.Content.Trim()}");
+            await _context.SaveChangesAsync();
+            return Back(nameof(Help), ok: "Cảm ơn bạn! LifeHub đã nhận được phản hồi của bạn.");
+        }
     }
 }

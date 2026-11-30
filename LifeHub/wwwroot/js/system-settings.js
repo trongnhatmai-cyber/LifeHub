@@ -118,4 +118,24 @@
             }
         });
     }
+
+    /* ---------- Trợ giúp: Góp ý & Báo lỗi (server vẫn kiểm tra lại) ---------- */
+    var fbForm = document.getElementById("feedbackForm");
+    if (fbForm) {
+        var fbTitle = document.getElementById("FeedbackTitle");
+        var fbContent = document.getElementById("FeedbackContent");
+        var fbCount = document.getElementById("feedbackCount");
+        var fbError = document.getElementById("feedbackError");
+        fbContent.addEventListener("input", function () { fbCount.textContent = fbContent.value.length; });
+        fbForm.addEventListener("submit", function (e) {
+            var msg = "";
+            if (fbTitle.value.trim().length < 5) msg = "Tiêu đề cần có ít nhất 5 ký tự.";
+            else if (fbContent.value.trim().length < 10) msg = "Nội dung chi tiết cần có ít nhất 10 ký tự.";
+            if (msg) {
+                e.preventDefault();
+                fbError.textContent = msg;
+                fbError.hidden = false;
+            }
+        });
+    }
 })();

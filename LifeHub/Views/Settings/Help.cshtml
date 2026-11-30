@@ -6,7 +6,7 @@
 <header class="settings-head">
     <div>
         <h1>Trợ giúp &amp; Hỗ trợ</h1>
-        <p>Mẹo sử dụng nhanh và câu hỏi thường gặp.</p>
+        <p>Mẹo sử dụng nhanh, câu hỏi thường gặp và nơi gửi góp ý, báo lỗi.</p>
     </div>
 </header>
 
@@ -37,4 +37,54 @@
         <summary>Làm sao thu hồi quyền truy cập nội dung đã chia sẻ?</summary>
         <p>Vào Cài đặt &gt; Chia sẻ &amp; Phân quyền, tìm mục cần thu hồi và bấm “Thu hồi”.</p>
     </details>
+</section>
+
+<section class="settings-card" id="feedback">
+    <div class="section-heading">
+        <div>
+            <h3>Góp ý &amp; Báo lỗi</h3>
+            <p>Bạn gặp vấn đề hoặc có ý tưởng cải thiện LifeHub? Hãy chia sẻ với chúng tôi.</p>
+        </div>
+    </div>
+
+    <form asp-controller="Settings" asp-action="SendFeedback" method="post" class="settings-form" id="feedbackForm" novalidate>
+        <fieldset class="settings-choice-group">
+            <legend>Bạn muốn gửi gì?</legend>
+            <label class="settings-choice">
+                <input type="radio" name="Type" value="idea" checked />
+                <span>Ý tưởng / Đề xuất tính năng</span>
+            </label>
+            <label class="settings-choice">
+                <input type="radio" name="Type" value="bug" />
+                <span>Báo lỗi</span>
+            </label>
+            <label class="settings-choice">
+                <input type="radio" name="Type" value="ux" />
+                <span>Góp ý về trải nghiệm sử dụng</span>
+            </label>
+            <label class="settings-choice">
+                <input type="radio" name="Type" value="other" />
+                <span>Ý kiến khác</span>
+            </label>
+        </fieldset>
+
+        <div class="settings-form-grid">
+            <div class="field full">
+                <label for="FeedbackTitle">Tiêu đề</label>
+                <input id="FeedbackTitle" name="Title" type="text" maxlength="150" required autocomplete="off" />
+            </div>
+            <div class="field full">
+                <label for="FeedbackContent">Nội dung chi tiết</label>
+                <textarea id="FeedbackContent" name="Content" rows="6" maxlength="2000" required></textarea>
+                <small><span id="feedbackCount">0</span>/2000 ký tự</small>
+            </div>
+        </div>
+
+        <p class="settings-note">Bạn không nên gửi mật khẩu hoặc thông tin bảo mật trong nội dung phản hồi.</p>
+        <p class="settings-form-error" id="feedbackError" role="alert" hidden></p>
+
+        <div class="settings-actions">
+            <button type="submit" class="settings-btn primary">Gửi phản hồi</button>
+        </div>
+    </form>
 </section>

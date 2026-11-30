@@ -18,18 +18,18 @@
     var today = DateTime.Now.ToString("dddd, dd/MM/yyyy", new CultureInfo("vi-VN"));
 
     // CẤU TRÚC MENU CHA
-    // { ActivePage, Label, Controller, Color, Icon }
+    // { ActivePage, Label, Controller, Color, IconId (trong _IconSprite) }
     var groups = new List<(string Title, List<string[]> Items)>
     {
         ("Tổng quan", new List<string[]> {
-            new[] { "Dashboard", "Tổng quan", "Dashboard", "study", "◧" }
+            new[] { "Dashboard", "Tổng quan", "Dashboard", "study", "i-grid" }
         }),
 
         ("Học tập và công việc", new List<string[]> {
-            new[] { "Study", "Học tập", "Study", "study", "✎" },
-            new[] { "Task", "Công việc", "Task", "task", "☑" },
-            new[] { "Project", "Dự án", "Project", "project", "❖" },
-            new[] { "Time", "Lịch và thời gian", "Time", "time", "◷" }
+            new[] { "Study", "Học tập", "Study", "study", "i-book" },
+            new[] { "Task", "Công việc", "Task", "task", "i-check-square" },
+            new[] { "Project", "Dự án", "Project", "project", "i-folder" },
+            new[] { "Time", "Lịch và thời gian", "Time", "time", "i-calendar" }
         }),
 
         ("Quản lý cá nhân", new List<string[]> {
@@ -41,8 +41,8 @@
         }),
 
         ("Tiện ích", new List<string[]> {
-            new[] { "AI", "Trợ lý AI", "AI", "ai", "✦" },
-            new[] { "Report", "Thống kê & báo cáo", "Report", "report", "▤" }
+            new[] { "AI", "Trợ lý AI", "AI", "ai", "i-sparkle" },
+            new[] { "Report", "Thống kê & báo cáo", "Report", "report", "i-chart" }
         })
     };
 
@@ -203,7 +203,7 @@
                                         <span class="menu-sym"
                                               style="color:var(--pastel-@(item[3])-accent)"
                                               aria-hidden="true">
-                                            @item[4]
+                                            <svg class="lh-ico"><use href="#@item[4]"></use></svg>
                                         </span>
 
                                         <span class="menu-text">@item[1]</span>
@@ -296,7 +296,7 @@
                                 <span class="menu-sym"
                                       style="color:var(--pastel-@(item[3])-accent)"
                                       aria-hidden="true">
-                                    @item[4]
+                                    <svg class="lh-ico"><use href="#@item[4]"></use></svg>
                                 </span>
 
                                 <span class="menu-text">@item[1]</span>
