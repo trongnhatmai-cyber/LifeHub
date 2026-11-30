@@ -5,33 +5,7 @@
     ViewData["Title"] = "Kiến thức & Tài liệu";
     ViewData["ActivePage"] = "Knowledge";
 
-    var m = Model ?? new LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeViewModel
-    {
-        TotalNotesCount = 15,
-        TotalDocumentsCount = 8,
-        PinnedNotesCount = 3,
-        StorageUsedText = "42.5 MB",
-        Folders = new List<LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeCategoryItem>
-        {
-            new() { Id = 1, Name = "Môn Lập trình C#", NoteCount = 6 },
-            new() { Id = 2, Name = "Môn Cơ sở dữ liệu", NoteCount = 4 },
-            new() { Id = 3, Name = "Đồ án LIFEHUB", NoteCount = 3 },
-            new() { Id = 4, Name = "Ý tưởng cá nhân", NoteCount = 2 }
-        },
-        Notes = new List<LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeNoteItem>
-        {
-            new() { Id = 1, Title = "Kiến trúc Entity Framework Core", Summary = "Tổng hợp DbContext, Fluent API, quan hệ 1-N, N-N và chiến lược Migration chống vòng lặp cascade.", CategoryName = "Lập trình C#", IsPinned = true, UpdatedAt = DateTime.Now.AddDays(-1), Tag = "Quan trọng" },
-            new() { Id = 2, Title = "Đặc tả yêu cầu phần mềm LIFEHUB", Summary = "10 phân hệ nghiệp vụ, kiến trúc Một User - Vạn Kết Nối và hệ thống ViewModels chuẩn.", CategoryName = "Đồ án LIFEHUB", IsPinned = true, UpdatedAt = DateTime.Now.AddDays(-2), Tag = "Đồ án" },
-            new() { Id = 3, Title = "Thiết kế CSDL SQL Server chuẩn 3NF", Summary = "Ghi chú về 34 thực thể, chỉ mục index, khóa ngoại và tối ưu hóa câu truy vấn phức tạp.", CategoryName = "Cơ sở dữ liệu", IsPinned = true, UpdatedAt = DateTime.Now.AddDays(-3), Tag = "CSDL" },
-            new() { Id = 4, Title = "Cú pháp Razor View Engine & Tag Helpers", Summary = "Cách sử dụng asp-for, asp-validation-for, asp-items và RenderSectionAsync trong ASP.NET Core.", CategoryName = "Lập trình C#", IsPinned = false, UpdatedAt = DateTime.Now.AddDays(-4), Tag = "Front-End" }
-        },
-        Documents = new List<LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeDocumentItem>
-        {
-            new() { Id = 1, FileName = "BaoCao_LIFEHUB_DuAn.pdf", FileType = "PDF", FileSize = "3.8 MB", ContextName = "Dự án LIFEHUB", UploadedAt = DateTime.Now.AddDays(-1) },
-            new() { Id = 2, FileName = "Lab4_HuongDanThucHanh.docx", FileType = "DOCX", FileSize = "1.2 MB", ContextName = "Môn C# (NET108)", UploadedAt = DateTime.Now.AddDays(-2) },
-            new() { Id = 3, FileName = "SoDo_ERD_Database.png", FileType = "PNG", FileSize = "850 KB", ContextName = "Cơ sở dữ liệu", UploadedAt = DateTime.Now.AddDays(-3) }
-        }
-    };
+    var m = Model;
 }
 
 @section Styles {
@@ -48,14 +22,74 @@
         </div>
 
         <div class="heading-actions">
-            <button type="button" class="know-btn" id="uploadDocBtn">
+            <a class="know-btn" href="#upload-document-form">
                 📁 Tải lên tài liệu
-            </button>
-            <button type="button" class="know-btn primary" id="createNoteBtn">
+            </a>
+            <a class="know-btn primary" href="#create-note-form">
                 + Viết ghi chú
-            </button>
+            </a>
         </div>
     </header>
+
+    @if (TempData["SuccessMessage"] is string success)
+    {
+        <div class="knowledge-flash success" role="status">@success</div>
+    }
+    @if (TempData["ErrorMessage"] is string flashError)
+    {
+        <div class="knowledge-flash error" role="alert">@flashError</div>
+    }
+
+    <div class="knowledge-forms">
+        <section class="knowledge-form-card" id="create-note-form">
+            <h2>Viết ghi chú mới</h2>
+            <form asp-controller="Knowledge" asp-action="CreateNote" method="post">
+                <div asp-validation-summary="All" class="knowledge-validation" role="alert"></div>
+                <label asp-for="NoteInput.Title">Tiêu đề</label>
+                <input asp-for="NoteInput.Title" maxlength="200" required />
+                <span asp-validation-for="NoteInput.Title" class="knowledge-validation"></span>
+                <label asp-for="NoteInput.Content">Nội dung</label>
+                <textarea asp-for="NoteInput.Content" rows="5" maxlength="20000"></textarea>
+                <label asp-for="NoteInput.CategoryId">Danh mục</label>
+                <select asp-for="NoteInput.CategoryId">
+                    <option value="">Chưa phân loại</option>
+                    @foreach (var folder in m.Folders)
+                    {
+                        <option value="@folder.Id">@folder.Name</option>
+                    }
+                </select>
+                <label class="knowledge-check"><input asp-for="NoteInput.IsPinned" /> Ghim ghi chú</label>
+                <button class="know-btn primary" type="submit">Lưu ghi chú</button>
+            </form>
+        </section>
+
+        <section class="knowledge-form-card" id="upload-document-form">
+            <h2>Tải tệp lên Google Drive</h2>
+            @if (m.GoogleDriveConnected)
+            {
+                <p>Tệp sẽ được lưu trong Drive của tài khoản Google bạn đã kết nối.</p>
+                <form asp-controller="Knowledge" asp-action="UploadDocument" method="post" enctype="multipart/form-data">
+                    <div asp-validation-summary="All" class="knowledge-validation" role="alert"></div>
+                    <label asp-for="UploadInput.File">Chọn tệp (tối đa 20 MB)</label>
+                    <input asp-for="UploadInput.File" type="file" required />
+                    <span asp-validation-for="UploadInput.File" class="knowledge-validation"></span>
+                    <label asp-for="UploadInput.Description">Mô tả (không bắt buộc)</label>
+                    <input asp-for="UploadInput.Description" maxlength="500" />
+                    <button class="know-btn primary" type="submit">Tải lên Drive</button>
+                </form>
+                <form asp-controller="Knowledge" asp-action="DisconnectGoogleDrive" method="post">
+                    <button class="knowledge-link-button" type="submit">Ngắt kết nối Drive</button>
+                </form>
+            }
+            else
+            {
+                <p>Kết nối tài khoản Google để LifeHub có thể lưu tệp vào Drive của bạn.</p>
+                <form asp-controller="Knowledge" asp-action="ConnectGoogleDrive" method="post">
+                    <button class="know-btn primary" type="submit">Kết nối Google Drive</button>
+                </form>
+            }
+        </section>
+    </div>
 
     <!-- 4 THẺ CHỈ SỐ PASTEL TÍM TỔNG QUAN -->
     <section class="knowledge-summary">
@@ -73,7 +107,7 @@
                 <span>Ghi chú đã ghim</span>
                 <span class="summary-badge">ĐÃ GHIM</span>
             </div>
-            <h2>0@m.PinnedNotesCount</h2>
+            <h2>@m.PinnedNotesCount</h2>
             <p>Mục ưu tiên xem nhanh</p>
         </div>
 
@@ -82,7 +116,7 @@
                 <span>Tài liệu đính kèm</span>
                 <span class="summary-badge">TÀI LIỆU</span>
             </div>
-            <h2>0@m.TotalDocumentsCount</h2>
+            <h2>@m.TotalDocumentsCount</h2>
             <p>Tệp PDF, DOCX, Hình ảnh</p>
         </div>
 
@@ -92,7 +126,7 @@
                 <span class="summary-badge">BỘ NHỚ</span>
             </div>
             <h2>@m.StorageUsedText</h2>
-            <p>Trên tổng số 500 MB</p>
+            <p>Dung lượng tệp trong thư viện</p>
         </div>
     </section>
 
@@ -107,6 +141,10 @@
         </div>
 
         <div class="notes-grid">
+            @if (m.Notes.Count == 0)
+            {
+                <p class="knowledge-empty">Bạn chưa có ghi chú nào. Hãy tạo ghi chú đầu tiên ở trên.</p>
+            }
             @foreach (var note in m.Notes)
             {
                 <div class="note-card-box">
@@ -138,12 +176,14 @@
                 <h3 style="margin:0;font-size:16px;font-weight:800;">Thư viện tài liệu</h3>
                 <p style="margin:0;font-size:11px;color:var(--know-muted);">Tài liệu đính kèm theo môn học và dự án</p>
             </div>
-            <button type="button" class="know-btn" style="padding:4px 12px;font-size:12px;min-height:32px;">
-                + Tải tệp mới
-            </button>
+            <a class="know-btn" href="#upload-document-form" style="padding:4px 12px;font-size:12px;min-height:32px;">+ Tải tệp mới</a>
         </div>
 
         <div>
+            @if (m.Documents.Count == 0)
+            {
+                <p class="knowledge-empty">Chưa có tài liệu nào được lưu.</p>
+            }
             @foreach (var doc in m.Documents)
             {
                 <div class="doc-row">
@@ -157,9 +197,7 @@
 
                     <div style="display:flex;align-items:center;gap:10px;">
                         <span style="font-size:11px;color:var(--know-muted);">@doc.UploadedAt.ToString("dd/MM/yyyy")</span>
-                        <button type="button" class="know-btn" style="padding:3px 8px;font-size:11px;min-height:28px;">
-                            Tải về ↓
-                        </button>
+                        <a asp-controller="Knowledge" asp-action="Download" asp-route-id="@doc.Id" class="know-btn" style="padding:3px 8px;font-size:11px;min-height:28px;">Tải về ↓</a>
                     </div>
                 </div>
             }

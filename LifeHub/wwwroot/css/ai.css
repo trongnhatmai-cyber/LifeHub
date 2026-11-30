@@ -729,6 +729,37 @@ html[data-theme="dark"] .ai-page .ai-context-row strong {
     overflow-wrap: anywhere;
 }
 
+.ai-page .ai-msg-bubble p:last-child,
+.ai-page .ai-msg-bubble ul:last-child,
+.ai-page .ai-msg-bubble ol:last-child,
+.ai-page .ai-msg-bubble pre:last-child,
+.ai-page .ai-msg-bubble blockquote:last-child {
+    margin-bottom: 0;
+}
+
+.ai-page .ai-msg-bubble pre {
+    overflow-x: auto;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, .08);
+    white-space: pre;
+}
+
+.ai-page .ai-msg-bubble :not(pre) > code {
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, .08);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: .92em;
+}
+
+.ai-page .ai-msg-bubble blockquote {
+    margin-left: 0;
+    padding-left: 12px;
+    border-left: 3px solid var(--ai-accent);
+    color: var(--ai-muted);
+}
+
 .ai-page .ai-msg.is-user .ai-msg-bubble {
     border-radius: 16px 4px 16px 16px;
     background: var(--ai-accent);

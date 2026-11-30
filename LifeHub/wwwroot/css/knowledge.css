@@ -104,6 +104,24 @@ html[data-theme="dark"] .knowledge-page {
     box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25);
 }
 
+.knowledge-page .knowledge-forms { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:18px 0; }
+.knowledge-page .knowledge-form-card { min-width:0; padding:18px; border:1px solid var(--know-border); border-radius:16px; background:var(--know-card, #fff); }
+.knowledge-page .knowledge-form-card h2 { margin:0 0 12px; font-size:16px; }
+.knowledge-page .knowledge-form-card p { color:var(--know-muted); font-size:13px; }
+.knowledge-page .knowledge-form-card form { display:grid; gap:8px; margin-top:10px; }
+.knowledge-page .knowledge-form-card label { font-size:12px; font-weight:650; }
+.knowledge-page .knowledge-form-card input:not([type=checkbox]), .knowledge-page .knowledge-form-card textarea, .knowledge-page .knowledge-form-card select { width:100%; padding:9px 10px; border:1px solid var(--know-border); border-radius:9px; background:var(--know-surface, #fff); color:inherit; }
+.knowledge-page .knowledge-form-card textarea { resize:vertical; }
+.knowledge-page .knowledge-form-card .knowledge-check { display:flex; align-items:center; gap:8px; }
+.knowledge-page .knowledge-form-card .knowledge-check input { width:auto; }
+.knowledge-page .knowledge-validation { color:#b42318; font-size:12px; }
+.knowledge-page .knowledge-flash { margin:12px 0; padding:10px 14px; border-radius:10px; }
+.knowledge-page .knowledge-flash.success { color:#166534; background:#dcfce7; }
+.knowledge-page .knowledge-flash.error { color:#991b1b; background:#fee2e2; }
+.knowledge-page .knowledge-empty { color:var(--know-muted); padding:12px; }
+.knowledge-page .knowledge-link-button { border:0; padding:4px 0; background:transparent; color:var(--know-muted); text-decoration:underline; cursor:pointer; }
+@media (max-width: 760px) { .knowledge-page .knowledge-forms { grid-template-columns:1fr; } }
+
 /* 4 THẺ CHỈ SỐ PASTEL TÍM */
 .knowledge-page .knowledge-summary {
     display: grid;

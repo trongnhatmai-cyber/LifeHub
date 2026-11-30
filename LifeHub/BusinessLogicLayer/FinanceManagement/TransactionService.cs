@@ -3,6 +3,7 @@ using LifeHub.DataAccessLayer;
 using LifeHub.Models.FinanceManagement;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
+using LifeHub.Models.ViewModels.FinanceManagement;
 using LifeHub.Models.ViewModels.FinanceModules;
 
 namespace LifeHub.BusinessLogicLayer.FinanceManagement;
@@ -15,6 +16,127 @@ public class TransactionService
     {
         _context = context;
     }
+
+    public async Task<TransactionViewModel> GetListAsync(
+        int userId, string? month, string? type, int? categoryId, int? walletId,
+        DateOnly? from, DateOnly? to, string? search)
+    {
+        var userTransactions = _context.Transactions.AsNoTracking().Where(t => t.UserId == userId);
+        var effectiveMonth = "all";
+        if (!string.IsNullOrWhiteSpace(month))
+        {
+            var parts = month.Split('-');
+            if (parts.Length == 2 && int.TryParse(parts[0], out var year) &&
+                int.TryParse(parts[1], out var monthNumber) && year >= 1 &&
+                monthNumber is >= 1 and <= 12)
+                effectiveMonth = $"{year:D4}-{monthNumber:D2}";
+        }
+
+        var periodQuery = userTransactions;
+        if (effectiveMonth != "all")
+        {
+            var parts = effectiveMonth.Split('-');
+            var startDate = new DateOnly(int.Parse(parts[0]), int.Parse(parts[1]), 1);
+            var endDate = startDate.AddMonths(1);
+            periodQuery = periodQuery.Where(t => t.TransactionDate >= startDate && t.TransactionDate < endDate);
+        }
+
+        var totalIncome = await periodQuery.Where(t => t.TransactionType.ToLower() == "income")
+            .SumAsync(t => (decimal?)t.Amount) ?? 0m;
+        var totalExpense = await periodQuery.Where(t => t.TransactionType.ToLower() == "expense")
+            .SumAsync(t => (decimal?)t.Amount) ?? 0m;
+
+        var monthData = await userTransactions.Select(t => new
+            { Year = t.TransactionDate.Year, Month = t.TransactionDate.Month })
+            .Distinct().OrderByDescending(x => x.Year).ThenByDescending(x => x.Month).ToListAsync();
+        var months = monthData.Select(x => new TransactionMonthViewModel
+            { Key = $"{x.Year:D4}-{x.Month:D2}", Label = $"{x.Month:D2}/{x.Year}" }).ToList();
+
+        var categories = await _context.Categories.AsNoTracking()
+            .Where(c => c.UserId == null || c.UserId == userId).OrderBy(c => c.Name)
+            .Select(c => new TransactionCategoryViewModel { Id = c.Id, Name = c.Name, Type = c.Type }).ToListAsync();
+        var categoryData = await _context.Categories.AsNoTracking()
+            .Where(c => c.UserId == null || c.UserId == userId).ToDictionaryAsync(c => c.Id);
+        var wallets = await _context.Wallets.AsNoTracking().Where(w => w.UserId == userId && w.IsActive)
+            .OrderBy(w => w.Name)
+            .Select(w => new TransactionWalletViewModel { Id = w.Id, Name = w.Name, Balance = w.InitialBalance })
+            .ToListAsync();
+        var savingsGoals = await _context.SavingsGoals.AsNoTracking()
+            .Where(g => g.UserId == userId && !g.IsAchieved)
+            .OrderBy(g => g.Title)
+            .Select(g => new TransactionSavingsGoalViewModel { Id = g.Id, Name = g.Title })
+            .ToListAsync();
+        var walletData = await _context.Wallets.AsNoTracking()
+            .Where(w => w.UserId == userId).ToDictionaryAsync(w => w.Id);
+
+        var filterType = type?.ToLowerInvariant() ?? "all";
+        var query = periodQuery;
+        if (filterType == "income")
+            query = query.Where(t => t.TransactionType.ToLower() == "income");
+        else if (filterType == "expense")
+            query = query.Where(t => t.TransactionType.ToLower() == "expense");
+        else
+            filterType = "all";
+
+        if (categoryId.HasValue) query = query.Where(t => t.CategoryId == categoryId.Value);
+        if (walletId.HasValue) query = query.Where(t => t.WalletId == walletId.Value || t.ToWalletId == walletId.Value);
+        if (from.HasValue) query = query.Where(t => t.TransactionDate >= from.Value);
+        if (to.HasValue) query = query.Where(t => t.TransactionDate <= to.Value);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var keyword = search.Trim();
+            query = query.Where(t => t.Note != null && t.Note.Contains(keyword));
+        }
+
+        var transactions = await query.OrderByDescending(t => t.TransactionDate)
+            .ThenByDescending(t => t.CreatedAt).ToListAsync();
+        var rows = transactions.Select(t =>
+        {
+            categoryData.TryGetValue(t.CategoryId ?? 0, out var category);
+            walletData.TryGetValue(t.WalletId, out var wallet);
+            var isIncome = t.TransactionType.Equals("Income", StringComparison.OrdinalIgnoreCase);
+            var isTransfer = t.TransactionType.Equals("Transfer", StringComparison.OrdinalIgnoreCase);
+            var transactionName = !string.IsNullOrWhiteSpace(t.Note) ? t.Note
+                : isIncome ? "Thu nhập" : isTransfer ? "Chuyển tiền" : "Chi tiêu";
+            var amountPrefix = isIncome ? "+" : isTransfer ? "↔ " : "−";
+            return new TransactionRowViewModel
+            {
+                Id = t.Id, Name = transactionName,
+                CategoryName = category?.Name ?? (isTransfer ? "Chuyển tiền" : "Chưa phân loại"),
+                CategoryColor = category?.Color,
+                WalletName = wallet?.Name ?? "Không xác định",
+                Date = t.TransactionDate, Amount = t.Amount, IsIncome = isIncome,
+                AmountLabel = $"{amountPrefix}{t.Amount:N0} ₫"
+            };
+        }).ToList();
+
+        var periodLabel = effectiveMonth == "all"
+            ? "Tất cả thời gian"
+            : effectiveMonth.Substring(5, 2) + "/" + effectiveMonth.Substring(0, 4);
+        return new TransactionViewModel
+        {
+            TotalIncome = totalIncome,
+            TotalExpense = totalExpense,
+            EffectiveMonth = effectiveMonth,
+            PeriodLabel = periodLabel,
+            Filter = new TransactionFilterViewModel
+            {
+                Type = filterType, CategoryId = categoryId, WalletId = walletId,
+                From = from, To = to, Q = search
+            },
+            Months = months,
+            Categories = categories,
+            Wallets = wallets,
+            SavingsGoals = savingsGoals,
+            Rows = rows
+        };
+    }
+
+    public async Task<bool> ExistsEditableAsync(int userId, int id) =>
+        await _context.Transactions.AnyAsync(t => t.Id == id && t.UserId == userId && t.TransactionType != "Transfer");
+
+    public async Task<bool> ExistsAsync(int userId, int id) =>
+        await _context.Transactions.AnyAsync(t => t.Id == id && t.UserId == userId);
 
     public async Task<Transaction?> CreateAsync(
         int userId,

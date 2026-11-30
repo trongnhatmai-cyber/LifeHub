@@ -25,6 +25,9 @@ public class TransactionViewModel
     // Danh sách ví
     public List<TransactionWalletViewModel> Wallets { get; set; } = new();
 
+    // Các lựa chọn dùng chung cho modal giao dịch trên trang danh sách
+    public List<TransactionSavingsGoalViewModel> SavingsGoals { get; set; } = new();
+
     // Danh sách giao dịch
     public List<TransactionRowViewModel> Rows { get; set; } = new();
 }
@@ -59,10 +62,21 @@ public class TransactionCategoryViewModel
     public int Id { get; set; }
 
     public string Name { get; set; } = string.Empty;
+
+    public string Type { get; set; } = string.Empty;
 }
 
 // Ví dùng cho bộ lọc
 public class TransactionWalletViewModel
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public decimal Balance { get; set; }
+}
+
+public class TransactionSavingsGoalViewModel
 {
     public int Id { get; set; }
 

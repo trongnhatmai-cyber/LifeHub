@@ -1,18 +1,45 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 
 namespace LifeHub.Models.ViewModels.KnowledgeManagement
 {
     public class KnowledgeViewModel
     {
-        public int TotalNotesCount { get; set; } = 15;
-        public int TotalDocumentsCount { get; set; } = 8;
-        public int PinnedNotesCount { get; set; } = 3;
-        public string StorageUsedText { get; set; } = "42.5 MB";
+        public int TotalNotesCount { get; set; }
+        public int TotalDocumentsCount { get; set; }
+        public int PinnedNotesCount { get; set; }
+        public string StorageUsedText { get; set; } = "0.0 MB";
 
         public List<KnowledgeCategoryItem> Folders { get; set; } = new();
         public List<KnowledgeNoteItem> Notes { get; set; } = new();
         public List<KnowledgeDocumentItem> Documents { get; set; } = new();
+        public SaveKnowledgeNoteInput NoteInput { get; set; } = new();
+        public UploadKnowledgeDocumentInput UploadInput { get; set; } = new();
+        public bool GoogleDriveConnected { get; set; }
+    }
+
+    public class SaveKnowledgeNoteInput
+    {
+        [Required(ErrorMessage = "Vui lòng nhập tiêu đề ghi chú.")]
+        [StringLength(200, ErrorMessage = "Tiêu đề không được dài quá 200 ký tự.")]
+        public string Title { get; set; } = string.Empty;
+
+        [StringLength(20000, ErrorMessage = "Nội dung không được dài quá 20.000 ký tự.")]
+        public string? Content { get; set; }
+
+        public int? CategoryId { get; set; }
+        public bool IsPinned { get; set; }
+    }
+
+    public class UploadKnowledgeDocumentInput
+    {
+        [Required(ErrorMessage = "Vui lòng chọn tệp cần tải lên.")]
+        public IFormFile? File { get; set; }
+
+        [StringLength(255, ErrorMessage = "Mô tả không được dài quá 255 ký tự.")]
+        public string? Description { get; set; }
     }
 
     public class KnowledgeCategoryItem
@@ -38,8 +65,17 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public int Id { get; set; }
         public string FileName { get; set; } = string.Empty;
         public string FileType { get; set; } = "PDF"; // PDF, DOCX, ZIP, PNG
-        public string FileSize { get; set; } = "2.4 MB";
-        public string ContextName { get; set; } = "Môn C# (NET108)";
+        public string FileSize { get; set; } = "—";
+        public string ContextName { get; set; } = "Tài liệu cá nhân";
         public DateTime UploadedAt { get; set; }
+    }
+
+    public sealed class KnowledgeFileResult
+    {
+        public bool Succeeded { get; init; }
+        public string? Error { get; init; }
+        public string? DriveFileId { get; init; }
+        public string? MimeType { get; init; }
+        public long SizeBytes { get; init; }
     }
 }

@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-// Namespace riêng để không trùng tên với FinanceViewModel, CategoryViewModel... đã có sẵn.
+// ViewModel cho các màn hình con của Finance, tách khỏi nhóm tổng quan và báo cáo.
 namespace LifeHub.Models.ViewModels.FinanceModules
 {
     /// <summary>Hàm định dạng dùng chung cho các trang Tài chính (vi-VN).</summary>

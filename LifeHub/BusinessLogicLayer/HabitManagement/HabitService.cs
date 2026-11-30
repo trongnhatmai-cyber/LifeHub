@@ -1,0 +1,310 @@
+using System.Text.RegularExpressions;
+using LifeHub.DataAccessLayer;
+using LifeHub.Models.HabitManagement;
+using LifeHub.Models.ViewModels.HabitManagement;
+using Microsoft.EntityFrameworkCore;
+
+namespace LifeHub.BusinessLogicLayer.HabitManagement;
+
+public sealed class HabitService
+{
+    private static readonly string[] DayNames =
+        { "Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy" };
+    private readonly ApplicationDbContext _context;
+
+    public HabitService(ApplicationDbContext context) => _context = context;
+
+    public async Task<HabitOverviewViewModel> GetOverviewAsync(int userId, DateOnly today)
+    {
+        var data = await LoadAsync(userId, today, 30, includePaused: false);
+        var cards = data.Habits.Select(h => Card(h, data, today)).ToList();
+        return new HabitOverviewViewModel
+        {
+            DateLabel = today.ToString("dd/MM/yyyy"),
+            ActiveCount = cards.Count,
+            DoneToday = cards.Count(c => c.State == "done"),
+            RateToday = cards.Count == 0 ? 0 : (int)Math.Round(cards.Count(c => c.State == "done") * 100d / cards.Count),
+            BestStreak = cards.Count == 0 ? 0 : cards.Max(c => c.CurrentStreak),
+            Today = cards.OrderBy(c => c.State == "done")
+                .ThenBy(c => c.ReminderTime == "" ? "99:99" : c.ReminderTime).ToList(),
+            TopStreaks = cards.Where(c => c.CurrentStreak > 0).OrderByDescending(c => c.CurrentStreak).Take(4).ToList(),
+            Attention = cards.Where(c => c.State != "done" && c.CurrentStreak > 0)
+                .OrderByDescending(c => c.CurrentStreak).Take(4).ToList(),
+            Heatmap = Heatmap(data, today, 30)
+        };
+    }
+
+    public async Task<HabitListViewModel> GetListAsync(
+        int userId, DateOnly today, string? status, string? frequency, string? sort, string? search)
+    {
+        var data = await LoadAsync(userId, today, 30, includePaused: true);
+        var all = data.Habits.Select(h => Card(h, data, today)).ToList();
+        var normalizedStatus = (status ?? "all").ToLowerInvariant();
+        IEnumerable<HabitCardItem> query = all;
+        if (normalizedStatus == "active") query = query.Where(c => c.Active);
+        else if (normalizedStatus == "paused") query = query.Where(c => !c.Active);
+        else normalizedStatus = "all";
+
+        var normalizedFrequency = (frequency ?? "all").ToLowerInvariant();
+        if (normalizedFrequency is "daily" or "weekly" or "monthly")
+            query = query.Where(c => c.Frequency == normalizedFrequency);
+        else normalizedFrequency = "all";
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(c => c.Title.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        var normalizedSort = (sort ?? "name").ToLowerInvariant();
+        query = normalizedSort switch
+        {
+            "streak" => query.OrderByDescending(c => c.CurrentStreak).ThenBy(c => c.Title),
+            "newest" => query.OrderByDescending(c => c.Id),
+            _ => query.OrderBy(c => c.Title)
+        };
+        if (normalizedSort is not ("streak" or "newest" or "name")) normalizedSort = "name";
+
+        return new HabitListViewModel
+        {
+            Status = normalizedStatus,
+            Frequency = normalizedFrequency,
+            Sort = normalizedSort,
+            Q = search,
+            TotalCount = all.Count,
+            ActiveCount = all.Count(c => c.Active),
+            PausedCount = all.Count(c => !c.Active),
+            Items = query.ToList(),
+            Goals = data.GoalOptions
+        };
+    }
+
+    public async Task<HabitTrackingViewModel> GetTrackingAsync(int userId, DateOnly today, string? date)
+    {
+        var day = DateOnly.TryParse(date, out var parsed) && parsed <= today ? parsed : today;
+        var data = await LoadAsync(userId, today, today.DayNumber - day.DayNumber + 30, includePaused: false);
+        var cards = data.Habits.Where(h => h.CreatedAt.Date <= day.ToDateTime(TimeOnly.MinValue))
+            .Select(h => Card(h, data, day)).ToList();
+        return new HabitTrackingViewModel
+        {
+            Date = day,
+            IsToday = day == today,
+            PrevKey = day.AddDays(-1).ToString("yyyy-MM-dd"),
+            NextKey = day < today ? day.AddDays(1).ToString("yyyy-MM-dd") : null,
+            DoneCount = cards.Count(c => c.State == "done"),
+            Total = cards.Count,
+            Items = cards.OrderBy(c => c.State == "done").ThenBy(c => c.Title).ToList(),
+            Goals = data.GoalOptions
+        };
+    }
+
+    public async Task<HabitStreakViewModel> GetStreakAsync(int userId, DateOnly today)
+    {
+        var data = await LoadAsync(userId, today, 30, includePaused: false);
+        var items = data.Habits.Select(h => new HabitStreakItem
+        {
+            Habit = Card(h, data, today),
+            Days = Enumerable.Range(0, 30).Select(i =>
+            {
+                var date = today.AddDays(-29 + i);
+                var done = data.Logs.Any(l => l.HabitId == h.Id && l.CheckDate == date && l.IsCompleted);
+                return new HabitDayCell { Date = date, Done = done ? 1 : 0, Total = 1, Level = done ? 4 : 0, IsToday = date == today };
+            }).ToList()
+        }).OrderByDescending(x => x.Habit.CurrentStreak).ThenBy(x => x.Habit.Title).ToList();
+        return new HabitStreakViewModel
+        {
+            BestCurrent = items.Count == 0 ? 0 : items.Max(x => x.Habit.CurrentStreak),
+            BestEver = items.Count == 0 ? 0 : items.Max(x => x.Habit.LongestStreak),
+            Streaking = items.Count(x => x.Habit.CurrentStreak > 0),
+            Broken = items.Count(x => x.Habit.CurrentStreak == 0),
+            Items = items
+        };
+    }
+
+    public async Task<HabitStatisticsViewModel> GetStatisticsAsync(int userId, DateOnly today, int? range)
+    {
+        var days = range is 7 or 90 ? range.Value : 30;
+        var from = today.AddDays(-(days - 1));
+        var data = await LoadAsync(userId, today, days, includePaused: false);
+
+        int Span(Habit habit, DateOnly start, DateOnly end)
+        {
+            var created = DateOnly.FromDateTime(habit.CreatedAt);
+            var effectiveStart = start > created ? start : created;
+            return end < effectiveStart ? 0 : end.DayNumber - effectiveStart.DayNumber + 1;
+        }
+        double Done(int habitId, DateOnly start, DateOnly end) =>
+            data.Logs.Where(l => l.HabitId == habitId && l.IsCompleted && l.CheckDate >= start && l.CheckDate <= end)
+                .Sum(l => Math.Max(1, l.CountValue));
+
+        var rows = data.Habits.Select(h =>
+        {
+            var key = HabitFrequency.Normalize(h.Frequency);
+            var expected = HabitFrequency.Expected(key, h.TargetPerPeriod, Span(h, from, today));
+            var done = Done(h.Id, from, today);
+            return new HabitStatRow
+            {
+                HabitId = h.Id,
+                CurrentStreak = h.CurrentStreak,
+                LongestStreak = Math.Max(h.LongestStreak, h.CurrentStreak),
+                Title = h.Title,
+                Color = SafeColor(h.ColorCode),
+                FrequencyLabel = HabitFrequency.Label(key),
+                Done = (int)done,
+                Expected = Math.Round(expected, 1),
+                Rate = HabitFrequency.Rate(done, expected)
+            };
+        }).Where(r => r.Expected > 0).ToList();
+
+        var size = days == 7 ? 1 : days == 30 ? 3 : 9;
+        var trend = Enumerable.Range(0, days / size).Select(bucket =>
+        {
+            var start = from.AddDays(bucket * size);
+            var end = start.AddDays(size - 1);
+            double done = 0, expected = 0;
+            foreach (var habit in data.Habits)
+            {
+                expected += HabitFrequency.Expected(HabitFrequency.Normalize(habit.Frequency),
+                    habit.TargetPerPeriod, Span(habit, start, end));
+                done += Done(habit.Id, start, end);
+            }
+            return new HabitTrendPoint
+            {
+                Label = size == 1 ? start.ToString("dd/MM") : $"{start:dd/MM}",
+                Rate = HabitFrequency.Rate(done, expected)
+            };
+        }).ToList();
+
+        var missed = new List<HabitMissedItem>();
+        foreach (var habit in data.Habits.Where(h => HabitFrequency.Normalize(h.Frequency) == HabitFrequency.Daily))
+        {
+            var created = DateOnly.FromDateTime(habit.CreatedAt);
+            for (var date = from; date < today; date = date.AddDays(1))
+            {
+                if (date < created) continue;
+                if (!data.Logs.Any(l => l.HabitId == habit.Id && l.CheckDate == date && l.IsCompleted))
+                    missed.Add(new HabitMissedItem { HabitTitle = habit.Title, Color = SafeColor(habit.ColorCode), Date = date });
+            }
+        }
+
+        var totalExpected = rows.Sum(r => r.Expected);
+        var ordered = rows.OrderByDescending(r => r.Rate).ThenBy(r => r.Title).ToList();
+        return new HabitStatisticsViewModel
+        {
+            Range = days,
+            HabitCount = data.Habits.Count,
+            OverallRate = HabitFrequency.Rate(rows.Sum(r => r.Done), totalExpected),
+            TotalCompletions = data.Logs.Where(l => l.IsCompleted).Sum(l => Math.Max(1, l.CountValue)),
+            MissedDays = missed.Count,
+            BestCurrent = data.Habits.Count == 0 ? 0 : data.Habits.Max(h => h.CurrentStreak),
+            BestEver = data.Habits.Count == 0 ? 0 : data.Habits.Max(h => Math.Max(h.LongestStreak, h.CurrentStreak)),
+            Trend = trend,
+            Rows = ordered,
+            Missed = missed.OrderByDescending(m => m.Date).Take(8).ToList(),
+            Heatmap = Heatmap(data, today, days),
+            Insights = Insights(ordered, data.Logs, days)
+        };
+    }
+
+    private sealed class HabitData
+    {
+        public List<Habit> Habits { get; init; } = new();
+        public List<HabitLog> Logs { get; init; } = new();
+        public Dictionary<int, string> GoalTitles { get; init; } = new();
+        public List<HabitGoalOption> GoalOptions { get; init; } = new();
+    }
+
+    private async Task<HabitData> LoadAsync(int userId, DateOnly today, int days, bool includePaused)
+    {
+        var from = today.AddDays(-(days - 1));
+        var query = _context.Habits.AsNoTracking().Where(h => h.UserId == userId);
+        if (!includePaused) query = query.Where(h => h.Active);
+        var habits = await query.OrderBy(h => h.Title).ToListAsync();
+        var ids = habits.Select(h => h.Id).ToArray();
+        var logs = await _context.HabitLogs.AsNoTracking()
+            .Where(l => ids.Contains(l.HabitId) && l.CheckDate >= from && l.CheckDate <= today).ToListAsync();
+        var goals = await _context.Goals.AsNoTracking().Where(g => g.UserId == userId).OrderBy(g => g.Title)
+            .Select(g => new { g.Id, g.Title }).ToListAsync();
+        return new HabitData
+        {
+            Habits = habits,
+            Logs = logs,
+            GoalTitles = goals.ToDictionary(g => g.Id, g => g.Title),
+            GoalOptions = goals.Select(g => new HabitGoalOption { Id = g.Id, Title = g.Title }).ToList()
+        };
+    }
+
+    private static HabitCardItem Card(Habit habit, HabitData data, DateOnly day)
+    {
+        var key = HabitFrequency.Normalize(habit.Frequency);
+        var log = data.Logs.FirstOrDefault(l => l.HabitId == habit.Id && l.CheckDate == day && l.IsCompleted);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var from7 = today.AddDays(-6);
+        var done7 = data.Logs.Where(l => l.HabitId == habit.Id && l.IsCompleted && l.CheckDate >= from7)
+            .Sum(l => Math.Max(1, l.CountValue));
+        var span7 = Math.Min(7, Math.Max(1, today.DayNumber - DateOnly.FromDateTime(habit.CreatedAt).DayNumber + 1));
+        var window = key == HabitFrequency.Weekly ? 7 : key == HabitFrequency.Monthly ? 30 : 1;
+        var windowFrom = day.AddDays(-(window - 1));
+        var period = data.Logs.Where(l => l.HabitId == habit.Id && l.IsCompleted &&
+                                         l.CheckDate >= windowFrom && l.CheckDate <= day)
+            .Sum(l => Math.Max(1, l.CountValue));
+        var target = Math.Max(1, habit.TargetPerPeriod);
+        var state = key == HabitFrequency.Daily
+            ? period >= target ? "done" : period > 0 ? "partial" : "todo"
+            : log != null ? "done" : period > 0 && period < target ? "partial" : "todo";
+        return new HabitCardItem
+        {
+            PeriodDone = period,
+            State = state,
+            Id = habit.Id,
+            Title = habit.Title,
+            Color = SafeColor(habit.ColorCode),
+            Frequency = key,
+            TargetPerPeriod = target,
+            ReminderTime = habit.ReminderTime?.ToString("HH:mm") ?? "",
+            CurrentStreak = habit.CurrentStreak,
+            LongestStreak = Math.Max(habit.LongestStreak, habit.CurrentStreak),
+            Active = habit.Active,
+            GoalId = habit.GoalId,
+            GoalTitle = habit.GoalId.HasValue && data.GoalTitles.TryGetValue(habit.GoalId.Value, out var title) ? title : "",
+            DateKey = day.ToString("yyyy-MM-dd"),
+            DoneOnDate = log != null,
+            CountOnDate = log?.CountValue ?? 0,
+            NoteOnDate = log?.Note ?? "",
+            Rate7 = HabitFrequency.Rate(done7, HabitFrequency.Expected(key, habit.TargetPerPeriod, span7))
+        };
+    }
+
+    private static List<HabitDayCell> Heatmap(HabitData data, DateOnly today, int days) =>
+        Enumerable.Range(0, days).Select(i =>
+        {
+            var date = today.AddDays(-(days - 1) + i);
+            var live = data.Habits.Where(h => DateOnly.FromDateTime(h.CreatedAt) <= date).Select(h => h.Id).ToHashSet();
+            var done = data.Logs.Where(l => l.CheckDate == date && l.IsCompleted && live.Contains(l.HabitId))
+                .Select(l => l.HabitId).Distinct().Count();
+            var rate = live.Count == 0 ? 0d : (double)done / live.Count;
+            return new HabitDayCell
+            {
+                Date = date, Done = done, Total = live.Count, IsToday = date == today,
+                Level = done == 0 ? 0 : rate <= .25 ? 1 : rate <= .5 ? 2 : rate <= .75 ? 3 : 4
+            };
+        }).ToList();
+
+    private static List<string> Insights(List<HabitStatRow> rows, List<HabitLog> logs, int days)
+    {
+        var result = new List<string>();
+        if (rows.Count == 0) return result;
+        var best = rows.First();
+        if (best.Done > 0)
+            result.Add($"{best.Title} là thói quen bạn duy trì đều nhất trong {days} ngày qua ({best.Rate}%).");
+        var low = rows.Last();
+        if (rows.Count > 1 && low.Rate < 50 && low.HabitId != best.HabitId)
+            result.Add($"{low.Title} đang cần được quan tâm: tỷ lệ hiện là {low.Rate}%. Bạn có thể thử giảm mục tiêu mỗi kỳ hoặc đổi giờ nhắc.");
+        var completed = logs.Where(l => l.IsCompleted).ToList();
+        if (completed.Count >= 5)
+        {
+            var top = completed.GroupBy(l => (int)l.CheckDate.DayOfWeek).OrderByDescending(g => g.Count()).First();
+            result.Add($"Bạn check-in nhiều nhất vào {DayNames[top.Key].ToLowerInvariant()} ({top.Count()} lần).");
+        }
+        return result;
+    }
+
+    private static string SafeColor(string? color) =>
+        color != null && Regex.IsMatch(color, "^#[0-9a-fA-F]{6}$") ? color : "#4f46e5";
+}

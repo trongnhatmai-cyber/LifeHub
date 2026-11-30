@@ -272,7 +272,16 @@
                                     <strong>@msg.AuthorLabel</strong>
                                     <time>@msg.TimeLabel</time>
                                 </div>
-                                <div class="ai-msg-bubble">@msg.Content</div>
+                                <div class="ai-msg-bubble">
+                                    @if (msg.IsUser)
+                                    {
+                                        @msg.Content
+                                    }
+                                    else
+                                    {
+                                        @Html.Raw(msg.RenderedContent)
+                                    }
+                                </div>
                             </div>
                         </article>
                     }

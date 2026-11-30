@@ -203,7 +203,14 @@
                                         <span class="menu-sym"
                                               style="color:var(--pastel-@(item[3])-accent)"
                                               aria-hidden="true">
-                                            @item[4]
+                                            @if (item[4].StartsWith("i-", StringComparison.Ordinal))
+                                            {
+                                                <svg class="lh-ico"><use href="#@item[4]"></use></svg>
+                                            }
+                                            else
+                                            {
+                                                @item[4]
+                                            }
                                         </span>
 
                                         <span class="menu-text">@item[1]</span>
@@ -296,7 +303,14 @@
                                 <span class="menu-sym"
                                       style="color:var(--pastel-@(item[3])-accent)"
                                       aria-hidden="true">
-                                    @item[4]
+                                    @if (item[4].StartsWith("i-", StringComparison.Ordinal))
+                                    {
+                                        <svg class="lh-ico"><use href="#@item[4]"></use></svg>
+                                    }
+                                    else
+                                    {
+                                        @item[4]
+                                    }
                                 </span>
 
                                 <span class="menu-text">@item[1]</span>

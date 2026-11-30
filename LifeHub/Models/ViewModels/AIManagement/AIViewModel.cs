@@ -72,6 +72,7 @@ namespace LifeHub.Models.ViewModels.AIManagement
         public int Id { get; set; }
         public string Role { get; set; } = "assistant"; // "user" | "assistant"
         public string Content { get; set; } = string.Empty;
+        public string RenderedContent { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
 
         public bool IsUser => string.Equals(Role, "user", StringComparison.OrdinalIgnoreCase);

@@ -6,8 +6,13 @@ using Microsoft.AspNetCore.Authentication;
 using System.Security.Claims;
 using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.BusinessLogicLayer.FinanceManagement;
+using LifeHub.BusinessLogicLayer.KnowledgeManagement;
+using LifeHub.BusinessLogicLayer.HabitManagement;
+using LifeHub.BusinessLogicLayer.LifestyleManagement;
+using LifeHub.BusinessLogicLayer.SystemManagement;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using LifeHub.BusinessLogicLayer;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -112,6 +117,17 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<TransactionService>();
+builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<KnowledgeService>();
+builder.Services.AddScoped<GoogleDriveService>();
+builder.Services.AddScoped<HabitService>();
+builder.Services.AddScoped<LifestyleService>();
+builder.Services.AddScoped<FinanceDashboardService>();
+builder.Services.AddScoped<WalletService>();
+builder.Services.AddScoped<SavingGoalService>();
+builder.Services.AddScoped<SearchService>();
+builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
+builder.Services.AddHttpClient();
 
 builder.Services.AddHttpClient<IAiChatService, AiChatService>(client =>
 {
