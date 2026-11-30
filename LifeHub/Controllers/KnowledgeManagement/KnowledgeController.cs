@@ -1,38 +1,153 @@
 
-using LifeHub.DataAccessLayer;
+using LifeHub.BusinessLogicLayer.KnowledgeManagement;
 using LifeHub.Extensions;
-using LifeHub.Models.ViewModels.KnowledgeManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using System.Globalization;
 
 namespace LifeHub.Controllers
 {
     [Authorize]
     public class KnowledgeController : Controller
     {
-        private readonly ApplicationDbContext _context;
-        public KnowledgeController(ApplicationDbContext context) => _context = context;
+        private readonly KnowledgeService _knowledgeService;
+        private readonly GoogleDriveService _googleDriveService;
+
+        public KnowledgeController(KnowledgeService knowledgeService, GoogleDriveService googleDriveService)
+        {
+            _knowledgeService = knowledgeService;
+            _googleDriveService = googleDriveService;
+        }
 
         [HttpGet]
         public async Task<IActionResult> Index()
         {
             ViewData["Title"] = "Kiến thức & Tài liệu";
             ViewData["ActivePage"] = "Knowledge";
+            var model = await _knowledgeService.GetOverviewAsync(User.GetUserId());
+            return View("~/Views/Knowledge/Index.cshtml", model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateNote([Bind(Prefix = "NoteInput")] SaveKnowledgeNoteInput input)
+        {
             var userId = User.GetUserId();
-            var folders = await _context.NoteCategories.AsNoTracking().Where(c => c.UserId == userId)
-                .Select(c => new KnowledgeCategoryItem { Id=c.Id, Name=c.Name, NoteCount=_context.Notes.Count(n => n.UserId == userId && n.CategoryId == c.Id) }).ToListAsync();
-            var notes = await _context.Notes.AsNoTracking().Where(n => n.UserId == userId).OrderByDescending(n => n.UpdatedAt ?? n.CreatedAt)
-                .Select(n => new KnowledgeNoteItem { Id=n.Id, Title=n.Title, Summary=n.Content ?? "", IsPinned=n.IsPinned,
-                    UpdatedAt=n.UpdatedAt ?? n.CreatedAt, CategoryName=_context.NoteCategories.Where(c => c.Id == n.CategoryId && c.UserId == userId).Select(c => c.Name).FirstOrDefault() ?? "Chưa phân loại" }).ToListAsync();
-            var documents = await _context.Documents.AsNoTracking().Where(d => d.UserId == userId).OrderByDescending(d => d.UploadedAt)
-                .Select(d => new KnowledgeDocumentItem { Id=d.Id, FileName=d.FileName, FileType=d.FileType ?? "", UploadedAt=d.UploadedAt,
-                    FileSize=d.FileSizeKb.HasValue ? (d.FileSizeKb.Value / 1024m).ToString("0.0", CultureInfo.InvariantCulture) + " MB" : "—",
-                    ContextName=d.CourseId.HasValue ? "Khóa học" : d.ProjectId.HasValue ? "Dự án" : "Tài liệu cá nhân" }).ToListAsync();
-            return View("~/Views/Knowledge/Index.cshtml", new KnowledgeViewModel { Folders=folders, Notes=notes, Documents=documents,
-                TotalNotesCount=notes.Count, PinnedNotesCount=notes.Count(n => n.IsPinned), TotalDocumentsCount=documents.Count,
-                StorageUsedText=documents.Sum(d => d.FileSize == "—" ? 0m : decimal.TryParse(d.FileSize.Replace(" MB", ""), CultureInfo.InvariantCulture, out var size) ? size : 0m).ToString("0.0", CultureInfo.InvariantCulture) + " MB" });
+            if (ModelState.IsValid)
+            {
+                var error = await _knowledgeService.CreateNoteAsync(userId, input);
+                if (error == null)
+                {
+                    TempData["SuccessMessage"] = "Đã lưu ghi chú.";
+                    return RedirectToAction(nameof(Index));
+                }
+                ModelState.AddModelError(string.Empty, error);
+            }
+
+            ViewData["Title"] = "Kiến thức & Tài liệu";
+            ViewData["ActivePage"] = "Knowledge";
+            return View("~/Views/Knowledge/Index.cshtml", await _knowledgeService.GetOverviewAsync(userId, input));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UploadDocument([Bind(Prefix = "UploadInput")] UploadKnowledgeDocumentInput input)
+        {
+            var userId = User.GetUserId();
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    var error = await _knowledgeService.UploadDocumentAsync(userId, input.File, input.Description);
+                    if (error == null)
+                    {
+                        TempData["SuccessMessage"] = "Đã tải tệp lên Google Drive và lưu vào thư viện.";
+                        return RedirectToAction(nameof(Index));
+                    }
+                    ModelState.AddModelError(string.Empty, error);
+                }
+                catch (HttpRequestException)
+                {
+                    ModelState.AddModelError(string.Empty, "Không kết nối được Google Drive. Vui lòng thử lại.");
+                }
+                catch (InvalidOperationException)
+                {
+                    ModelState.AddModelError(string.Empty, "Google Drive chưa được cấu hình đầy đủ trong ứng dụng.");
+                }
+            }
+
+            ViewData["Title"] = "Kiến thức & Tài liệu";
+            ViewData["ActivePage"] = "Knowledge";
+            var model = await _knowledgeService.GetOverviewAsync(userId);
+            model.UploadInput = input;
+            return View("~/Views/Knowledge/Index.cshtml", model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConnectGoogleDrive()
+        {
+            try
+            {
+                var state = await _googleDriveService.CreateStateAsync(User.GetUserId());
+                return Redirect(_googleDriveService.BuildAuthorizationUrl(state));
+            }
+            catch (InvalidOperationException)
+            {
+                TempData["ErrorMessage"] = "Google Drive chưa được cấu hình trong ứng dụng.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GoogleDriveCallback(string? code, string? state, string? error)
+        {
+            var userId = User.GetUserId();
+            if (!await _googleDriveService.ConsumeStateAsync(userId, state))
+                TempData["ErrorMessage"] = "Phiên kết nối Google Drive không hợp lệ hoặc đã hết hạn. Hãy thử kết nối lại.";
+            else if (!string.IsNullOrWhiteSpace(error) || string.IsNullOrWhiteSpace(code))
+                TempData["ErrorMessage"] = "Bạn chưa cấp quyền kết nối Google Drive cho LifeHub.";
+            else
+            {
+                try
+                {
+                    if (await _googleDriveService.CompleteConnectionAsync(userId, code))
+                        TempData["SuccessMessage"] = "Đã kết nối Google Drive.";
+                    else
+                        TempData["ErrorMessage"] = "Google không trả về quyền truy cập Drive. Hãy thử kết nối lại.";
+                }
+                catch (HttpRequestException)
+                {
+                    TempData["ErrorMessage"] = "Không kết nối được máy chủ Google. Hãy thử kết nối lại.";
+                }
+                catch (InvalidOperationException)
+                {
+                    TempData["ErrorMessage"] = "Google Drive chưa được cấu hình đầy đủ trong ứng dụng.";
+                }
+            }
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DisconnectGoogleDrive()
+        {
+            await _googleDriveService.DisconnectAsync(User.GetUserId());
+            TempData["SuccessMessage"] = "Đã ngắt kết nối Google Drive.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Download(int id)
+        {
+            var result = await _knowledgeService.DownloadDocumentAsync(User.GetUserId(), id);
+            if (result.Content is not { } content || result.FileName is not { } fileName)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy tệp hoặc không thể tải tệp từ Google Drive.";
+                return RedirectToAction(nameof(Index));
+            }
+            var contentType = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider()
+                .TryGetContentType(fileName, out var type) ? type : "application/octet-stream";
+            return File(content, contentType, fileName);
         }
     }
 }

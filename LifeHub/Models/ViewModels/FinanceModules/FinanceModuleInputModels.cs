@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace LifeHub.Models.ViewModels.FinanceModules
 {
-    // Dữ liệu form gửi lên Controller. Tên thuộc tính trùng với name="" của input trong các View.
+    // Dữ liệu form của các màn hình con Finance; tên thuộc tính khớp name="" trong View.
 
     /// <summary>Thêm hoặc sửa giao dịch (bảng transactions). Id = 0 khi thêm mới.</summary>
     public class SaveTransactionInput

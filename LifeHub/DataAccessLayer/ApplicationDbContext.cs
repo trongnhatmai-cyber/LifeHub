@@ -76,6 +76,7 @@ public class ApplicationDbContext :DbContext
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<GoogleDriveConnection> GoogleDriveConnections => Set<GoogleDriveConnection>();
     public DbSet<SharedItem> SharedItems => Set<SharedItem>();
 
     // 11. Lifestyle Management
@@ -800,6 +801,13 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<NoteTag>().ToTable("note_tags");
         modelBuilder.Entity<Document>().ToTable("documents");
         modelBuilder.Entity<SharedItem>().ToTable("shared_items");
+        modelBuilder.Entity<GoogleDriveConnection>(entity =>
+        {
+            entity.ToTable("google_drive_connections");
+            entity.HasIndex(x => x.UserId).IsUnique();
+            entity.Property(x => x.EncryptedRefreshToken).HasMaxLength(2048).IsRequired();
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         // 10. Lifestyle Management
         modelBuilder.Entity<LifestyleLog>().ToTable("lifestyle_logs");

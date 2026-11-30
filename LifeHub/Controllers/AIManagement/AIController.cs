@@ -24,11 +24,16 @@ namespace LifeHub.Controllers
         private static readonly ConcurrentDictionary<int, SemaphoreSlim> PendingReplyLocks = new();
         private readonly ApplicationDbContext _context;
         private readonly IAiChatService _aiChatService;
+        private readonly IMarkdownRenderer _markdownRenderer;
 
-        public AIController(ApplicationDbContext context,IAiChatService aiChatService)
+        public AIController(
+            ApplicationDbContext context,
+            IAiChatService aiChatService,
+            IMarkdownRenderer markdownRenderer)
         {
             _context = context;
             _aiChatService = aiChatService;
+            _markdownRenderer = markdownRenderer;
         }
 
         // GET: /AI
@@ -408,6 +413,9 @@ namespace LifeHub.Controllers
                     Id = m.Id,
                     Role = m.Role,
                     Content = m.Content,
+                    RenderedContent = string.Equals(m.Role, "assistant", StringComparison.OrdinalIgnoreCase)
+                        ? _markdownRenderer.Render(m.Content)
+                        : string.Empty,
                     CreatedAt = m.CreatedAt
                 }).ToList()
                 : new List<AIMessageItem>();

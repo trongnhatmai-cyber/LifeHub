@@ -9,8 +9,7 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
     //
     // NGUỒN DỮ LIỆU
     //   - Giấc ngủ, vận động theo ngày: bảng lifestyle_logs (LifestyleLog), dữ liệu thật.
-    //   - Kế hoạch sinh hoạt: CHƯA có bảng trong CSDL, nên dùng dữ liệu mẫu (LifestylePlanSample).
-    //     Khi có bảng, chỉ cần thay nguồn nạp ở Controller; View và ViewModel giữ nguyên.
+    //   - Kế hoạch sinh hoạt: chưa có bảng trong CSDL, hiện trả danh sách rỗng.
 
     // ======================= TIỆN ÍCH ĐỊNH DẠNG =======================
     public static class LifeFmt
@@ -212,7 +211,6 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         public int DurationMin { get; set; }
         public List<DayOfWeek> Days { get; set; } = new();
         public int ReminderMin { get; set; }                // 0 = không nhắc
-        public bool MockDone { get; set; }                  // dữ liệu mẫu: đã thực hiện hay chưa
         public int WeekDone { get; set; }                   // dữ liệu mẫu: số lần đã làm trong tuần
         public int WeekExpected { get; set; }               // số lần cần làm trong tuần
         /// <summary>done / missed / pending, tính theo ngày đang xem và giờ hiện tại.</summary>
@@ -296,99 +294,4 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         public List<LifePlanOption> PlanOptions { get; set; } = new();
     }
 
-    // ======================= DỮ LIỆU MẪU CHO KẾ HOẠCH =======================
-    /// <summary>
-    /// Nguồn dữ liệu mẫu cho "Kế hoạch sinh hoạt" cho tới khi có bảng lưu trong CSDL.
-    /// Controller chỉ gọi Build(); nếu sau này đọc từ DB, thay đúng một dòng gọi này.
-    /// </summary>
-    public static class LifestylePlanSample
-    {
-        private static readonly DayOfWeek[] Every =
-            { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
-
-        private static LifePlanActivity Act(int id, int plan, string planName, string name, string time, int minutes,
-            DayOfWeek[] days, int remind, bool done, int weekDone, int weekExpected) => new()
-        {
-            Id = id, PlanId = plan, PlanName = planName, Name = name, Time = TimeOnly.Parse(time), DurationMin = minutes,
-            Days = days.ToList(), ReminderMin = remind, MockDone = done, WeekDone = weekDone, WeekExpected = weekExpected
-        };
-
-        /// <summary>Dựng danh sách kế hoạch mẫu, gắn trạng thái từng hoạt động cho ngày <paramref name="day"/>.</summary>
-        public static List<LifePlan> Build(DateOnly day, DateTime now)
-        {
-            var today = DateOnly.FromDateTime(now);
-            var plans = new List<LifePlan>
-            {
-                new()
-                {
-                    Id = 1, Name = "Sinh hoạt buổi sáng", Description = "Bắt đầu ngày mới đều đặn và nhẹ nhàng.",
-                    StartDate = today.AddDays(-45), FrequencyLabel = "Hằng ngày", IsActive = true,
-                    Activities =
-                    {
-                        Act(11, 1, "Sinh hoạt buổi sáng", "Thức dậy", "06:30", 5, Every, 0, true, 6, 7),
-                        Act(12, 1, "Sinh hoạt buổi sáng", "Vệ sinh cá nhân", "06:40", 15, Every, 0, true, 6, 7),
-                        Act(13, 1, "Sinh hoạt buổi sáng", "Ăn sáng", "07:00", 30, Every, 10, true, 5, 7),
-                        Act(14, 1, "Sinh hoạt buổi sáng", "Vận động nhẹ", "07:30", 20, Every, 10, false, 4, 7)
-                    }
-                },
-                new()
-                {
-                    Id = 2, Name = "Sinh hoạt buổi tối", Description = "Thư giãn và đi ngủ đúng giờ.",
-                    StartDate = today.AddDays(-45), FrequencyLabel = "Hằng ngày", IsActive = true,
-                    Activities =
-                    {
-                        Act(21, 2, "Sinh hoạt buổi tối", "Ăn tối", "19:00", 45, Every, 15, true, 7, 7),
-                        Act(22, 2, "Sinh hoạt buổi tối", "Đọc sách", "21:00", 30, Every, 0, true, 7, 7),
-                        Act(23, 2, "Sinh hoạt buổi tối", "Đi ngủ", "22:30", 0, Every, 30, true, 7, 7)
-                    }
-                },
-                new()
-                {
-                    Id = 3, Name = "Vận động trong tuần", Description = "Ba buổi vận động cố định mỗi tuần.",
-                    StartDate = today.AddDays(-30), FrequencyLabel = "3 buổi/tuần", IsActive = true,
-                    Activities =
-                    {
-                        Act(31, 3, "Vận động trong tuần", "Chạy bộ nhẹ", "06:00", 30, new[] { DayOfWeek.Monday }, 15, true, 1, 1),
-                        Act(32, 3, "Vận động trong tuần", "Tập yoga", "18:00", 45, new[] { DayOfWeek.Wednesday }, 30, true, 1, 1),
-                        Act(33, 3, "Vận động trong tuần", "Đạp xe", "17:30", 60, new[] { DayOfWeek.Friday }, 30, false, 0, 1)
-                    }
-                },
-                new()
-                {
-                    Id = 4, Name = "Cuối tuần thư thái", Description = "Đọc sách và viết nhật ký vào cuối tuần.",
-                    StartDate = today.AddDays(-60), EndDate = today.AddDays(30), FrequencyLabel = "Hằng tuần", IsActive = false,
-                    Activities =
-                    {
-                        Act(41, 4, "Cuối tuần thư thái", "Đọc sách", "20:00", 60, new[] { DayOfWeek.Saturday }, 0, false, 0, 0),
-                        Act(42, 4, "Cuối tuần thư thái", "Viết nhật ký", "21:00", 20, new[] { DayOfWeek.Sunday }, 0, false, 0, 0)
-                    }
-                }
-            };
-
-            foreach (var p in plans)
-            {
-                foreach (var a in p.Activities) a.State = StateOf(a, day, now);
-
-                // Lịch sử 7 ngày gần nhất (dữ liệu mẫu, cố định theo ngày để không nhấp nháy giữa các lần tải).
-                for (int i = 6; i >= 0; i--)
-                {
-                    var d = today.AddDays(-i);
-                    var total = p.Activities.Count(a => a.Days.Contains(d.DayOfWeek));
-                    var done = i == 0
-                        ? p.Activities.Where(a => a.Days.Contains(d.DayOfWeek)).Count(a => StateOf(a, d, now) == "done")
-                        : Math.Max(0, total - ((d.DayNumber + p.Id) % 3 == 0 && total > 0 ? 1 : 0));
-                    p.History.Add(new LifePlanHistoryDay { Label = d.ToString("dd/MM"), Done = done, Total = total, IsToday = i == 0 });
-                }
-            }
-            return plans;
-        }
-
-        private static string StateOf(LifePlanActivity a, DateOnly day, DateTime now)
-        {
-            var today = DateOnly.FromDateTime(now);
-            if (day > today) return "pending";
-            if (day == today && a.Time.ToTimeSpan() > now.TimeOfDay) return "pending";
-            return a.MockDone ? "done" : "missed";
-        }
-    }
 }

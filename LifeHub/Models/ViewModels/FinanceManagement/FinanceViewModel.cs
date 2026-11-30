@@ -30,6 +30,10 @@ namespace LifeHub.Models.ViewModels.FinanceManagement
         public List<FinanceTransactionViewModel> Transactions { get; set; } = new();
 
         public TransactionCreateViewModel CreateTransaction { get; set; } = new();
+
+        // Các lựa chọn cho modal giao dịch dùng chung trên trang tổng quan tài chính.
+        public List<FinanceWalletOptionViewModel> WalletOptions { get; set; } = new();
+        public List<FinanceSavingsGoalOptionViewModel> SavingsGoalOptions { get; set; } = new();
     }
 
     public class FinanceCategoryViewModel
@@ -60,5 +64,18 @@ namespace LifeHub.Models.ViewModels.FinanceManagement
         public DateTime Date { get; set; }
 
         public decimal Amount { get; set; }
+    }
+
+    public class FinanceWalletOptionViewModel
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public decimal Balance { get; set; }
+    }
+
+    public class FinanceSavingsGoalOptionViewModel
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
     }
 }
