@@ -1,0 +1,49 @@
+@model LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsSnapshot
+@{
+    Layout = null;
+    var msg = string.IsNullOrWhiteSpace(Model.MaintenanceMessage)
+        ? "Hệ thống đang được bảo trì để nâng cấp. Vui lòng quay lại sau ít phút."
+        : Model.MaintenanceMessage;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Đang bảo trì – @Model.AppName</title>
+    <link rel="icon" type="image/png" href="~/images/lifehub-icon.png" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/system-notice.css" asp-append-version="true" />
+</head>
+<body class="maint-body">
+    <main class="maint-card" role="main">
+        <div class="maint-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" /></svg>
+        </div>
+        <p class="maint-app">@Model.AppName</p>
+        <h1>Đang bảo trì</h1>
+        <p class="maint-msg">@msg</p>
+        @if (Model.MaintenanceStartAt.HasValue || Model.MaintenanceEndAt.HasValue)
+        {
+            <p class="maint-time">
+                @if (Model.MaintenanceStartAt.HasValue && Model.MaintenanceEndAt.HasValue)
+                {
+                    <text>Dự kiến: @Model.MaintenanceStartAt.Value.ToString("HH:mm dd/MM/yyyy") – @Model.MaintenanceEndAt.Value.ToString("HH:mm dd/MM/yyyy")</text>
+                }
+                else if (Model.MaintenanceEndAt.HasValue)
+                {
+                    <text>Dự kiến hoạt động lại: @Model.MaintenanceEndAt.Value.ToString("HH:mm dd/MM/yyyy")</text>
+                }
+                else
+                {
+                    <text>Bắt đầu từ: @Model.MaintenanceStartAt!.Value.ToString("HH:mm dd/MM/yyyy")</text>
+                }
+            </p>
+        }
+        <div class="maint-actions">
+            <a class="maint-btn" href="/">Thử lại</a>
+            <a class="maint-link" asp-controller="Auth" asp-action="Login">Đăng nhập quản trị</a>
+        </div>
+    </main>
+</body>
+</html>

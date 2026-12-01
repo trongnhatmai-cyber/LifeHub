@@ -62,7 +62,7 @@ public enum FeedbackStatus
     Pending = 0,    // Chờ xử lý
     InProgress = 1, // Đang xử lý
     Resolved = 2,   // Đã giải quyết
-    Rejected = 3    // Từ chối
+    Rejected = 3    // Đã đóng (không phù hợp / trùng lặp)
 }
 
 

@@ -92,7 +92,7 @@ namespace LifeHub.Controllers
                 }).Take(8).ToListAsync();
             // system_logs.action là khóa ASCII; đổi sang nhãn tiếng Việt để hiển thị
             foreach (var a in model.RecentAdminActivity)
-                a.Action = a.Action == "admin_feedback" ? "Xử lý góp ý & báo lỗi" : a.Action;
+                a.Action = a.Action switch { "admin_feedback" => "Xử lý góp ý & báo lỗi", "admin_role" => "Thay đổi vai trò", _ => a.Action };
 
             // ---- Góp ý & báo lỗi (bảng Feedbacks) ----
             // "Chưa xử lý" = trạng thái Chờ xử lý: chưa ai chuyển sang Đang xử lý hoặc đóng.

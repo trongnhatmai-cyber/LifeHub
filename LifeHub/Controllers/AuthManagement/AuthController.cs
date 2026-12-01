@@ -1,4 +1,7 @@
 using LifeHub.BusinessLogicLayer.Services;
+using LifeHub.BusinessLogicLayer.SystemManagement;
+using LifeHub.Extensions;
+using LifeHub.Models.SystemManagement;
 using LifeHub.Models;
 using LifeHub.Models.ViewModels;
 using Microsoft.AspNetCore.Authentication;
@@ -14,17 +17,31 @@ namespace LifeHub.Controllers;
 public class AuthController : Controller
 {
     private readonly AuthService _authService;
+    private readonly ActivityLogger _activity;
+    private readonly SystemSettingsService _settings;
 
-    public AuthController(AuthService authService)
+    public AuthController(AuthService authService, ActivityLogger activity, SystemSettingsService settings)
     {
         _authService = authService;
+        _activity = activity;
+        _settings = settings;
+    }
+
+    // Đăng ký mới đang tạm dừng (Admin → Cài đặt hệ thống)
+    private IActionResult RegistrationPaused()
+    {
+        TempData["ErrorMessage"] = "Đăng ký tài khoản mới đang tạm dừng. Vui lòng quay lại sau.";
+        return RedirectToAction(nameof(Login));
     }
 
     // GET: /Auth/Register
     [AllowAnonymous]
     [HttpGet]
-    public IActionResult Register()
+    public async Task<IActionResult> Register()
     {
+        if (!(await _settings.GetAsync()).RegistrationOpen)
+            return RegistrationPaused();
+
         return View();
     }
 
@@ -34,8 +51,18 @@ public class AuthController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
+        var policy = await _settings.GetAsync();
+        if (!policy.RegistrationOpen)
+            return RegistrationPaused();
+
         if (!ModelState.IsValid)
             return View(model);
+
+        if (model.Password.Length < policy.MinPasswordLength)
+        {
+            ModelState.AddModelError(nameof(model.Password), $"Mật khẩu phải có ít nhất {policy.MinPasswordLength} ký tự");
+            return View(model);
+        }
 
         bool registered = await _authService.RegisterAsync(
             model.Email,
@@ -85,6 +112,9 @@ public class AuthController : Controller
 
         if (user == null)
         {
+            // Chỉ ghi khi email là tài khoản Admin có thật (xem ActivityLogger)
+            await _activity.LogAdminLoginFailedAsync(HttpContext, model.Email);
+
             ModelState.AddModelError(
                 string.Empty,
                 "Email hoặc mật khẩu không chính xác."
@@ -119,6 +149,9 @@ public class AuthController : Controller
             properties
         );
 
+        if (user.Role == UserRole.Admin)
+            await _activity.LogAsync(HttpContext, user.Id, ActivityActions.AdminLogin, null, "Đăng nhập thành công.");
+
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             return Redirect(returnUrl);
 
@@ -134,6 +167,9 @@ public class AuthController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        if (User.IsInRole(nameof(UserRole.Admin)))
+            await _activity.LogAsync(HttpContext, User.GetUserId(), ActivityActions.AdminLogout, null, "Đăng xuất.");
+
         await HttpContext.SignOutAsync(
             CookieAuthenticationDefaults.AuthenticationScheme
         );

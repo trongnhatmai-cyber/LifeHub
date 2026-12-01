@@ -1,4 +1,4 @@
-/* LIFEHUB – Admin: menu bên (mobile) và nút chuyển khoảng thời gian / kiểu biểu đồ.
+﻿/* LIFEHUB – Admin: menu bên (mobile) và nút chuyển khoảng thời gian / kiểu biểu đồ.
    Dữ liệu luôn do server render sẵn; JS chỉ ẩn/hiện, nên không phát sinh số liệu nào ở phía trình duyệt. */
 (function () {
     var d = document;
@@ -35,55 +35,19 @@
         d.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
     }
 
-    /* Hộp thoại xác nhận: nút [data-confirm] mở hộp thoại trước khi gửi form.
-       Nút vẫn là nút submit thật nên khi tắt JS, form gửi thẳng và server tự kiểm tra (ví dụ yêu cầu lý do). */
-    var dlg = d.getElementById('adDialog');
-    if (dlg && typeof dlg.showModal === 'function') {
-        var tEl = d.getElementById('adDlgTitle'), xEl = d.getElementById('adDlgText');
-        var rWrap = d.getElementById('adDlgReasonWrap'), rIn = d.getElementById('adDlgReason'), rErr = d.getElementById('adDlgErr');
-        var okBtn = d.getElementById('adDlgOk');
-        var pending = null, needReason = false;
-
-        d.addEventListener('click', function (e) {
-            var btn = e.target.closest('[data-confirm]');
-            if (!btn || !btn.form) return;
-            e.preventDefault();
-            pending = btn;
-            needReason = btn.getAttribute('data-reason') === 'required';
-            tEl.textContent = btn.getAttribute('data-title') || 'Xác nhận thao tác?';
-            xEl.textContent = btn.getAttribute('data-text') || '';
-            okBtn.textContent = btn.getAttribute('data-label') || 'Xác nhận';
-            okBtn.classList.toggle('ad-btn-danger', btn.getAttribute('data-tone') === 'danger');
-            okBtn.classList.toggle('ad-btn-primary', btn.getAttribute('data-tone') !== 'danger');
-            rWrap.hidden = !needReason;
-            rErr.hidden = true;
-            rIn.value = '';
-            dlg.showModal();
-            if (needReason) rIn.focus(); else okBtn.focus();
+    /* Form xử lý phản hồi: khóa nút sau khi gửi để tránh bấm trùng (setTimeout để giá trị nút bấm vẫn được gửi đi) */
+    $$('form[data-once]').forEach(function (form) {
+        form.addEventListener('submit', function () {
+            setTimeout(function () {
+                $$('button[type="submit"]', form).forEach(function (b) { b.disabled = true; });
+            }, 0);
         });
+    });
 
-        okBtn.addEventListener('click', function (e) {
-            if (needReason && !rIn.value.trim()) {
-                e.preventDefault();
-                rErr.hidden = false;
-                rIn.focus();
-            }
+    /* Thao tác nhạy cảm (cấp / gỡ quyền): hỏi xác nhận trước khi gửi */
+    $$('form[data-confirm]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (!window.confirm(form.getAttribute('data-confirm'))) e.preventDefault();
         });
-
-        dlg.addEventListener('close', function () {
-            if (dlg.returnValue === 'ok' && pending && pending.form) {
-                var form = pending.form;
-                var hidden = form.querySelector('input[name="reason"]');
-                if (hidden) hidden.value = rIn.value.trim();
-                pending = null;
-                form.submit();
-            } else {
-                pending = null;
-            }
-            dlg.returnValue = '';
-        });
-
-        /* bấm ra ngoài hộp thoại để hủy */
-        dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close('cancel'); });
-    }
+    });
 })();

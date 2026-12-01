@@ -1,0 +1,30 @@
+@* Biểu ngữ thông báo hệ thống cho người dùng (Admin → Cài đặt hệ thống → Thông báo). Đặt ở đầu <main> của _Layout. *@
+@inject LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService SystemSettings
+@{
+    var cfg = await SystemSettings.GetAsync();
+    var now = DateTime.Now;
+    var showAnnouncement = cfg.SystemNotificationsEnabled && !string.IsNullOrWhiteSpace(cfg.AnnouncementText);
+    // Báo trước bảo trì: đã bật, có giờ bắt đầu, chưa đến lúc kết thúc; khi bảo trì đang bật thì người dùng thường đã bị chặn
+    var showNotice = cfg.SystemNotificationsEnabled && cfg.MaintenanceNoticeEnabled && !cfg.MaintenanceMode
+                     && cfg.MaintenanceStartAt.HasValue && (cfg.MaintenanceEndAt ?? cfg.MaintenanceStartAt.Value) > now;
+}
+@if (showAnnouncement || showNotice)
+{
+    <link rel="stylesheet" href="~/css/system-notice.css" asp-append-version="true" />
+    <div class="sys-banners" role="region" aria-label="Thông báo hệ thống">
+        @if (showAnnouncement)
+        {
+            <div class="sys-banner is-info" role="status"><strong>Thông báo</strong><span>@cfg.AnnouncementText</span></div>
+        }
+        @if (showNotice)
+        {
+            <div class="sys-banner is-warn" role="status">
+                <strong>Sắp bảo trì</strong>
+                <span>
+                    Hệ thống dự kiến bảo trì từ @cfg.MaintenanceStartAt!.Value.ToString("HH:mm dd/MM/yyyy")@(cfg.MaintenanceEndAt.HasValue ? " đến " + cfg.MaintenanceEndAt.Value.ToString("HH:mm dd/MM/yyyy") : "").
+                    @cfg.MaintenanceMessage
+                </span>
+            </div>
+        }
+    </div>
+}

@@ -1,0 +1,44 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminSettingsConfirmViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Xác nhận thay đổi";
+    ViewData["AdminActive"] = "settings";
+}
+
+<a class="ad-back" asp-action="Index" asp-fragment="@Model.Anchor">← Cài đặt hệ thống</a>
+<div class="ad-head">
+    <div>
+        <h1>Xác nhận thay đổi</h1>
+        <p>Nhóm “@Model.GroupLabel”. Cấu hình chưa được lưu cho đến khi bạn xác nhận.</p>
+    </div>
+</div>
+
+<section class="ad-card">
+    <div class="ad-table-wrap">
+        <table class="ad-table">
+            <thead><tr><th scope="col">Mục</th><th scope="col">Hiện tại</th><th scope="col">Sau khi lưu</th></tr></thead>
+            <tbody>
+                @foreach (var c in Model.Changes)
+                {
+                    <tr><td style="font-weight:600;color:var(--ad-h)">@c.Label</td><td>@c.Old</td><td style="font-weight:600;color:var(--ad-h)">@c.New</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @foreach (var w in Model.Warnings)
+    {
+        <div class="ad-flash is-warn" role="note" style="margin:16px 0 0">@w</div>
+    }
+
+    <form method="post" asp-action="@Model.Action" class="ad-form-foot">
+        @foreach (var f in Model.Fields)
+        {
+            <input type="hidden" name="@f.Key" value="@f.Value" />
+        }
+        <input type="hidden" name="confirmed" value="true" />
+        <a class="ad-btn" asp-action="Index" asp-fragment="@Model.Anchor">Hủy</a>
+        <button class="ad-btn ad-btn-primary" type="submit">Xác nhận và lưu</button>
+    </form>
+    <p class="ad-note">Thay đổi này sẽ được ghi vào Nhật ký hoạt động.</p>
+</section>

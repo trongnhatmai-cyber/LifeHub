@@ -1,0 +1,130 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminSettingsViewModel
+@using System.Globalization
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Cài đặt hệ thống";
+    ViewData["AdminActive"] = "settings";
+
+    var s = Model.S;
+    string? Local(DateTime? d) => d?.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+}
+
+<div class="ad-head">
+    <div>
+        <h1>Cài đặt hệ thống</h1>
+        <p>Thông số chung của LifeHub. Thay đổi quan trọng cần xác nhận trước khi lưu và được ghi vào <a class="ad-link-in" asp-controller="AdminActivity" asp-action="Index">Nhật ký hoạt động</a>.</p>
+    </div>
+</div>
+
+<section class="ad-stats" aria-label="Trạng thái hiện tại">
+    <article class="ad-stat">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-blue"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3l9 5v8l-9 5-9-5V8z" /></svg></span><h2>Phiên bản</h2></div>
+        <p class="ad-num is-text">@Model.AppVersion</p>
+        <p class="ad-sub">@s.AppName</p>
+    </article>
+    <article class="ad-stat">
+        <div class="ad-stat-top"><span class="ad-chip-ic @(s.RegistrationOpen ? "is-green" : "is-amber")"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg></span><h2>Đăng ký mới</h2></div>
+        <p class="ad-num is-text">@(s.RegistrationOpen ? "Đang mở" : "Tạm dừng")</p>
+        <p class="ad-sub">Mật khẩu tối thiểu @s.MinPasswordLength ký tự</p>
+    </article>
+    <article class="ad-stat @(s.MaintenanceMode ? "is-attn" : "")">
+        <div class="ad-stat-top"><span class="ad-chip-ic @(s.MaintenanceMode ? "is-red" : "is-green")"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" /></svg></span><h2>Bảo trì</h2></div>
+        <p class="ad-num is-text">@(s.MaintenanceMode ? "Đang bật" : "Tắt")</p>
+        <p class="ad-sub">@(s.MaintenanceMode ? "Người dùng thường bị chặn" : "Hệ thống hoạt động bình thường")</p>
+    </article>
+</section>
+
+<div class="ad-stack">
+
+    <!-- 1. Thông tin hệ thống -->
+    <section class="ad-card" id="info" aria-labelledby="stInfo">
+        <div class="ad-card-head"><div><h2 id="stInfo">Thông tin hệ thống</h2><p>Tên và mô tả hiển thị cho người dùng (trang bảo trì và thông báo).</p></div></div>
+        <form method="post" asp-action="Info">
+            <div class="ad-form-grid">
+                <div class="ad-field"><label for="stName">Tên ứng dụng</label><input class="ad-input" id="stName" name="AppName" value="@s.AppName" maxlength="60" required /></div>
+                <div class="ad-field"><label for="stVer">Phiên bản</label><input class="ad-input" id="stVer" value="@Model.AppVersion" readonly aria-describedby="stVerHelp" /><small class="ad-help" id="stVerHelp">Lấy từ bản phát hành, không chỉnh ở đây.</small></div>
+                <div class="ad-field is-full"><label for="stDesc">Mô tả hệ thống</label><textarea class="ad-textarea" id="stDesc" name="Description" rows="3" maxlength="300">@s.Description</textarea></div>
+            </div>
+            <div class="ad-form-foot"><button class="ad-btn ad-btn-primary" type="submit">Lưu thông tin</button></div>
+        </form>
+    </section>
+
+    <!-- 2. Đăng ký và tài khoản -->
+    <section class="ad-card" id="registration" aria-labelledby="stReg">
+        <div class="ad-card-head"><div><h2 id="stReg">Đăng ký và tài khoản</h2><p>Lưu thay đổi ở nhóm này cần xác nhận.</p></div></div>
+        <form method="post" asp-action="Registration">
+            <div class="ad-form-grid">
+                <label class="ad-check is-full">
+                    <input type="checkbox" name="RegistrationOpen" value="true" checked="@s.RegistrationOpen" />
+                    <input type="hidden" name="RegistrationOpen" value="false" />
+                    <span><strong>Cho phép đăng ký tài khoản mới</strong><small>Tắt để tạm dừng đăng ký; người dùng hiện có vẫn đăng nhập bình thường.</small></span>
+                </label>
+                <div class="ad-field">
+                    <label for="stPwd">Độ dài mật khẩu tối thiểu</label>
+                    <input class="ad-input" id="stPwd" name="MinPasswordLength" type="number" min="8" max="64" value="@s.MinPasswordLength" required aria-describedby="stPwdHelp" />
+                    <small class="ad-help" id="stPwdHelp">Từ 8 đến 64 ký tự. Áp dụng khi đăng ký và đổi mật khẩu.</small>
+                </div>
+            </div>
+            <p class="ad-note">Chưa có tùy chọn bắt buộc xác minh email vì hệ thống chưa có luồng gửi và xác nhận email.</p>
+            <div class="ad-form-foot"><button class="ad-btn ad-btn-primary" type="submit">Lưu cấu hình</button></div>
+        </form>
+    </section>
+
+    <!-- 3. Thông báo -->
+    <section class="ad-card" id="notifications" aria-labelledby="stNoti">
+        <div class="ad-card-head"><div><h2 id="stNoti">Thông báo</h2><p>Biểu ngữ hiện ở đầu trang cho người dùng đã đăng nhập.</p></div></div>
+        <form method="post" asp-action="Notifications">
+            <div class="ad-form-grid">
+                <label class="ad-check is-full">
+                    <input type="checkbox" name="SystemNotificationsEnabled" value="true" checked="@s.SystemNotificationsEnabled" />
+                    <input type="hidden" name="SystemNotificationsEnabled" value="false" />
+                    <span><strong>Bật thông báo hệ thống</strong><small>Công tắc chung: tắt thì không hiện thông báo chung lẫn báo trước bảo trì.</small></span>
+                </label>
+                <div class="ad-field is-full">
+                    <label for="stAnn">Thông báo chung</label>
+                    <textarea class="ad-textarea" id="stAnn" name="AnnouncementText" rows="2" maxlength="300" placeholder="VD: Hệ thống có thêm tính năng Thói quen. Xem chi tiết trong mục Tính năng.">@s.AnnouncementText</textarea>
+                    <small class="ad-help">Để trống nếu không có thông báo. Tối đa 300 ký tự.</small>
+                </div>
+                <label class="ad-check is-full">
+                    <input type="checkbox" name="MaintenanceNoticeEnabled" value="true" checked="@s.MaintenanceNoticeEnabled" />
+                    <input type="hidden" name="MaintenanceNoticeEnabled" value="false" />
+                    <span><strong>Báo trước lịch bảo trì</strong><small>Hiện biểu ngữ kèm thời gian dự kiến ở nhóm Bảo trì bên dưới, từ lúc bật cho đến khi bảo trì kết thúc.</small></span>
+                </label>
+            </div>
+            <div class="ad-form-foot"><button class="ad-btn ad-btn-primary" type="submit">Lưu thông báo</button></div>
+        </form>
+    </section>
+
+    <!-- 4. Bảo trì -->
+    <section class="ad-card" id="maintenance" aria-labelledby="stMain">
+        <div class="ad-card-head"><div><h2 id="stMain">Bảo trì</h2><p>Bật hoặc tắt chế độ bảo trì cần xác nhận. Quản trị viên luôn truy cập được.</p></div></div>
+        <form method="post" asp-action="Maintenance">
+            <div class="ad-form-grid">
+                <label class="ad-check is-full @(s.MaintenanceMode ? "is-danger" : "")">
+                    <input type="checkbox" name="MaintenanceMode" value="true" checked="@s.MaintenanceMode" />
+                    <input type="hidden" name="MaintenanceMode" value="false" />
+                    <span><strong>Bật chế độ bảo trì</strong><small>Người dùng không phải quản trị viên sẽ thấy trang bảo trì thay cho ứng dụng. Bật và tắt thủ công, không tự chạy theo giờ.</small></span>
+                </label>
+                <div class="ad-field is-full">
+                    <label for="stMsg">Nội dung thông báo bảo trì</label>
+                    <textarea class="ad-textarea" id="stMsg" name="MaintenanceMessage" rows="3" maxlength="500" placeholder="VD: Chúng tôi đang nâng cấp hệ thống để phục vụ bạn tốt hơn.">@s.MaintenanceMessage</textarea>
+                    <small class="ad-help">Hiện trên trang bảo trì. Để trống sẽ dùng nội dung mặc định.</small>
+                </div>
+                <div class="ad-field"><label for="stFrom">Dự kiến bắt đầu</label><input class="ad-input" id="stFrom" name="MaintenanceStartAt" type="datetime-local" value="@Local(s.MaintenanceStartAt)" /></div>
+                <div class="ad-field"><label for="stTo">Dự kiến kết thúc</label><input class="ad-input" id="stTo" name="MaintenanceEndAt" type="datetime-local" value="@Local(s.MaintenanceEndAt)" /></div>
+            </div>
+            <div class="ad-form-foot"><button class="ad-btn ad-btn-primary" type="submit">Lưu cấu hình bảo trì</button></div>
+        </form>
+    </section>
+
+    <p class="ad-count">
+        @if (s.UpdatedAt.HasValue)
+        {
+            <text>Cập nhật gần nhất lúc @s.UpdatedAt.Value.ToString("HH:mm dd/MM/yyyy")@(Model.UpdatedByName != null ? " bởi " + Model.UpdatedByName : "").</text>
+        }
+        else
+        {
+            <text>Đang dùng giá trị mặc định, chưa có thay đổi nào.</text>
+        }
+    </p>
+</div>

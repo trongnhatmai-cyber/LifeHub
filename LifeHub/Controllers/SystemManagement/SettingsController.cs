@@ -56,7 +56,12 @@ namespace LifeHub.Controllers
         }
 
         private readonly ApplicationDbContext _context;
-        public SettingsController(ApplicationDbContext context) => _context = context;
+        private readonly LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService _systemSettings;
+        public SettingsController(ApplicationDbContext context, LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService systemSettings)
+        {
+            _context = context;
+            _systemSettings = systemSettings;
+        }
 
         // ---------------------------------------------------------------- helpers
         private void Page(string title)
@@ -263,6 +268,10 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> ChangePassword(ChangePasswordInput input)
         {
             if (!ModelState.IsValid) return Back(nameof(Security), error: "Mật khẩu mới phải có ít nhất 8 ký tự và nhập lại phải trùng khớp.");
+
+            var policy = await _systemSettings.GetAsync();
+            if (input.NewPassword.Length < policy.MinPasswordLength)
+                return Back(nameof(Security), error: $"Mật khẩu mới phải có ít nhất {policy.MinPasswordLength} ký tự.");
 
             var userId = User.GetUserId();
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);

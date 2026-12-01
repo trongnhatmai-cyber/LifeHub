@@ -1659,6 +1659,61 @@ namespace LifeHub.Migrations
                     b.ToTable("semesters", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Models.SystemManagement.AppLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Level")
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("level");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("Module")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("module");
+
+                    b.Property<string>("RequestPath")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("request_path");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrelationId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("Level", "CreatedAt");
+
+                    b.ToTable("app_logs", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Models.SystemManagement.Feedback", b =>
                 {
                     b.Property<int>("Id")
@@ -1923,6 +1978,19 @@ namespace LifeHub.Migrations
                         .HasColumnType("varchar(45)")
                         .HasColumnName("ip_address");
 
+                    b.Property<string>("Result")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("success")
+                        .HasColumnName("result");
+
+                    b.Property<string>("Target")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("target");
+
                     b.Property<int?>("UserId")
                         .HasColumnType("int")
                         .HasColumnName("user_id");
@@ -1931,7 +1999,78 @@ namespace LifeHub.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("Action", "CreatedAt");
+
                     b.ToTable("system_logs", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Models.SystemManagement.SystemSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AnnouncementText")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("announcement_text");
+
+                    b.Property<string>("AppName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("app_name");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime?>("MaintenanceEndAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("maintenance_end_at");
+
+                    b.Property<string>("MaintenanceMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("maintenance_message");
+
+                    b.Property<bool>("MaintenanceMode")
+                        .HasColumnType("bit")
+                        .HasColumnName("maintenance_mode");
+
+                    b.Property<bool>("MaintenanceNoticeEnabled")
+                        .HasColumnType("bit")
+                        .HasColumnName("maintenance_notice_enabled");
+
+                    b.Property<DateTime?>("MaintenanceStartAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("maintenance_start_at");
+
+                    b.Property<int>("MinPasswordLength")
+                        .HasColumnType("int")
+                        .HasColumnName("min_password_length");
+
+                    b.Property<bool>("RegistrationOpen")
+                        .HasColumnType("bit")
+                        .HasColumnName("registration_open");
+
+                    b.Property<bool>("SystemNotificationsEnabled")
+                        .HasColumnType("bit")
+                        .HasColumnName("system_notifications_enabled");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("system_settings", (string)null);
                 });
 
             modelBuilder.Entity("LifeHub.Models.SystemManagement.UserSettings", b =>
