@@ -122,6 +122,10 @@ public class AuthController : Controller
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             return Redirect(returnUrl);
 
+        // Quản trị viên vào thẳng trang Tổng quan quản trị
+        if (user.Role == UserRole.Admin)
+            return RedirectToAction("Index", "Admin");
+
         return RedirectToAction("Index", "Dashboard");
     }
 

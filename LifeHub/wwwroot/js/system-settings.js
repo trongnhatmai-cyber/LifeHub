@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    SYSTEM-SETTINGS.JS - các trang Cài đặt chung (Views/Settings/*)
    Chỉ xử lý tương tác ở trình duyệt: tìm mục cài đặt, xem thử và nhớ giao diện,
    lọc nhật ký, tự gửi form đổi quyền, xác nhận trước khi thu hồi, kiểm tra mật khẩu.
@@ -138,4 +138,11 @@
             }
         });
     }
+
+    /* Trợ giúp: mở sẵn phản hồi được trỏ tới bằng #feedback-ID (liên kết từ thông báo) */
+    (function () {
+        var m = /^#feedback-(\d+)$/.exec(location.hash);
+        var el = m && document.getElementById("feedback-" + m[1]);
+        if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView({ block: "center" }); }
+    })();
 })();

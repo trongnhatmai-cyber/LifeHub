@@ -1,0 +1,15 @@
+@{
+    Layout = "_LandingLayout";
+    ViewData["Title"] = "Không có quyền truy cập – LifeHub";
+    ViewData["LandingPage"] = "home";
+}
+<main>
+    <section class="lp-sec" style="min-height:60vh;display:grid;align-items:center">
+        <div class="lp-wrap" style="text-align:center">
+            <span class="lp-kicker">Lỗi 403</span>
+            <h2 style="margin-bottom:14px">Bạn không có quyền truy cập trang này.</h2>
+            <p class="lp-lead" style="margin:0 auto 28px">Khu vực này chỉ dành cho tài khoản được cấp quyền phù hợp. Nếu bạn nghĩ đây là nhầm lẫn, hãy liên hệ quản trị viên.</p>
+            <a class="lp-btn lp-btn-primary lp-btn-lg" asp-controller="Dashboard" asp-action="Index">Về ứng dụng</a>
+        </div>
+    </section>
+</main>

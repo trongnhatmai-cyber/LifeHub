@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models;
@@ -429,32 +429,66 @@ namespace LifeHub.Controllers
 
         // ---------------------------------------------------------------- 9. Trợ giúp & hỗ trợ
         [HttpGet]
-        public IActionResult Help()
+        public async Task<IActionResult> Help()
         {
             Page("Trợ giúp & hỗ trợ");
-            return View();
+            var userId = User.GetUserId();
+            var items = await _context.Feedbacks.AsNoTracking()
+                .Where(f => f.UserId == userId)
+                .OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id)
+                .Take(20)
+                .Select(f => new MyFeedbackItem
+                {
+                    Id = f.Id, Title = f.Title, Content = f.Content, Type = f.Type, Status = f.Status,
+                    SourcePage = f.SourcePage, AdminReply = f.AdminReply, CreatedAt = f.CreatedAt,
+                    RepliedAt = f.Activities.Where(a => a.Kind == FeedbackActivityKind.Reply).Max(a => (DateTime?)a.CreatedAt)
+                }).ToListAsync();
+            return View(new HelpPageViewModel { Feedbacks = items });
         }
 
         // ---------------------------------------------------------------- 10. Góp ý & báo lỗi (nằm cuối trang Trợ giúp)
-        // Chưa có bảng riêng cho phản hồi: lưu vào system_logs (action = "feedback"), xem được ở Nhật ký hoạt động.
-        private static readonly Dictionary<string, string> FeedbackTypes = new()
+        // Lưu vào bảng Feedbacks để Admin xử lý ở Admin → Góp ý & báo lỗi. Người dùng xem lại ở cuối trang Trợ giúp.
+        private static readonly Dictionary<string, FeedbackType> FeedbackTypes = new()
         {
-            ["idea"] = "Ý tưởng / Đề xuất tính năng",
-            ["bug"] = "Báo lỗi",
-            ["ux"] = "Góp ý về trải nghiệm sử dụng",
-            ["other"] = "Ý kiến khác"
+            ["idea"] = FeedbackType.Suggestion,
+            ["bug"] = FeedbackType.BugReport,
+            ["ux"] = FeedbackType.Experience,
+            ["other"] = FeedbackType.Other
         };
+
+        /// <summary>Phân hệ cho phép chọn ở form: các phân hệ trên sidebar + Cài đặt + Khác.</summary>
+        public static readonly string[] FeedbackModules =
+            SidebarModules.Select(m => m.Label).Concat(new[] { "Cài đặt", "Khác" }).ToArray();
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> SendFeedback(FeedbackInput input)
         {
-            if (!ModelState.IsValid || !FeedbackTypes.TryGetValue(input.Type, out var typeLabel))
+            if (!ModelState.IsValid || !FeedbackTypes.TryGetValue(input.Type, out var type))
                 return Back(nameof(Help), error: "Phản hồi chưa hợp lệ. Tiêu đề cần từ 5 ký tự và nội dung cần từ 10 ký tự.");
 
             var userId = User.GetUserId();
-            Log(userId, "feedback", $"[{typeLabel}] {input.Title.Trim()}\n{input.Content.Trim()}");
+
+            // Chống gửi dồn: tối đa 10 phản hồi mỗi 24 giờ cho mỗi tài khoản
+            var since = DateTime.Now.AddHours(-24);
+            if (await _context.Feedbacks.CountAsync(f => f.UserId == userId && f.CreatedAt >= since) >= 10)
+                return Back(nameof(Help), error: "Bạn đã gửi khá nhiều phản hồi hôm nay. Vui lòng thử lại sau.");
+
+            var module = FeedbackModules.FirstOrDefault(x => x == input.Module?.Trim());
+            var now = DateTime.Now;
+            var feedback = new Feedback
+            {
+                UserId = userId, Type = type, Title = input.Title.Trim(), Content = input.Content.Trim(),
+                SourcePage = module, Status = FeedbackStatus.Pending, CreatedAt = now
+            };
+            feedback.Activities.Add(new FeedbackActivity
+            {
+                Kind = FeedbackActivityKind.Submitted, ActorUserId = userId, Message = "Người dùng gửi phản hồi.", CreatedAt = now
+            });
+            _context.Feedbacks.Add(feedback);
+            // Nhật ký hoạt động của người dùng chỉ ghi tiêu đề; nội dung nằm ở bảng Feedbacks
+            Log(userId, "feedback", $"[{FeedbackLabels.TypeLabel(type)}] {feedback.Title}");
             await _context.SaveChangesAsync();
-            return Back(nameof(Help), ok: "Cảm ơn bạn! LifeHub đã nhận được phản hồi của bạn.");
+            return Back(nameof(Help), ok: "Cảm ơn bạn! LifeHub đã nhận được phản hồi của bạn. Bạn có thể theo dõi trạng thái ngay bên dưới.");
         }
     }
 }

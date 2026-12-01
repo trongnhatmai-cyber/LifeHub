@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace LifeHub.Models.ViewModels.SystemManagement
 {
@@ -71,5 +71,7 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         [Required] public string Type { get; set; } = "idea";
         [Required, StringLength(150, MinimumLength = 5)] public string Title { get; set; } = string.Empty;
         [Required, StringLength(2000, MinimumLength = 10)] public string Content { get; set; } = string.Empty;
+        /// <summary>Phân hệ người dùng đang gặp vấn đề (không bắt buộc, được đối chiếu với danh sách cho phép ở server).</summary>
+        public string? Module { get; set; }
     }
 }

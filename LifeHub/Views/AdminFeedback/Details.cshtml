@@ -1,0 +1,190 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminFeedbackDetailViewModel
+@using LifeHub.Models.SystemManagement
+@using LifeHub.Models.ViewModels.AdminManagement
+@{
+    Layout = "_AdminLayout";
+    var code = FeedbackLabels.Code(Model.Id);
+    ViewData["Title"] = code + " · Góp ý & báo lỗi";
+    ViewData["AdminActive"] = "feedback";
+
+    var isPending = Model.Status == FeedbackStatus.Pending;
+    var isOpen = !Model.IsClosed;
+    DateTime? lastReply = Model.History.Where(h => h.Kind == FeedbackActivityKind.Reply).Select(h => (DateTime?)h.CreatedAt).FirstOrDefault();
+}
+
+<a class="ad-back" asp-action="Index"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>Danh sách phản hồi</a>
+
+<div class="ad-head">
+    <div>
+        <div class="ad-title-row">
+            <h1>@Model.Title</h1>
+            <span class="ad-pill ad-pill-@FeedbackLabels.StatusTone(Model.Status)">@FeedbackLabels.StatusLabel(Model.Status)</span>
+        </div>
+        <p><span class="ad-code-tag">@code</span> &nbsp;Gửi lúc @Model.CreatedAt.ToString("HH:mm, dd/MM/yyyy")</p>
+    </div>
+</div>
+
+<div class="ad-row ad-row-wide">
+
+    <!-- ===== CỘT TRÁI: nội dung + phản hồi gửi người dùng ===== -->
+    <div class="ad-stack">
+        <section class="ad-card" aria-labelledby="fbInfo">
+            <div class="ad-card-head"><div><h2 id="fbInfo">Nội dung phản hồi</h2></div></div>
+            <dl class="ad-dl">
+                <div>
+                    <dt>Người gửi</dt>
+                    <dd>@Model.SenderName<small>Đã gửi @Model.SenderTotal phản hồi@(Model.SenderActive ? "" : " · Tài khoản đang bị khóa")</small></dd>
+                </div>
+                <div>
+                    <dt>Email liên hệ</dt>
+                    <dd><a href="mailto:@Model.SenderEmail" style="color:var(--ad-p)">@Model.SenderEmail</a></dd>
+                </div>
+                <div>
+                    <dt>Loại phản hồi</dt>
+                    <dd>@FeedbackLabels.TypeLabel(Model.Type)</dd>
+                </div>
+                <div>
+                    <dt>Phân hệ đang dùng khi gửi</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.SourcePage) ? "Người dùng không ghi rõ" : Model.SourcePage)</dd>
+                </div>
+            </dl>
+            <div class="ad-prose">@Model.Content</div>
+        </section>
+
+        <section class="ad-card" aria-labelledby="fbReply">
+            <div class="ad-card-head">
+                <div>
+                    <h2 id="fbReply">Phản hồi gửi người dùng</h2>
+                    <p>Người dùng xem được nội dung này tại Cài đặt → Trợ giúp &amp; Hỗ trợ và nhận thông báo trong ứng dụng.</p>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.AdminReply))
+            {
+                <p class="ad-foot" style="margin:0 0 6px">Phản hồi gần nhất@(lastReply.HasValue ? " · " + lastReply.Value.ToString("HH:mm dd/MM/yyyy") : "")</p>
+                <div class="ad-prose is-reply" style="margin-bottom:16px">@Model.AdminReply</div>
+            }
+
+            <form class="ad-form" method="post" asp-action="Reply" asp-route-id="@Model.Id" data-once>
+                <div class="ad-field">
+                    <label for="replyText">@(string.IsNullOrWhiteSpace(Model.AdminReply) ? "Viết phản hồi" : "Viết phản hồi mới (thay thế nội dung hiển thị cho người dùng)")</label>
+                    <textarea class="ad-textarea" id="replyText" name="reply" rows="5" minlength="5" maxlength="5000" required placeholder="Cảm ơn bạn đã góp ý..."></textarea>
+                </div>
+                <div class="ad-form-foot">
+                    <small>Tối đa 5000 ký tự. Không ghi thông tin nội bộ ở đây.</small>
+                    <span style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button class="ad-btn ad-btn-primary" type="submit">Gửi phản hồi</button>
+                        @if (isOpen)
+                        {
+                            <button class="ad-btn" type="submit" name="resolve" value="true">Gửi &amp; đánh dấu đã giải quyết</button>
+                        }
+                    </span>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <!-- ===== CỘT PHẢI: xử lý, ghi chú nội bộ, lịch sử ===== -->
+    <div class="ad-stack">
+        <section class="ad-card" aria-labelledby="fbAct">
+            <div class="ad-card-head"><div><h2 id="fbAct">Xử lý</h2></div></div>
+
+            <div class="ad-meta-line"><span>Trạng thái</span><strong>@FeedbackLabels.StatusLabel(Model.Status)</strong></div>
+            <div class="ad-meta-line"><span>Người phụ trách</span><strong>@(Model.HandlerName ?? "Chưa có")@(Model.IsMine ? " (bạn)" : "")</strong></div>
+            @if (Model.ResolvedAt.HasValue)
+            {
+                <div class="ad-meta-line"><span>Giải quyết lúc</span><strong>@Model.ResolvedAt.Value.ToString("HH:mm dd/MM/yyyy")</strong></div>
+            }
+
+            <div class="ad-actions" style="margin-top:14px">
+                @if (isOpen && !Model.IsMine)
+                {
+                    <form method="post" asp-action="Claim" asp-route-id="@Model.Id" data-once>
+                        @if (Model.HandlerId.HasValue) { <input type="hidden" name="takeover" value="true" /> }
+                        <button class="ad-btn @(isPending ? "" : "ad-btn-primary")" type="submit">@(Model.HandlerId.HasValue ? "Nhận xử lý thay" : "Tiếp nhận")</button>
+                    </form>
+                }
+                @if (isPending)
+                {
+                    <form method="post" asp-action="Start" asp-route-id="@Model.Id" data-once>
+                        <button class="ad-btn ad-btn-primary" type="submit">Chuyển sang đang xử lý</button>
+                    </form>
+                }
+                @if (isOpen)
+                {
+                    <form method="post" asp-action="Resolve" asp-route-id="@Model.Id" data-once>
+                        <button class="ad-btn @(isPending ? "" : "ad-btn-primary")" type="submit">Đánh dấu đã giải quyết</button>
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-action="Reopen" asp-route-id="@Model.Id" data-once>
+                        <button class="ad-btn" type="submit">Mở lại phản hồi</button>
+                    </form>
+                }
+            </div>
+
+            @if (isOpen)
+            {
+                <details class="ad-fold" style="margin-top:12px">
+                    <summary>Đóng: không phù hợp / trùng lặp</summary>
+                    <form class="ad-form" method="post" asp-action="Reject" asp-route-id="@Model.Id" data-once>
+                        <div class="ad-field">
+                            <label for="rejReason">Lý do</label>
+                            <select class="ad-select" id="rejReason" name="reason" required>
+                                <option value="">Chọn lý do</option>
+                                <option value="inappropriate">Không phù hợp</option>
+                                <option value="duplicate">Trùng lặp</option>
+                            </select>
+                        </div>
+                        <div class="ad-field">
+                            <label for="rejNote">Ghi chú (không bắt buộc)</label>
+                            <input class="ad-input" id="rejNote" name="note" maxlength="500" placeholder="Ví dụ: trùng với FB-0012" autocomplete="off" />
+                        </div>
+                        <button class="ad-btn ad-btn-danger" type="submit">Đóng phản hồi</button>
+                    </form>
+                </details>
+            }
+        </section>
+
+        <section class="ad-card" aria-labelledby="fbNote">
+            <div class="ad-card-head"><div><h2 id="fbNote">Ghi chú nội bộ</h2><p>Chỉ quản trị viên thấy. Người dùng không nhìn thấy.</p></div></div>
+            <form class="ad-form" method="post" asp-action="Note" asp-route-id="@Model.Id" data-once>
+                <textarea class="ad-textarea" name="note" rows="3" maxlength="2000" required aria-label="Ghi chú nội bộ" placeholder="Ghi chú để các admin phối hợp..." style="min-height:80px"></textarea>
+                <div class="ad-form-foot"><small>Tối đa 2000 ký tự</small><button class="ad-btn" type="submit">Lưu ghi chú</button></div>
+            </form>
+        </section>
+
+        <section class="ad-card" aria-labelledby="fbHist">
+            <div class="ad-card-head"><div><h2 id="fbHist">Lịch sử xử lý</h2><p>Mới nhất ở trên</p></div></div>
+            @if (Model.History.Count == 0)
+            {
+                <div class="ad-empty is-compact"><strong>Chưa có lịch sử</strong><span>Các thao tác xử lý sẽ được ghi lại tại đây.</span></div>
+            }
+            else
+            {
+                <ul class="ad-list ad-timeline ad-hist">
+                    @foreach (var h in Model.History)
+                    {
+                        var label = h.Kind switch
+                        {
+                            FeedbackActivityKind.Submitted => "Người dùng gửi phản hồi",
+                            FeedbackActivityKind.Assigned => "Phân công",
+                            FeedbackActivityKind.Status => "Đổi trạng thái",
+                            FeedbackActivityKind.Note => "Ghi chú",
+                            _ => "Phản hồi người dùng"
+                        };
+                        <li>
+                            <i class="ad-tl-dot @(h.Kind == FeedbackActivityKind.Note ? "is-note" : h.Kind == FeedbackActivityKind.Reply ? "is-reply" : "")" aria-hidden="true"></i>
+                            <div class="ad-li-main">
+                                <strong>@(label)@if (h.Kind == FeedbackActivityKind.Note) { <span class="ad-internal">Nội bộ</span> }</strong>
+                                @if (h.Kind != FeedbackActivityKind.Submitted) { <p>@h.Message</p> }
+                                <small>@h.Actor · <time datetime="@h.CreatedAt.ToString("s")" title="@h.CreatedAt.ToString("HH:mm dd/MM/yyyy")">@AdminFormat.Ago(h.CreatedAt)</time></small>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</div>

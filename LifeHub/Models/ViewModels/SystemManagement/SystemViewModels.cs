@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -189,16 +189,35 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public string ActionLabel => Action switch
         {
             "login" => "Đăng nhập", "logout" => "Đăng xuất", "create" => "Tạo mới", "update" => "Cập nhật",
-            "delete" => "Xóa", "share" => "Chia sẻ", "security" => "Bảo mật", "export" => "Xuất dữ liệu", "feedback" => "Góp ý & báo lỗi", _ => Action
+            "delete" => "Xóa", "share" => "Chia sẻ", "security" => "Bảo mật", "export" => "Xuất dữ liệu", "feedback" => "Góp ý & báo lỗi", "admin_feedback" => "Xử lý góp ý & báo lỗi", _ => Action
         };
 
         /// <summary>Nhóm dùng cho bộ lọc: session / data / share / security</summary>
         public string Group => Action switch
         {
             "login" or "logout" => "session",
-            "create" or "update" or "delete" or "export" or "feedback" => "data",
+            "create" or "update" or "delete" or "export" or "feedback" or "admin_feedback" => "data",
             "share" => "share",
             _ => "security"
         };
+    }
+
+    // ======================= TRỢ GIÚP: PHẢN HỒI ĐÃ GỬI =======================
+    public class HelpPageViewModel
+    {
+        public List<MyFeedbackItem> Feedbacks { get; set; } = new();
+    }
+
+    public class MyFeedbackItem
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Content { get; set; } = string.Empty;
+        public LifeHub.Models.SystemManagement.FeedbackType Type { get; set; }
+        public LifeHub.Models.SystemManagement.FeedbackStatus Status { get; set; }
+        public string? SourcePage { get; set; }
+        public string? AdminReply { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? RepliedAt { get; set; }
     }
 }

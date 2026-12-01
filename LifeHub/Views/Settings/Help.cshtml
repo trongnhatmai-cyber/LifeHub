@@ -1,3 +1,6 @@
+﻿@model LifeHub.Models.ViewModels.SystemManagement.HelpPageViewModel
+@using LifeHub.Controllers
+@using LifeHub.Models.SystemManagement
 @{
     Layout = "_SettingsLayout";
     ViewData["SettingsActive"] = "";
@@ -70,6 +73,16 @@
 
         <div class="settings-form-grid">
             <div class="field full">
+                <label for="FeedbackModule">Phân hệ liên quan <span class="settings-sub">(không bắt buộc)</span></label>
+                <select id="FeedbackModule" name="Module">
+                    <option value="">Không rõ / không thuộc phân hệ nào</option>
+                    @foreach (var m in SettingsController.FeedbackModules)
+                    {
+                        <option value="@m">@m</option>
+                    }
+                </select>
+            </div>
+            <div class="field full">
                 <label for="FeedbackTitle">Tiêu đề</label>
                 <input id="FeedbackTitle" name="Title" type="text" maxlength="150" required autocomplete="off" />
             </div>
@@ -87,4 +100,57 @@
             <button type="submit" class="settings-btn primary">Gửi phản hồi</button>
         </div>
     </form>
+</section>
+
+<section class="settings-card" id="myFeedback">
+    <div class="section-heading">
+        <div>
+            <h3>Phản hồi bạn đã gửi</h3>
+            <p>Theo dõi trạng thái xử lý và câu trả lời từ đội ngũ LifeHub.</p>
+        </div>
+    </div>
+
+    @if (Model.Feedbacks.Count == 0)
+    {
+        <p class="settings-empty">Bạn chưa gửi phản hồi nào. Phản hồi bạn gửi ở phía trên sẽ hiện tại đây.</p>
+    }
+    else
+    {
+        foreach (var f in Model.Feedbacks)
+        {
+            var tone = FeedbackLabels.StatusTone(f.Status) switch { "ok" => "success", "info" => "info", "warn" => "warn", _ => "neutral" };
+            <details class="help-fb" id="feedback-@f.Id">
+                <summary>
+                    <span class="help-fb-main">
+                        <strong>@f.Title</strong>
+                        <small>@FeedbackLabels.Code(f.Id) · @FeedbackLabels.TypeLabel(f.Type) · @f.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                    </span>
+                    <span class="status st-@tone">@FeedbackLabels.StatusLabel(f.Status)</span>
+                </summary>
+                <div class="help-fb-body">
+                    @if (!string.IsNullOrWhiteSpace(f.SourcePage))
+                    {
+                        <p class="settings-note">Phân hệ: @f.SourcePage</p>
+                    }
+                    <p class="help-fb-text">@f.Content</p>
+
+                    @if (!string.IsNullOrWhiteSpace(f.AdminReply))
+                    {
+                        <div class="help-fb-reply">
+                            <strong>Phản hồi từ LifeHub@(f.RepliedAt.HasValue ? " · " + f.RepliedAt.Value.ToString("dd/MM/yyyy HH:mm") : "")</strong>
+                            <p class="help-fb-text">@f.AdminReply</p>
+                        </div>
+                    }
+                    else if (f.Status == FeedbackStatus.Rejected)
+                    {
+                        <p class="settings-note">Phản hồi này đã được đóng (không phù hợp hoặc trùng với một phản hồi khác). Cảm ơn bạn đã dành thời gian góp ý.</p>
+                    }
+                    else
+                    {
+                        <p class="settings-note">LifeHub chưa có phản hồi. Chúng tôi sẽ thông báo cho bạn khi có cập nhật.</p>
+                    }
+                </div>
+            </details>
+        }
+    }
 </section>

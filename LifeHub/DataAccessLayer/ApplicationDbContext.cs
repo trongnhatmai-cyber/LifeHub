@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using LifeHub.Models;
 using LifeHub.Models.SystemManagement;
 using LifeHub.Models.StudyManagement;
@@ -29,6 +29,8 @@ public class ApplicationDbContext :DbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
+    public DbSet<Feedback> Feedbacks => Set<Feedback>();
+    public DbSet<FeedbackActivity> FeedbackActivities => Set<FeedbackActivity>();
 
     // 3. Study Management
     public DbSet<Semester> Semesters => Set<Semester>();
@@ -743,6 +745,36 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<Achievement>()
             .HasIndex(a => a.BadgeCode)
             .IsUnique();
+        
+        //User & FeedBack 1-1
+        modelBuilder.Entity<Feedback>()
+            .HasOne(f => f.User)
+            .WithMany()
+            .HasForeignKey(f => f.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+            //Admin & FeedBack 1 - N
+        modelBuilder.Entity<Feedback>()
+            .HasOne(f => f.HandledByUser)
+            .WithMany()
+            .HasForeignKey(f => f.HandledByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Feedback 1 - N FeedbackActivity (xóa phản hồi thì xóa luôn lịch sử); người thực hiện giữ Restrict
+        modelBuilder.Entity<FeedbackActivity>()
+            .HasOne(a => a.Feedback)
+            .WithMany(f => f.Activities)
+            .HasForeignKey(a => a.FeedbackId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<FeedbackActivity>()
+            .HasOne(a => a.ActorUser)
+            .WithMany()
+            .HasForeignKey(a => a.ActorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<FeedbackActivity>().HasIndex(a => new { a.FeedbackId, a.CreatedAt });
+        modelBuilder.Entity<Feedback>().HasIndex(f => new { f.Status, f.CreatedAt });
         // ==========================================
         // 19. TABLE MAPPING
         // ==========================================
@@ -754,6 +786,7 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<Notification>().ToTable("notifications");
         modelBuilder.Entity<Reminder>().ToTable("reminders");
         modelBuilder.Entity<SystemLog>().ToTable("system_logs");
+        modelBuilder.Entity<FeedbackActivity>().ToTable("feedback_activities");
 
         // 2. Study Management
         modelBuilder.Entity<Semester>().ToTable("semesters");
