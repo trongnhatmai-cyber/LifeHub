@@ -12,7 +12,7 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/study.css" asp-append-version="true" />
 }
-
+do
 <div class="study-page">
     <!-- TIÊU ĐỀ PHÂN HỆ HỌC TẬP -->
     <header class="study-heading">
@@ -75,7 +75,7 @@
                         {
                             <div class="timetable-event" style="border-left-color:@ev.Color">
                                 @ev.Subject
-                                <small>@ev.Time, @ev.Room</small>
+                                <small title="@ev.Time, @ev.Room">@ev.Time, @ev.Room</small>
                             </div>
                         }
                         @if (!day.Events.Any())
