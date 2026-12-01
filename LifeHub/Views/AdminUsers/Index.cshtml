@@ -1,0 +1,202 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminUserListViewModel
+@using LifeHub.Models.ViewModels.AdminManagement
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Quản lý người dùng";
+    ViewData["AdminActive"] = "users";
+
+    var f = Model.Filter;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+
+    // Tạo đường dẫn trang giữ nguyên bộ lọc hiện tại
+    string PageUrl(int p) => Url.Action("Index", "AdminUsers", new
+    {
+        q = f.Q, role = f.Role, status = f.Status, range = f.Range,
+        @from = f.From?.ToString("yyyy-MM-dd"), to = f.To?.ToString("yyyy-MM-dd"),
+        sort = f.Sort, page = p > 1 ? p : (int?)null
+    }) ?? "#";
+
+    // Dãy số trang rút gọn: 1 … 4 5 6 … 20
+    var pages = new List<int>();
+    for (var i = 1; i <= Model.TotalPages; i++)
+        if (i == 1 || i == Model.TotalPages || Math.Abs(i - Model.Page) <= 1) pages.Add(i);
+}
+
+<div class="ad-head">
+    <div>
+        <h1>Quản lý người dùng</h1>
+        <p>@Model.TotalAll.ToString("N0") tài khoản trong hệ thống. Trang này chỉ hiển thị thông tin tài khoản, không có dữ liệu cá nhân của người dùng.</p>
+    </div>
+</div>
+
+<!-- ===== BỘ LỌC ===== -->
+<form class="ad-card ad-filters" method="get" asp-controller="AdminUsers" asp-action="Index" role="search" aria-label="Tìm kiếm và lọc người dùng">
+    <div class="ad-field ad-f-q">
+        <label for="fQ">Tìm kiếm</label>
+        <div class="ad-search">
+            <svg class="ad-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+            <input id="fQ" class="ad-input" type="search" name="q" value="@f.Q" placeholder="Tên hoặc email…" maxlength="100" autocomplete="off" />
+        </div>
+    </div>
+    <div class="ad-field">
+        <label for="fRole">Vai trò</label>
+        <select id="fRole" class="ad-input" name="role">
+            <option value="">Tất cả</option>
+            <option value="user" selected="@(f.Role == "user")">Người dùng</option>
+            <option value="admin" selected="@(f.Role == "admin")">Quản trị viên</option>
+        </select>
+    </div>
+    <div class="ad-field">
+        <label for="fStatus">Trạng thái</label>
+        <select id="fStatus" class="ad-input" name="status">
+            <option value="">Tất cả</option>
+            <option value="active" selected="@(f.Status == "active")">Hoạt động</option>
+            <option value="unverified" selected="@(f.Status == "unverified")">Chưa xác minh</option>
+            <option value="locked" selected="@(f.Status == "locked")">Bị khóa</option>
+        </select>
+    </div>
+    <div class="ad-field">
+        <label for="fRange">Đăng ký trong</label>
+        <select id="fRange" class="ad-input" name="range">
+            <option value="">Mọi lúc</option>
+            <option value="7" selected="@(f.Range == "7")">7 ngày qua</option>
+            <option value="30" selected="@(f.Range == "30")">30 ngày qua</option>
+            <option value="90" selected="@(f.Range == "90")">90 ngày qua</option>
+            <option value="365" selected="@(f.Range == "365")">12 tháng qua</option>
+        </select>
+    </div>
+    <div class="ad-field">
+        <label for="fFrom">Từ ngày</label>
+        <input id="fFrom" class="ad-input" type="date" name="from" value="@f.From?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="ad-field">
+        <label for="fTo">Đến ngày</label>
+        <input id="fTo" class="ad-input" type="date" name="to" value="@f.To?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="ad-field">
+        <label for="fSort">Sắp xếp</label>
+        <select id="fSort" class="ad-input" name="sort">
+            <option value="">Mới đăng ký nhất</option>
+            <option value="created_asc" selected="@(f.Sort == "created_asc")">Đăng ký cũ nhất</option>
+            <option value="login_desc" selected="@(f.Sort == "login_desc")">Hoạt động gần nhất</option>
+            <option value="login_asc" selected="@(f.Sort == "login_asc")">Lâu chưa hoạt động</option>
+            <option value="name_asc" selected="@(f.Sort == "name_asc")">Tên A → Z</option>
+        </select>
+    </div>
+    <div class="ad-f-actions">
+        <button class="ad-btn ad-btn-primary" type="submit">Lọc</button>
+        @if (f.HasFilter || !string.IsNullOrEmpty(f.Sort))
+        {
+            <a class="ad-btn" asp-controller="AdminUsers" asp-action="Index">Xóa bộ lọc</a>
+        }
+    </div>
+</form>
+
+<!-- ===== DANH SÁCH ===== -->
+<section class="ad-card ad-table-card" aria-label="Danh sách người dùng">
+    <div class="ad-table-top">
+        <p role="status">
+            @if (Model.Total == 0) { <text>Không có kết quả</text> }
+            else { <text>Hiển thị <strong>@Model.FirstItem–@Model.LastItem</strong> trên <strong>@Model.Total.ToString("N0")</strong> tài khoản@(f.HasFilter ? " phù hợp" : "")</text> }
+        </p>
+    </div>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="ad-empty">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+            @if (Model.TotalAll == 0)
+            {
+                <strong>Chưa có người dùng</strong><span>Tài khoản sẽ xuất hiện tại đây khi có người đăng ký.</span>
+            }
+            else
+            {
+                <strong>Không tìm thấy người dùng phù hợp</strong><span>Thử đổi từ khóa hoặc bỏ bớt bộ lọc.</span>
+                <a class="ad-btn" asp-controller="AdminUsers" asp-action="Index">Xóa bộ lọc</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="ad-table-wrap">
+            <table class="ad-table">
+                <caption class="ad-sr">Danh sách người dùng LifeHub</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Người dùng</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Vai trò</th>
+                        <th scope="col">Ngày đăng ký</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col" title="Tính theo lần đăng nhập gần nhất">Hoạt động gần nhất</th>
+                        <th scope="col" class="ad-th-act">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        var st = AdminUserText.Status(r.Active, r.EmailVerified);
+                        var avatarOk = !string.IsNullOrWhiteSpace(r.AvatarUrl) && (r.AvatarUrl!.StartsWith("/") || r.AvatarUrl.StartsWith("https://"));
+                        <tr>
+                            <td data-label="Người dùng">
+                                <a class="ad-user" asp-controller="AdminUsers" asp-action="Details" asp-route-id="@r.Id">
+                                    <span class="ad-avatar" aria-hidden="true">
+                                        @if (avatarOk) { <img src="@r.AvatarUrl" alt="" loading="lazy" /> }
+                                        else { @(string.IsNullOrWhiteSpace(r.FullName) ? "?" : r.FullName.Trim()[0].ToString().ToUpperInvariant()) }
+                                    </span>
+                                    <span class="ad-user-name">@r.FullName @if (r.IsSelf) { <em class="ad-you">Bạn</em> }</span>
+                                </a>
+                            </td>
+                            <td data-label="Email" class="ad-td-email">@r.Email</td>
+                            <td data-label="Vai trò"><span class="ad-pill @(r.Role == UserRole.Admin ? "ad-pill-violet" : "ad-pill-gray")">@AdminUserText.RoleName(r.Role)</span></td>
+                            <td data-label="Ngày đăng ký"><time datetime="@r.CreatedAt.ToString("s")">@r.CreatedAt.ToString("dd/MM/yyyy")</time></td>
+                            <td data-label="Trạng thái"><span class="ad-pill ad-pill-@st.Css">@st.Label</span></td>
+                            <td data-label="Hoạt động gần nhất" class="@(r.LastLoginAt.HasValue ? "" : "ad-muted")">@AdminUserText.LoginText(r.LastLoginAt)</td>
+                            <td class="ad-td-act">
+                                <a class="ad-btn ad-btn-sm" asp-controller="AdminUsers" asp-action="Details" asp-route-id="@r.Id">Chi tiết</a>
+                                @if (!r.IsSelf)
+                                {
+                                    @if (r.Active)
+                                    {
+                                        <form method="post" asp-controller="AdminUsers" asp-action="Lock" asp-route-id="@r.Id" class="ad-inline ad-js-only">
+                                            <input type="hidden" name="reason" value="" />
+                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                            <button type="submit" class="ad-btn ad-btn-sm ad-btn-danger-o"
+                                                    data-confirm data-title="Khóa tài khoản?" data-tone="danger" data-label="Khóa tài khoản" data-reason="required"
+                                                    data-text="@r.FullName (@r.Email) sẽ không thể đăng nhập và bị đăng xuất ở lượt truy cập tiếp theo.">Khóa</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-controller="AdminUsers" asp-action="Unlock" asp-route-id="@r.Id" class="ad-inline ad-js-only">
+                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                            <button type="submit" class="ad-btn ad-btn-sm"
+                                                    data-confirm data-title="Mở khóa tài khoản?" data-label="Mở khóa"
+                                                    data-text="@r.FullName (@r.Email) sẽ có thể đăng nhập lại.">Mở khóa</button>
+                                        </form>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="ad-pager" aria-label="Phân trang">
+                @if (Model.Page > 1) { <a class="ad-pg" href="@PageUrl(Model.Page - 1)" rel="prev" aria-label="Trang trước">‹</a> }
+                @{ var last = 0; }
+                @foreach (var p in pages)
+                {
+                    if (last != 0 && p - last > 1) { <span class="ad-pg-gap" aria-hidden="true">…</span> }
+                    <a class="ad-pg @(p == Model.Page ? "is-cur" : "")" href="@PageUrl(p)" aria-label="Trang @p" aria-current="@(p == Model.Page ? "page" : null)">@p</a>
+                    last = p;
+                }
+                @if (Model.Page < Model.TotalPages) { <a class="ad-pg" href="@PageUrl(Model.Page + 1)" rel="next" aria-label="Trang sau">›</a> }
+            </nav>
+        }
+        <p class="ad-foot ad-foot-pad">“Hoạt động gần nhất” tính theo lần đăng nhập gần nhất của tài khoản.</p>
+    }
+</section>

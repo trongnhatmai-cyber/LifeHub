@@ -1,4 +1,4 @@
-﻿@model LifeHub.Models.ViewModels.AdminManagement.AdminDashboardViewModel
+@model LifeHub.Models.ViewModels.AdminManagement.AdminDashboardViewModel
 @using System.Globalization
 @using LifeHub.Models.ViewModels.AdminManagement
 @{
@@ -163,19 +163,20 @@
 <div class="ad-row ad-row-wide">
     <section class="ad-card" aria-labelledby="fbTitle">
         <div class="ad-card-head"><div><h2 id="fbTitle">Góp ý và báo lỗi theo thời gian</h2><p>Số lượng người dùng gửi mỗi ngày</p></div></div>
-        @if (Model.FeedbackByTime.Any(p => p.Value > 0))
+        @if (Model.FeedbackAvailable || Model.BugReportsAvailable)
         {
-            <partial name="_BarChart" model="@(new AdminBarChartModel { Id = "chartFeedback", AriaLabel = "Số góp ý và báo lỗi theo ngày trong 30 ngày gần nhất", Points = Model.FeedbackByTime, LabelEvery = 5 })" />
-            <p class="ad-foot">30 ngày gần nhất · gồm cả góp ý và báo lỗi</p>
+            <div class="ad-legend-inline"><span><i class="ad-dot ad-dot-ok"></i>Góp ý</span><span><i class="ad-dot ad-dot-bad"></i>Báo lỗi</span></div>
+            @* Khi có dữ liệu thật: dùng partial _BarChart với Model.FeedbackByTime / Model.BugReportsByTime *@
+            <partial name="_BarChart" model="@(new AdminBarChartModel { Id = "chartFeedback", AriaLabel = "Góp ý theo thời gian", Points = Model.FeedbackByTime, LabelEvery = 5 })" />
         }
         else
         {
-            <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><strong>Chưa có phản hồi</strong><span>Chưa có góp ý hoặc báo lỗi nào trong 30 ngày gần nhất.</span></div>
+            <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><strong>Chưa có dữ liệu</strong><span>Biểu đồ sẽ hiện khi người dùng bắt đầu gửi góp ý hoặc báo lỗi.</span></div>
         }
     </section>
 
     <section class="ad-card" aria-labelledby="tbTitle">
-        <div class="ad-card-head"><div><h2 id="tbTitle">Phân hệ bị báo lỗi nhiều nhất</h2><p>Xếp theo số lượt báo lỗi</p></div></div>
+        <div class="ad-card-head"><div><h2 id="tbTitle">Loại lỗi được báo nhiều nhất</h2><p>Xếp theo số lượt báo</p></div></div>
         @if (Model.TopBugTypes.Count > 0)
         {
             var maxBug = Model.TopBugTypes.Max(b => b.Count);
@@ -188,7 +189,7 @@
         }
         else
         {
-            <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg><strong>Chưa có báo lỗi</strong><span>Các phân hệ bị báo lỗi nhiều nhất sẽ xếp hạng tại đây.</span></div>
+            <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg><strong>Chưa có báo lỗi</strong><span>Các loại lỗi được báo nhiều nhất sẽ xếp hạng tại đây.</span></div>
         }
     </section>
 </div>
@@ -196,7 +197,7 @@
 <!-- ===== DANH SÁCH CẦN CHÚ Ý ===== -->
 <div class="ad-row ad-row-even">
     <section class="ad-card" aria-labelledby="nuTitle">
-        <div class="ad-card-head"><div><h2 id="nuTitle">Người dùng mới đăng ký</h2><p>@(Model.NewestUsers.Count) tài khoản gần nhất</p></div></div>
+        <div class="ad-card-head"><div><h2 id="nuTitle">Người dùng mới đăng ký</h2><p>@(Model.NewestUsers.Count) tài khoản gần nhất</p></div><a class="ad-link" asp-controller="AdminUsers" asp-action="Index">Xem tất cả</a></div>
         @if (Model.NewestUsers.Count == 0)
         {
             <div class="ad-empty is-compact"><strong>Chưa có người dùng</strong><span>Tài khoản mới sẽ xuất hiện tại đây.</span></div>
@@ -209,7 +210,7 @@
                     var status = !u.Active ? ("Bị khóa", "bad") : !u.EmailVerified ? ("Chưa xác minh", "warn") : ("Hoạt động", "ok");
                     <li>
                         <span class="ad-avatar" aria-hidden="true">@(string.IsNullOrWhiteSpace(u.FullName) ? "?" : u.FullName.Trim()[0].ToString().ToUpperInvariant())</span>
-                        <div class="ad-li-main"><strong>@u.FullName</strong><small>@u.Email</small></div>
+                        <div class="ad-li-main"><a class="ad-li-link" asp-controller="AdminUsers" asp-action="Details" asp-route-id="@u.Id"><strong>@u.FullName</strong></a><small>@u.Email</small></div>
                         <div class="ad-li-side"><span class="ad-pill ad-pill-@status.Item2">@status.Item1</span><time datetime="@u.CreatedAt.ToString("s")">@AdminFormat.Ago(u.CreatedAt)</time></div>
                     </li>
                 }
@@ -239,7 +240,7 @@
     </section>
 
     <section class="ad-card" aria-labelledby="ngTitle">
-        <div class="ad-card-head"><div><h2 id="ngTitle">Góp ý mới gửi</h2><p>Chờ quản trị viên xem</p></div><a class="ad-btn ad-btn-quiet ad-btn-sm" asp-controller="AdminFeedback" asp-action="Index" asp-route-status="pending">Xem tất cả</a></div>
+        <div class="ad-card-head"><div><h2 id="ngTitle">Góp ý mới gửi</h2><p>Chờ quản trị viên xem</p></div></div>
         @if (Model.NewFeedback.Count == 0)
         {
             <div class="ad-empty is-compact"><strong>@(Model.FeedbackAvailable ? "Không có góp ý mới" : "Chưa có dữ liệu góp ý")</strong><span>@(Model.FeedbackAvailable ? "Mọi góp ý đã được xử lý." : "Góp ý của người dùng sẽ hiện tại đây khi có.")</span></div>
@@ -249,14 +250,14 @@
             <ul class="ad-list">
                 @foreach (var f in Model.NewFeedback)
                 {
-                    <li><div class="ad-li-main"><strong><a asp-controller="AdminFeedback" asp-action="Details" asp-route-id="@f.Id">@f.Title</a></strong><small>@f.From</small></div><div class="ad-li-side"><time datetime="@f.CreatedAt.ToString("s")">@AdminFormat.Ago(f.CreatedAt)</time></div></li>
+                    <li><div class="ad-li-main"><strong>@f.Title</strong><small>@f.From</small></div><div class="ad-li-side"><time datetime="@f.CreatedAt.ToString("s")">@AdminFormat.Ago(f.CreatedAt)</time></div></li>
                 }
             </ul>
         }
     </section>
 
     <section class="ad-card" aria-labelledby="blTitle">
-        <div class="ad-card-head"><div><h2 id="blTitle">Báo lỗi chưa xử lý</h2><p>Ưu tiên kiểm tra trước</p></div><a class="ad-btn ad-btn-quiet ad-btn-sm" asp-controller="AdminFeedback" asp-action="Index" asp-route-status="pending" asp-route-type="bug">Xem tất cả</a></div>
+        <div class="ad-card-head"><div><h2 id="blTitle">Báo lỗi chưa xử lý</h2><p>Ưu tiên kiểm tra trước</p></div></div>
         @if (Model.PendingBugs.Count == 0)
         {
             <div class="ad-empty is-compact"><strong>@(Model.BugReportsAvailable ? "Không có báo lỗi chờ" : "Chưa có dữ liệu báo lỗi")</strong><span>@(Model.BugReportsAvailable ? "Mọi báo lỗi đã được xử lý." : "Báo lỗi của người dùng sẽ hiện tại đây khi có.")</span></div>
@@ -266,7 +267,7 @@
             <ul class="ad-list">
                 @foreach (var b in Model.PendingBugs)
                 {
-                    <li><div class="ad-li-main"><strong><a asp-controller="AdminFeedback" asp-action="Details" asp-route-id="@b.Id">@b.Title</a></strong><small>@b.Type</small></div><div class="ad-li-side"><time datetime="@b.CreatedAt.ToString("s")">@AdminFormat.Ago(b.CreatedAt)</time></div></li>
+                    <li><div class="ad-li-main"><strong>@b.Title</strong><small>@b.Type</small></div><div class="ad-li-side"><time datetime="@b.CreatedAt.ToString("s")">@AdminFormat.Ago(b.CreatedAt)</time></div></li>
                 }
             </ul>
         }

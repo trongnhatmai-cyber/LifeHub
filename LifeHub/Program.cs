@@ -1,18 +1,12 @@
 using LifeHub.DataAccessLayer;
-using LifeHub.BusinessLogicLayer.AI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
 using System.Security.Claims;
 using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.BusinessLogicLayer.FinanceManagement;
-using LifeHub.BusinessLogicLayer.KnowledgeManagement;
-using LifeHub.BusinessLogicLayer.HabitManagement;
-using LifeHub.BusinessLogicLayer.LifestyleManagement;
-using LifeHub.BusinessLogicLayer.SystemManagement;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
-using LifeHub.BusinessLogicLayer;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,31 +23,7 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
             AutoReplenishment = true
         }));
-    // Hạn chế gọi AI theo tài khoản đăng nhập để một người không thể spam
-    // và không ảnh hưởng người dùng khác dùng chung IP.
-    options.AddPolicy("ai-requests", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? context.Connection.RemoteIpAddress?.ToString()
-            ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 3,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.OnRejected = async (context, _) =>
-    {
-        if (context.HttpContext.Request.Path.StartsWithSegments("/AI"))
-        {
-            context.HttpContext.Response.Redirect("/AI?tooManyRequests=true");
-            return;
-        }
-
-        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
-        await context.HttpContext.Response.WriteAsync("Bạn thao tác quá nhanh. Vui lòng thử lại sau.");
-    };
 });
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -91,8 +61,20 @@ builder.Services
             var dbContext = context.HttpContext.RequestServices
                 .GetRequiredService<ApplicationDbContext>();
 
-            bool isActive = await dbContext.Users
-                .AnyAsync(u => u.Id == id && u.Active);
+            // Đọc trạng thái và vai trò hiện tại trong database.
+            // - Tài khoản bị khóa / không còn tồn tại: đăng xuất ngay.
+            // - Vai trò trong cookie khác database (Admin vừa đổi vai trò): bắt đăng nhập lại,
+            //   để việc hạ quyền Admin có hiệu lực ngay thay vì chờ cookie hết hạn.
+            var current = await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Id == id)
+                .Select(u => new { u.Active, u.Role })
+                .FirstOrDefaultAsync();
+
+            var roleClaim = context.Principal?.FindFirstValue(ClaimTypes.Role);
+            bool isActive = current != null
+                && current.Active
+                && current.Role.ToString() == roleClaim;
 
             if (!isActive)
             {
@@ -117,23 +99,6 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<TransactionService>();
-builder.Services.AddScoped<DashboardService>();
-builder.Services.AddScoped<KnowledgeService>();
-builder.Services.AddScoped<GoogleDriveService>();
-builder.Services.AddScoped<HabitService>();
-builder.Services.AddScoped<LifestyleService>();
-builder.Services.AddScoped<FinanceDashboardService>();
-builder.Services.AddScoped<WalletService>();
-builder.Services.AddScoped<SavingGoalService>();
-builder.Services.AddScoped<SearchService>();
-builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
-builder.Services.AddHttpClient();
-
-builder.Services.AddHttpClient<IAiChatService, AiChatService>(client =>
-{
-    // Model local có thể cần lâu hơn 100 giây để khởi động và sinh câu trả lời.
-    client.Timeout = TimeSpan.FromMinutes(5);
-});
 
 var app = builder.Build();
 
@@ -147,8 +112,9 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
-app.UseAuthentication();
 app.UseRateLimiter();
+
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();

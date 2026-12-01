@@ -1,0 +1,165 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminUserDetailViewModel
+@using LifeHub.Models.ViewModels.AdminManagement
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = Model.FullName + " – Chi tiết người dùng";
+    ViewData["AdminActive"] = "users";
+
+    var st = AdminUserText.Status(Model.Active, Model.EmailVerified);
+    var avatarOk = !string.IsNullOrWhiteSpace(Model.AvatarUrl) && (Model.AvatarUrl!.StartsWith("/") || Model.AvatarUrl.StartsWith("https://"));
+    var initial = string.IsNullOrWhiteSpace(Model.FullName) ? "?" : Model.FullName.Trim()[0].ToString().ToUpperInvariant();
+    var otherRole = Model.Role == UserRole.Admin ? UserRole.User : UserRole.Admin;
+}
+
+<nav class="ad-crumb" aria-label="Đường dẫn">
+    <a asp-controller="AdminUsers" asp-action="Index">Người dùng</a><span aria-hidden="true">/</span><span>@Model.FullName</span>
+</nav>
+
+<div class="ad-profile">
+    <span class="ad-avatar ad-avatar-lg" aria-hidden="true">
+        @if (avatarOk) { <img src="@Model.AvatarUrl" alt="" /> } else { @initial }
+    </span>
+    <div class="ad-profile-main">
+        <h1>@Model.FullName @if (Model.IsSelf) { <em class="ad-you">Bạn</em> }</h1>
+        <p>@Model.Email</p>
+        <div class="ad-profile-tags">
+            <span class="ad-pill ad-pill-@st.Css">@st.Label</span>
+            <span class="ad-pill @(Model.Role == UserRole.Admin ? "ad-pill-violet" : "ad-pill-gray")">@AdminUserText.RoleName(Model.Role)</span>
+        </div>
+    </div>
+</div>
+
+<div class="ad-detail">
+    <div class="ad-detail-main">
+        <!-- Thông tin tài khoản -->
+        <section class="ad-card" aria-labelledby="infoTitle">
+            <div class="ad-card-head"><div><h2 id="infoTitle">Thông tin tài khoản</h2><p>Chỉ gồm dữ liệu định danh và trạng thái của tài khoản</p></div></div>
+            <dl class="ad-dl">
+                <div><dt>Mã tài khoản</dt><dd>#@Model.Id</dd></div>
+                <div><dt>Họ và tên</dt><dd>@Model.FullName</dd></div>
+                <div><dt>Email</dt><dd>@Model.Email</dd></div>
+                <div><dt>Xác minh email</dt><dd>@if (Model.EmailVerified) { <span class="ad-pill ad-pill-ok">Đã xác minh</span> } else { <span class="ad-pill ad-pill-warn">Chưa xác minh</span> }</dd></div>
+                <div><dt>Vai trò hiện tại</dt><dd>@AdminUserText.RoleName(Model.Role)</dd></div>
+                <div><dt>Trạng thái tài khoản</dt><dd><span class="ad-pill ad-pill-@(Model.Active ? "ok" : "bad")">@(Model.Active ? "Đang hoạt động" : "Bị khóa")</span></dd></div>
+                <div><dt>Ngày đăng ký</dt><dd>@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                <div><dt>Cập nhật gần nhất</dt><dd>@(Model.UpdatedAt.HasValue ? Model.UpdatedAt.Value.ToString("dd/MM/yyyy HH:mm") : "—")</dd></div>
+            </dl>
+        </section>
+
+        <!-- Đăng nhập -->
+        <section class="ad-card" aria-labelledby="loginTitle">
+            <div class="ad-card-head"><div><h2 id="loginTitle">Đăng nhập</h2><p>Lần đăng nhập gần nhất của tài khoản</p></div></div>
+            @if (Model.LastLoginAt.HasValue)
+            {
+                <p class="ad-login"><strong>@Model.LastLoginAt.Value.ToString("HH:mm, dd/MM/yyyy")</strong><span>@AdminFormat.Ago(Model.LastLoginAt.Value)</span></p>
+            }
+            else
+            {
+                <p class="ad-login"><strong class="ad-muted">Chưa từng đăng nhập</strong></p>
+            }
+            <p class="ad-foot">Hệ thống hiện chỉ lưu lần đăng nhập gần nhất, chưa lưu lịch sử từng lần đăng nhập.</p>
+        </section>
+
+        <!-- Lịch sử thao tác quản trị -->
+        <section class="ad-card" aria-labelledby="histTitle">
+            <div class="ad-card-head"><div><h2 id="histTitle">Lịch sử thao tác quản trị</h2><p>Các thao tác của Admin liên quan đến tài khoản này</p></div></div>
+            @if (Model.History.Count == 0)
+            {
+                <div class="ad-empty is-compact"><strong>Chưa có thao tác nào</strong><span>Khóa, mở khóa, đổi vai trò hoặc gửi thông báo sẽ được ghi lại tại đây.</span></div>
+            }
+            else
+            {
+                <ul class="ad-list ad-timeline">
+                    @foreach (var h in Model.History)
+                    {
+                        <li>
+                            <i class="ad-tl-dot" aria-hidden="true"></i>
+                            <div class="ad-li-main wrap">
+                                <strong>@h.ActionLabel</strong>
+                                <small>@h.AdminName@(string.IsNullOrWhiteSpace(h.Details) ? "" : " · " + h.Details)</small>
+                            </div>
+                            <div class="ad-li-side"><time datetime="@h.CreatedAt.ToString("s")" title="@h.CreatedAt.ToString("dd/MM/yyyy HH:mm")">@AdminFormat.Ago(h.CreatedAt)</time></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+
+    <aside class="ad-detail-side" aria-label="Thao tác quản trị">
+        <!-- Khóa / mở khóa -->
+        <section class="ad-card" aria-labelledby="actStatus">
+            <h2 class="ad-h-sm" id="actStatus">Trạng thái tài khoản</h2>
+            @if (Model.IsSelf)
+            {
+                <p class="ad-note">Đây là tài khoản của bạn nên không thể tự khóa hoặc tự đổi vai trò. Hãy nhờ một Admin khác nếu cần.</p>
+            }
+            else if (Model.Active)
+            {
+                <p class="ad-note">Tài khoản bị khóa sẽ không đăng nhập được và bị đăng xuất ở lượt truy cập tiếp theo. Dữ liệu của người dùng được giữ nguyên.</p>
+                <form method="post" asp-controller="AdminUsers" asp-action="Lock" asp-route-id="@Model.Id">
+                    <input type="hidden" name="reason" value="" />
+                    <button type="submit" class="ad-btn ad-btn-danger ad-btn-block"
+                            data-confirm data-title="Khóa tài khoản?" data-tone="danger" data-label="Khóa tài khoản" data-reason="required"
+                            data-text="@Model.FullName (@Model.Email) sẽ không thể đăng nhập.">Khóa tài khoản</button>
+                </form>
+            }
+            else
+            {
+                <p class="ad-note">Tài khoản đang bị khóa. Mở khóa để người dùng đăng nhập lại.</p>
+                <form method="post" asp-controller="AdminUsers" asp-action="Unlock" asp-route-id="@Model.Id">
+                    <button type="submit" class="ad-btn ad-btn-primary ad-btn-block"
+                            data-confirm data-title="Mở khóa tài khoản?" data-label="Mở khóa"
+                            data-text="@Model.FullName (@Model.Email) sẽ có thể đăng nhập lại.">Mở khóa tài khoản</button>
+                </form>
+            }
+        </section>
+
+        <!-- Vai trò -->
+        @if (!Model.IsSelf)
+        {
+            <section class="ad-card" aria-labelledby="actRole">
+                <h2 class="ad-h-sm" id="actRole">Vai trò</h2>
+                <p class="ad-note">Hiện tại: <strong>@AdminUserText.RoleName(Model.Role)</strong>. Quản trị viên truy cập được khu vực quản trị này. Người dùng cần đăng nhập lại để áp dụng vai trò mới.</p>
+                <form method="post" asp-controller="AdminUsers" asp-action="ChangeRole" asp-route-id="@Model.Id">
+                    <input type="hidden" name="role" value="@otherRole" />
+                    <button type="submit" class="ad-btn ad-btn-block @(otherRole == UserRole.Admin ? "" : "ad-btn-danger-o")"
+                            data-confirm data-title="@(otherRole == UserRole.Admin ? "Cấp quyền quản trị viên?" : "Thu hồi quyền quản trị viên?")"
+                            data-tone="@(otherRole == UserRole.Admin ? "danger" : "")" data-label="Đổi vai trò"
+                            data-text="@(otherRole == UserRole.Admin ? Model.FullName + " sẽ có toàn quyền truy cập khu vực quản trị." : Model.FullName + " sẽ trở thành người dùng thường và mất quyền truy cập khu vực quản trị.")">
+                        @(otherRole == UserRole.Admin ? "Cấp quyền quản trị viên" : "Chuyển thành người dùng")
+                    </button>
+                </form>
+            </section>
+        }
+
+        <!-- Thông báo hệ thống -->
+        <section class="ad-card" aria-labelledby="actNotify">
+            <h2 class="ad-h-sm" id="actNotify">Gửi thông báo hệ thống</h2>
+            @if (!Model.Active)
+            {
+                <p class="ad-note">Không thể gửi thông báo cho tài khoản đang bị khóa.</p>
+            }
+            else
+            {
+                <form method="post" asp-controller="AdminUsers" asp-action="Notify" asp-route-id="@Model.Id" class="ad-form">
+                    <div class="ad-field">
+                        <label for="nTitle">Tiêu đề</label>
+                        <input id="nTitle" class="ad-input" name="title" maxlength="150" required />
+                    </div>
+                    <div class="ad-field">
+                        <label for="nMsg">Nội dung</label>
+                        <textarea id="nMsg" class="ad-input" name="message" rows="4" maxlength="1000" required></textarea>
+                    </div>
+                    <button type="submit" class="ad-btn ad-btn-primary ad-btn-block">Gửi thông báo</button>
+                </form>
+            }
+        </section>
+
+        <!-- Quyền riêng tư -->
+        <section class="ad-privacy" aria-label="Quyền riêng tư">
+            <svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
+            <p>Quản trị viên không xem hoặc chỉnh sửa được ghi chú, dữ liệu tài chính, nhật ký sinh hoạt và công việc cá nhân của người dùng.</p>
+        </section>
+    </aside>
+</div>
