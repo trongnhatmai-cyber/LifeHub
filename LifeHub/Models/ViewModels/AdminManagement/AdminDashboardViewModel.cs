@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace LifeHub.Models.ViewModels.AdminManagement
@@ -102,6 +102,25 @@ namespace LifeHub.Models.ViewModels.AdminManagement
         public List<AdminChartPoint> Points { get; set; } = new();
         /// <summary>Cứ N cột thì hiện một nhãn trục X.</summary>
         public int LabelEvery { get; set; } = 1;
+    }
+
+    /// <summary>Đổi mã hành động trong SystemLog thành chữ dễ đọc, và bỏ mã kỹ thuật [user:ID] khỏi chi tiết.</summary>
+    public static class AdminActionText
+    {
+        public static string Label(string action) => action switch
+        {
+            "admin.user.lock" => "Khóa tài khoản",
+            "admin.user.unlock" => "Mở khóa tài khoản",
+            "admin.user.role" => "Thay đổi vai trò",
+            "admin.user.notify" => "Gửi thông báo hệ thống",
+            "update" => "Cập nhật",
+            "security" => "Bảo mật",
+            "share" => "Chia sẻ",
+            _ => action
+        };
+
+        public static string CleanDetails(string? details) =>
+            System.Text.RegularExpressions.Regex.Replace(details ?? "", @"\[user:\d+\]\s*", "").Trim();
     }
 
     public static class AdminFormat

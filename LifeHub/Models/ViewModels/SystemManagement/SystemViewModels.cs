@@ -189,7 +189,7 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public string ActionLabel => Action switch
         {
             "login" => "Đăng nhập", "logout" => "Đăng xuất", "create" => "Tạo mới", "update" => "Cập nhật",
-            "delete" => "Xóa", "share" => "Chia sẻ", "security" => "Bảo mật", "export" => "Xuất dữ liệu", "feedback" => "Góp ý & báo lỗi", "admin_feedback" => "Xử lý góp ý & báo lỗi", "admin_role" => "Thay đổi vai trò", _ => Action
+            "delete" => "Xóa", "share" => "Chia sẻ", "security" => "Bảo mật", "export" => "Xuất dữ liệu", "feedback" => "Góp ý & báo lỗi", "admin_feedback" => "Xử lý góp ý & báo lỗi", _ => LifeHub.Models.SystemManagement.ActivityActions.Label(Action)
         };
 
         /// <summary>Nhóm dùng cho bộ lọc: session / data / share / security</summary>

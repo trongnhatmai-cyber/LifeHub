@@ -240,13 +240,6 @@ namespace LifeHub.Controllers
                 ? Redirect(returnUrl)
                 : RedirectToAction(nameof(Details), new { id });
 
-        private static string ActionLabel(string action) => action switch
-        {
-            "admin.user.lock" => "Khóa tài khoản",
-            "admin.user.unlock" => "Mở khóa tài khoản",
-            "admin.user.role" => "Thay đổi vai trò",
-            "admin.user.notify" => "Gửi thông báo hệ thống",
-            _ => action
-        };
+        private static string ActionLabel(string action) => AdminActionText.Label(action);
     }
 }

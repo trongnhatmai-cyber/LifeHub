@@ -218,7 +218,7 @@
     </section>
 
     <section class="ad-card" aria-labelledby="raTitle">
-        <div class="ad-card-head"><div><h2 id="raTitle">Hoạt động quản trị gần đây</h2><p>Từ nhật ký hệ thống của tài khoản quản trị</p></div></div>
+        <div class="ad-card-head"><div><h2 id="raTitle">Hoạt động quản trị gần đây</h2><p>Từ nhật ký hệ thống của tài khoản quản trị</p></div><a class="ad-btn ad-btn-quiet ad-btn-sm" asp-controller="AdminActivity" asp-action="Index">Xem tất cả</a></div>
         @if (Model.RecentAdminActivity.Count == 0)
         {
             <div class="ad-empty is-compact"><strong>Chưa có hoạt động</strong><span>Thao tác của quản trị viên sẽ được ghi lại tại đây.</span></div>

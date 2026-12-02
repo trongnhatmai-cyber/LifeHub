@@ -1,0 +1,56 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminLogDetailViewModel
+@using LifeHub.Models.SystemManagement
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Chi tiết log";
+    ViewData["AdminActive"] = "logs";
+}
+
+<a class="ad-back" asp-action="Index">← Nhật ký hệ thống</a>
+<div class="ad-head">
+    <div>
+        <div class="ad-title-row">
+            <h1>Chi tiết log</h1>
+            <span class="ad-pill ad-pill-@AppLogLabels.Tone(Model.Level)">@AppLogLabels.Label(Model.Level)</span>
+        </div>
+        <p>@Model.CreatedAt.ToString("HH:mm:ss dd/MM/yyyy")</p>
+    </div>
+</div>
+
+<div class="ad-stack">
+    <section class="ad-card">
+        <dl class="ad-dl">
+            <div><dt>Module</dt><dd>@Model.Module</dd></div>
+            <div><dt>Nguồn phát sinh</dt><dd class="ad-mono">@Model.Source</dd></div>
+            <div><dt>Mã tương quan (Request ID)</dt><dd class="ad-mono">@(string.IsNullOrEmpty(Model.CorrelationId) ? "Không có (log nền)" : Model.CorrelationId)</dd></div>
+            <div><dt>Đường dẫn request</dt><dd>@(string.IsNullOrEmpty(Model.RequestPath) ? "—" : Model.RequestPath)</dd></div>
+        </dl>
+        <h2 style="font-size:14px;margin-bottom:8px;color:var(--ad-h)">Nội dung</h2>
+        <div class="ad-prose">@Model.Message</div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Details))
+    {
+        <section class="ad-card">
+            <div class="ad-card-head"><div><h2>Chi tiết kỹ thuật</h2><p>Đã che dữ liệu nhạy cảm. Có thể bị rút gọn nếu quá dài.</p></div></div>
+            <pre class="ad-codeblock">@Model.Details</pre>
+        </section>
+    }
+
+    @if (Model.Related.Count > 0)
+    {
+        <section class="ad-card">
+            <div class="ad-card-head"><div><h2>Log khác cùng request</h2><p>Cùng mã tương quan, theo thứ tự thời gian</p></div></div>
+            <ul class="ad-list">
+                @foreach (var r in Model.Related)
+                {
+                    <li>
+                        <span class="ad-pill ad-pill-@AppLogLabels.Tone(r.Level)">@AppLogLabels.Label(r.Level)</span>
+                        <div class="ad-li-main"><strong><a class="ad-link-in" asp-action="Details" asp-route-id="@r.Id">@r.Message</a></strong><small>@r.Module</small></div>
+                        <div class="ad-li-side"><time datetime="@r.CreatedAt.ToString("s")">@r.CreatedAt.ToString("HH:mm:ss")</time></div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>

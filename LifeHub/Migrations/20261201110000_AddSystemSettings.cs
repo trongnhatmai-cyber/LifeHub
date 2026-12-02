@@ -7,41 +7,37 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace LifeHub.Migrations
 {
-    /// <summary>Tạo bảng system_settings (Cài đặt hệ thống của Admin). Dòng cấu hình được tạo khi Admin mở trang lần đầu.</summary>
+    /// <summary>Tạo bảng system_settings (Cài đặt hệ thống). Bỏ qua nếu bảng đã có. Dòng cấu hình được tạo khi Admin mở trang lần đầu.</summary>
     [DbContext(typeof(ApplicationDbContext))]
     [Migration("20261201110000_AddSystemSettings")]
     public partial class AddSystemSettings : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
-                name: "system_settings",
-                columns: table => new
-                {
-                    id = table.Column<int>(type: "int", nullable: false),
-                    app_name = table.Column<string>(type: "nvarchar(60)", maxLength: 60, nullable: false),
-                    description = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
-                    registration_open = table.Column<bool>(type: "bit", nullable: false),
-                    min_password_length = table.Column<int>(type: "int", nullable: false),
-                    system_notifications_enabled = table.Column<bool>(type: "bit", nullable: false),
-                    announcement_text = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
-                    maintenance_notice_enabled = table.Column<bool>(type: "bit", nullable: false),
-                    maintenance_mode = table.Column<bool>(type: "bit", nullable: false),
-                    maintenance_message = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    maintenance_start_at = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    maintenance_end_at = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    updated_at = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    updated_by_user_id = table.Column<int>(type: "int", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_system_settings", x => x.id);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'[system_settings]', N'U') IS NULL
+                    EXEC(N'CREATE TABLE [system_settings] (
+                        [id] int NOT NULL,
+                        [app_name] nvarchar(60) NOT NULL,
+                        [description] nvarchar(300) NOT NULL,
+                        [registration_open] bit NOT NULL,
+                        [min_password_length] int NOT NULL,
+                        [system_notifications_enabled] bit NOT NULL,
+                        [announcement_text] nvarchar(300) NULL,
+                        [maintenance_notice_enabled] bit NOT NULL,
+                        [maintenance_mode] bit NOT NULL,
+                        [maintenance_message] nvarchar(500) NULL,
+                        [maintenance_start_at] datetime2 NULL,
+                        [maintenance_end_at] datetime2 NULL,
+                        [updated_at] datetime2 NULL,
+                        [updated_by_user_id] int NULL,
+                        CONSTRAINT [PK_system_settings] PRIMARY KEY ([id]))');
+                """);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(name: "system_settings");
+            migrationBuilder.Sql("IF OBJECT_ID(N'[system_settings]', N'U') IS NOT NULL DROP TABLE [system_settings];");
         }
     }
 }

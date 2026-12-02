@@ -349,7 +349,8 @@ namespace LifeHub.Controllers
             // system_logs.action là varchar(100) không dấu: dùng khóa ASCII, nhãn tiếng Việt do View/Controller map.
             _context.SystemLogs.Add(new SystemLog
             {
-                UserId = me, Action = "admin_feedback", Details = details,
+                UserId = me, Action = ActivityActions.AdminFeedback, Details = details,
+                Target = FeedbackLabels.Code(f.Id), Result = ActivityResult.Success,
                 IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(), CreatedAt = DateTime.Now
             });
             await _context.SaveChangesAsync();

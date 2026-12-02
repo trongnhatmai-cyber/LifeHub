@@ -1,0 +1,176 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminLogListViewModel
+@using System.Globalization
+@using LifeHub.Models.SystemManagement
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Nhật ký hệ thống";
+    ViewData["AdminActive"] = "logs";
+
+    var vi = new CultureInfo("vi-VN");
+    string N(int v) => v.ToString("N0", vi);
+    string? D(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    Dictionary<string, string> Rt(string? level = null, int? page = null)
+    {
+        var d = new Dictionary<string, string>();
+        var lv = level ?? Model.Level;
+        if (!string.IsNullOrWhiteSpace(Model.Q)) d["q"] = Model.Q!;
+        if (lv != "all") d["level"] = lv;
+        if (Model.Module != "all") d["module"] = Model.Module;
+        if (Model.From.HasValue) d["from"] = D(Model.From)!;
+        if (Model.To.HasValue) d["to"] = D(Model.To)!;
+        if (page.HasValue && page.Value > 1) d["page"] = page.Value.ToString(CultureInfo.InvariantCulture);
+        return d;
+    }
+
+    var levelChips = new (string Key, string Label, int Count)[] {
+        ("all", "Tất cả", Model.CountAll),
+        ("information", "Information", Model.CountInformation),
+        ("warning", "Warning", Model.CountWarning),
+        ("error", "Error", Model.CountError),
+        ("critical", "Critical", Model.CountCritical)
+    };
+}
+
+<div class="ad-head">
+    <div>
+        <h1>Nhật ký hệ thống</h1>
+        <p>Sự kiện kỹ thuật và lỗi vận hành của ứng dụng. Thao tác quản trị xem ở <a class="ad-link-in" asp-controller="AdminActivity" asp-action="Index">Nhật ký hoạt động</a>.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="ad-btn" asp-action="Export" asp-all-route-data="Rt()" title="Xuất CSV theo bộ lọc hiện tại (tối đa 5.000 dòng)">
+            <svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>Xuất CSV
+        </a>
+        <a class="ad-btn" asp-action="Index" asp-all-route-data="Rt(page: Model.Page)">
+            <svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></svg>Làm mới
+        </a>
+    </div>
+</div>
+
+<section class="ad-stats" aria-label="Tóm tắt 24 giờ qua">
+    <article class="ad-stat @(Model.Critical24h > 0 ? "is-attn" : "")">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-rose"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17v.01" /></svg></span><h2>Critical 24 giờ qua</h2></div>
+        <p class="ad-num">@N(Model.Critical24h)</p>
+        <p class="ad-sub">@(Model.Critical24h == 0 ? "Không có lỗi nghiêm trọng" : "Cần kiểm tra ngay")</p>
+    </article>
+    <article class="ad-stat @(Model.Error24h > 0 ? "is-attn" : "")">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-red"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" /></svg></span><h2>Error 24 giờ qua</h2></div>
+        <p class="ad-num">@N(Model.Error24h)</p>
+        <p class="ad-sub">Lỗi ứng dụng đã ghi nhận</p>
+    </article>
+    <article class="ad-stat">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-amber"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3l9 16H3z" /></svg></span><h2>Warning 24 giờ qua</h2></div>
+        <p class="ad-num">@N(Model.Warning24h)</p>
+        <p class="ad-sub">Cảnh báo vận hành</p>
+    </article>
+</section>
+
+<section class="ad-card" aria-label="Danh sách log">
+    <nav class="ad-chips" aria-label="Lọc theo mức độ">
+        @foreach (var c in levelChips)
+        {
+            var on = Model.Level == c.Key;
+            <a class="ad-chip @(on ? "is-on" : "") @((c.Key == "error" || c.Key == "critical") && c.Count > 0 ? "is-attn" : "")"
+               asp-action="Index" asp-all-route-data="Rt(level: c.Key)"
+               aria-current="@(on ? "true" : null)">@c.Label<b>@N(c.Count)</b></a>
+        }
+    </nav>
+
+    <form class="ad-filter" method="get" asp-action="Index" role="search">
+        @if (Model.Level != "all") { <input type="hidden" name="level" value="@Model.Level" /> }
+        <div class="ad-field is-grow">
+            <label for="lgQ">Tìm kiếm</label>
+            <input class="ad-input" id="lgQ" name="q" type="search" value="@Model.Q" maxlength="100" placeholder="Nội dung, nguồn, module, mã tương quan, đường dẫn" autocomplete="off" />
+        </div>
+        <div class="ad-field is-sel">
+            <label for="lgModule">Module</label>
+            <select class="ad-select" id="lgModule" name="module">
+                <option value="all" selected="@(Model.Module == "all")">Tất cả module</option>
+                @foreach (var mo in Model.Modules)
+                {
+                    <option value="@mo" selected="@(Model.Module == mo)">@mo</option>
+                }
+            </select>
+        </div>
+        <div class="ad-field is-date">
+            <label for="lgFrom">Từ ngày</label>
+            <input class="ad-input" id="lgFrom" name="from" type="date" value="@D(Model.From)" />
+        </div>
+        <div class="ad-field is-date">
+            <label for="lgTo">Đến ngày</label>
+            <input class="ad-input" id="lgTo" name="to" type="date" value="@D(Model.To)" />
+        </div>
+        <div class="ad-filter-actions">
+            <button class="ad-btn ad-btn-primary" type="submit">Lọc</button>
+            @if (Model.HasFilter)
+            {
+                <a class="ad-btn" asp-action="Index">Xóa lọc</a>
+            }
+        </div>
+    </form>
+
+    @if (Model.TotalItems == 0)
+    {
+        <div class="ad-empty" style="margin-top:16px">
+            <svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
+            @if (Model.CountAll == 0)
+            {
+                <strong>Chưa có log nào</strong>
+                <span>Log được ghi tự động khi ứng dụng có cảnh báo hoặc lỗi. Nếu vừa cập nhật, hãy chạy migration rồi khởi động lại ứng dụng.</span>
+            }
+            else
+            {
+                <strong>Không có log phù hợp</strong>
+                <span>Thử bỏ bớt bộ lọc hoặc mở rộng khoảng thời gian.</span>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="ad-count" aria-live="polite">Hiển thị @N(Model.FirstItem)–@N(Model.LastItem) trên @N(Model.TotalItems) log</p>
+        <div class="ad-table-wrap">
+            <table class="ad-table ad-table-syslog">
+                <thead>
+                    <tr>
+                        <th scope="col">Thời gian</th>
+                        <th scope="col">Mức độ</th>
+                        <th scope="col">Module / nguồn</th>
+                        <th scope="col">Nội dung</th>
+                        <th scope="col">Mã tương quan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr class="is-@AppLogLabels.Key(r.Level)">
+                            <td class="ad-nowrap"><time datetime="@r.CreatedAt.ToString("s")">@r.CreatedAt.ToString("HH:mm:ss")<span class="ad-t-sub">@r.CreatedAt.ToString("dd/MM/yyyy")</span></time></td>
+                            <td><span class="ad-pill ad-pill-@AppLogLabels.Tone(r.Level)">@AppLogLabels.Label(r.Level)</span></td>
+                            <td><span class="ad-t-title" style="font-weight:600">@r.Module</span><span class="ad-t-sub" title="@r.Source">@r.Source</span></td>
+                            <td class="ad-cell-msg">
+                                <a class="ad-clamp ad-link-in" asp-action="Details" asp-route-id="@r.Id" title="@r.Message">@r.Message</a>
+                                @if (!string.IsNullOrEmpty(r.RequestPath)) { <span class="ad-t-sub">@r.RequestPath</span> }
+                            </td>
+                            <td class="ad-nowrap">
+                                @if (string.IsNullOrEmpty(r.CorrelationId)) { <span class="ad-none">—</span> }
+                                else { <span class="ad-mono" title="@r.CorrelationId">@AppLogLabels.ShortId(r.CorrelationId)</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="ad-pager">
+                <span>Trang @Model.Page / @Model.TotalPages</span>
+                <nav aria-label="Phân trang">
+                    <a class="ad-btn ad-btn-sm" aria-disabled="@(Model.Page <= 1 ? "true" : "false")" asp-action="Index" asp-all-route-data="Rt(page: Model.Page - 1)">← Trước</a>
+                    <a class="ad-btn ad-btn-sm" aria-disabled="@(Model.Page >= Model.TotalPages ? "true" : "false")" asp-action="Index" asp-all-route-data="Rt(page: Model.Page + 1)">Sau →</a>
+                </nav>
+            </div>
+        }
+    }
+
+    <p class="ad-note">Log được tự động che mật khẩu, token, thông tin xác thực, email và số điện thoại. Log được giữ @Model.RetentionDays ngày rồi tự xóa.</p>
+</section>

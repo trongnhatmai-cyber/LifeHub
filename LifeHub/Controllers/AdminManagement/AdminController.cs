@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models;
-using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.AdminManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -90,49 +89,22 @@ namespace LifeHub.Controllers
                 {
                     AdminName = u.FullName, Action = l.Action, Details = l.Details, CreatedAt = l.CreatedAt
                 }).Take(8).ToListAsync();
-            // system_logs.action là khóa ASCII; đổi sang nhãn tiếng Việt để hiển thị
             foreach (var a in model.RecentAdminActivity)
-                a.Action = a.Action switch { "admin_feedback" => "Xử lý góp ý & báo lỗi", "admin_role" => "Thay đổi vai trò", _ => a.Action };
-
-            // ---- Góp ý & báo lỗi (bảng Feedbacks) ----
-            // "Chưa xử lý" = trạng thái Chờ xử lý: chưa ai chuyển sang Đang xử lý hoặc đóng.
-            var feedbacks = _context.Feedbacks.AsNoTracking();
-            var pending = feedbacks.Where(f => f.Status == FeedbackStatus.Pending);
-            model.FeedbackAvailable = true;
-            model.BugReportsAvailable = true;
-            model.PendingFeedback = await pending.CountAsync(f => f.Type != FeedbackType.BugReport);
-            model.PendingBugReports = await pending.CountAsync(f => f.Type == FeedbackType.BugReport);
-
-            model.NewFeedback = await pending.Where(f => f.Type != FeedbackType.BugReport)
-                .OrderByDescending(f => f.CreatedAt).Take(6)
-                .Select(f => new AdminFeedbackRow { Id = f.Id, Title = f.Title, From = f.User.FullName, CreatedAt = f.CreatedAt })
-                .ToListAsync();
-
-            model.PendingBugs = await pending.Where(f => f.Type == FeedbackType.BugReport)
-                .OrderByDescending(f => f.CreatedAt).Take(6)
-                .Select(f => new AdminBugRow { Id = f.Id, Title = f.Title, Type = f.SourcePage ?? "Chưa rõ phân hệ", CreatedAt = f.CreatedAt })
-                .ToListAsync();
-
-            // Biểu đồ: số phản hồi (cả góp ý và báo lỗi) gửi mỗi ngày trong 30 ngày gần nhất
-            var sent = await feedbacks.Where(f => f.CreatedAt >= from30).Select(f => f.CreatedAt).ToListAsync();
-            var sentByDay = sent.GroupBy(d => d.Date).ToDictionary(g => g.Key, g => g.Count());
-            for (var d = from30; d <= today; d = d.AddDays(1))
             {
-                var n = sentByDay.TryGetValue(d, out var c) ? c : 0;
-                model.FeedbackByTime.Add(new AdminChartPoint
-                {
-                    Label = d.ToString("dd/MM"),
-                    Tooltip = $"{d:dd/MM/yyyy}: {n} phản hồi",
-                    Value = n
-                });
+                a.Action = AdminActionText.Label(a.Action);
+                a.Details = AdminActionText.CleanDetails(a.Details);
             }
 
-            // Phân hệ bị báo lỗi nhiều nhất (tính trên tất cả báo lỗi đã gửi)
-            model.TopBugTypes = await feedbacks.Where(f => f.Type == FeedbackType.BugReport)
-                .GroupBy(f => f.SourcePage ?? "Chưa rõ phân hệ")
-                .Select(g => new AdminCountItem { Name = g.Key, Count = g.Count() })
-                .OrderByDescending(x => x.Count).ThenBy(x => x.Name).Take(5)
-                .ToListAsync();
+            // ---- Góp ý & báo lỗi ----
+            // Hiện dự án CHƯA có bảng Feedback / BugReport nên các cờ Available giữ false:
+            // View sẽ hiện "—" và trạng thái "chưa có dữ liệu", không hiển thị số giả.
+            // Khi đã thêm entity, điền các trường dưới đây bằng truy vấn thật, ví dụ:
+            //   model.FeedbackAvailable = true;
+            //   model.PendingFeedback   = await _context.Feedbacks.CountAsync(f => f.Status == "new");
+            //   model.NewFeedback       = ... (6 góp ý mới nhất)
+            //   model.FeedbackByTime / BugReportsByTime / TopBugTypes / PendingBugs = ...
+            model.FeedbackAvailable = false;
+            model.BugReportsAvailable = false;
 
             return View(model);
         }
