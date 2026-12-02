@@ -8,6 +8,12 @@ using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.BusinessLogicLayer.FinanceManagement;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using LifeHub.BusinessLogicLayer;
+using LifeHub.BusinessLogicLayer.AI;
+using LifeHub.BusinessLogicLayer.HabitManagement;
+using LifeHub.BusinessLogicLayer.KnowledgeManagement;
+using LifeHub.BusinessLogicLayer.LifestyleManagement;
+using LifeHub.BusinessLogicLayer.SystemManagement;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -97,9 +103,29 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser());
 });
 
+// Hạ tầng dùng chung
+builder.Services.AddMemoryCache();                 // SystemSettingsService cần IMemoryCache
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient();                  // GoogleDriveService cần IHttpClientFactory
+builder.Services.AddHttpClient<IAiChatService, AiChatService>();  // AiChatService nhận HttpClient
+
+// Dịch vụ nghiệp vụ
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<ActivityLogger>();      // <- thiếu cái này nên lỗi đăng nhập
+builder.Services.AddScoped<SystemSettingsService>();
+builder.Services.AddScoped<SearchService>();
+builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<HabitService>();
+builder.Services.AddScoped<LifestyleService>();
+builder.Services.AddScoped<KnowledgeService>();
+builder.Services.AddScoped<GoogleDriveService>();
+
+// Tài chính
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<TransactionService>();
+builder.Services.AddScoped<WalletService>();
+builder.Services.AddScoped<SavingGoalService>();
+builder.Services.AddScoped<FinanceDashboardService>();
 
 var app = builder.Build();
 

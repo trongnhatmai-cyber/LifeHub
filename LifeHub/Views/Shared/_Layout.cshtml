@@ -311,6 +311,21 @@
 
             <div class="sidebar-foot">
 
+                @if (User.IsInRole("Admin"))
+                {
+                    <a asp-controller="Admin"
+                       asp-action="Index"
+                       class="menu-link"
+                       title="Về khu quản trị hệ thống">
+
+                        <span class="menu-sym" aria-hidden="true">
+                            <svg class="lh-ico"><use href="#i-shield"></use></svg>
+                        </span>
+
+                        <span class="menu-text">Quản trị hệ thống</span>
+                    </a>
+                }
+
                 <a asp-controller="Notification"
                    asp-action="Index"
                    class="menu-link @(active == "Notification" ? "active" : "")"
@@ -450,6 +465,19 @@
                                     <small>@userEmail</small>
                                 </div>
                             </div>
+
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <a asp-controller="Admin"
+                                   asp-action="Index"
+                                   class="lh-pop-item">
+
+                                    <svg class="lh-ico"><use href="#i-shield"></use></svg>
+                                    Quản trị hệ thống
+                                </a>
+
+                                <div class="lh-pop-sep"></div>
+                            }
 
                             <a asp-controller="Settings"
                                asp-action="Profile"
