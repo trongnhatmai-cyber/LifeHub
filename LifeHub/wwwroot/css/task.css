@@ -1332,7 +1332,7 @@ html[data-theme="dark"] .task-modal-box {
     margin-bottom: 20px;
     padding: 13px 15px;
 
-    background: var(--task-card);
+    background: var(--task-bg);
     border: 1px solid var(--task-border);
     border-radius: 12px;
 }

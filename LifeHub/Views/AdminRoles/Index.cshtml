@@ -16,11 +16,6 @@
     </div>
 </div>
 
-<div class="ad-note" role="note">
-    <strong>Không nhầm với quyền trong dự án.</strong>
-    Vai trò ở đây (User / Admin) áp dụng cho toàn hệ thống. Quyền của thành viên trong từng dự án (ProjectRole) là một thứ khác, được quản lý trong từng dự án và không ảnh hưởng đến việc vào khu quản trị.
-</div>
-
 <!-- 4.1 Vai trò -->
 <section class="ad-role-grid" aria-label="Các vai trò">
     <article class="ad-card">
@@ -31,43 +26,6 @@
         <div class="ad-card-head"><div><h2>Admin</h2><p>Quản trị viên</p></div><span class="ad-pill ad-pill-info">@N(Model.AdminCount) tài khoản</span></div>
         <p class="ad-role-desc">Truy cập khu quản trị và có toàn bộ nhóm quyền bên dưới. Hiện có @N(Model.ActiveAdminCount) Admin đang hoạt động.</p>
     </article>
-</section>
-
-<!-- 4.2 Quyền quản trị -->
-<section class="ad-card" aria-labelledby="permTitle">
-    <div class="ad-card-head">
-        <div>
-            <h2 id="permTitle">Quyền quản trị theo nhóm</h2>
-            <p>Giai đoạn đầu chưa chia nhỏ: Admin có toàn bộ quyền. Khi cần, có thể mở rộng thành Super Admin, Support Admin, Moderator.</p>
-        </div>
-    </div>
-    <div class="ad-table-wrap">
-        <table class="ad-table ad-matrix">
-            <thead>
-                <tr>
-                    <th scope="col">Nhóm quyền</th>
-                    <th scope="col">Quyền</th>
-                    <th scope="col" class="ad-center">User</th>
-                    <th scope="col" class="ad-center">Admin</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var g in Model.Permissions)
-                {
-                    for (var i = 0; i < g.Items.Count; i++)
-                    {
-                        var it = g.Items[i];
-                        <tr>
-                            @if (i == 0) { <th scope="rowgroup" rowspan="@g.Items.Count" class="ad-matrix-group">@g.Name</th> }
-                            <td>@it.Name@if (it.Soon) { <span class="ad-soon-tag">Sắp có</span> }</td>
-                            <td class="ad-center">@if (it.User) { <span class="ad-yes" role="img" aria-label="Có">✓</span> } else { <span class="ad-no" role="img" aria-label="Không">—</span> }</td>
-                            <td class="ad-center">@if (it.Admin) { <span class="ad-yes" role="img" aria-label="Có">✓</span> } else { <span class="ad-no" role="img" aria-label="Không">—</span> }</td>
-                        </tr>
-                    }
-                }
-            </tbody>
-        </table>
-    </div>
 </section>
 
 <!-- Danh sách Admin -->

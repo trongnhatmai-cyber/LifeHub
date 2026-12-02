@@ -1,0 +1,30 @@
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeNoteCard
+@using LifeHub.Models.ViewModels.KnowledgeManagement
+@* Thẻ ghi chú. Tiêu đề là liên kết phủ cả thẻ (xem CSS mục 8); nút ở chân thẻ nằm trên lớp phủ. *@
+<article class="note-card @(Model.IsPinned ? "pinned" : "")">
+    <div class="note-card-top">
+        <span class="summary-badge">@Model.CategoryName</span>
+        @if (Model.IsPinned)
+        {
+            <span class="note-pin" title="Ghi chú đã ghim">Đã ghim</span>
+        }
+    </div>
+    <h3><a asp-action="Editor" asp-route-id="@Model.Id">@Model.Title</a></h3>
+    <p class="note-excerpt">@Model.Excerpt</p>
+    @if (Model.Tags.Count > 0)
+    {
+        <div class="note-tags">
+            @foreach (var tag in Model.Tags)
+            {
+                <a class="know-tag" asp-action="Notes" asp-route-tag="@tag">#@tag</a>
+            }
+        </div>
+    }
+    <div class="note-foot">
+        <span>@KnowledgeFormat.Updated(Model.UpdatedAt)</span>
+        <span class="row-actions">
+            <a class="note-open" asp-action="Editor" asp-route-id="@Model.Id">Mở ghi chú →</a>
+            <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Title" data-title="Xóa ghi chú">Xóa</button>
+        </span>
+    </div>
+</article>

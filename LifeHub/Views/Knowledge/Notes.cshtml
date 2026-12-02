@@ -1,0 +1,85 @@
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeNotesPageViewModel
+@using LifeHub.Models.ViewModels.KnowledgeManagement
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Ghi chú của tôi";
+    ViewData["ActivePage"] = "Note";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/knowledge.css" asp-append-version="true" />
+}
+
+<div class="knowledge-page" data-module="notes">
+    <partial name="_KnowledgeHeader" model='new KnowledgeHeaderModel {
+        Label = "GHI CHÚ",
+        Title = "Ghi chú của tôi",
+        Description = "Tìm, lọc và mở lại mọi ghi chú theo danh mục hoặc thẻ.",
+        Active = "notes", Actions = "notes" }' />
+
+    <section class="know-card">
+        <form method="get" asp-action="Notes" class="know-toolbar" role="search">
+            <input type="search" name="q" value="@Model.Q" placeholder="Tìm theo tiêu đề hoặc nội dung..." aria-label="Tìm ghi chú" />
+            <select name="categoryId" aria-label="Lọc theo danh mục" data-autosubmit>
+                <option value="">Mọi danh mục</option>
+                @foreach (var option in Model.CategoryOptions)
+                {
+                    <option value="@option.Id" selected="@(Model.CategoryId == option.Id)">@option.Label</option>
+                }
+            </select>
+            @if (!string.IsNullOrWhiteSpace(Model.Tag)) { <input type="hidden" name="tag" value="@Model.Tag" /> }
+            <button type="submit" class="know-btn">Lọc</button>
+            @if (Model.HasFilter) { <a asp-action="Notes" class="know-btn ghost">Xóa lọc</a> }
+            <div class="view-toggle" data-target="#noteGrid" role="group" aria-label="Kiểu hiển thị">
+                <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+                <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+            </div>
+        </form>
+
+        @if (Model.Tags.Count > 0)
+        {
+            <div class="know-chips" aria-label="Lọc theo thẻ">
+                <a class="know-chip @(string.IsNullOrWhiteSpace(Model.Tag) ? "active" : "")" asp-action="Notes" asp-route-q="@Model.Q" asp-route-categoryId="@Model.CategoryId">Mọi thẻ</a>
+                @foreach (var t in Model.Tags)
+                {
+                    var on = string.Equals(Model.Tag, t.Name, StringComparison.OrdinalIgnoreCase);
+                    <a class="know-chip @(on ? "active" : "")" asp-action="Notes" asp-route-q="@Model.Q" asp-route-categoryId="@Model.CategoryId" asp-route-tag="@t.Name">#@t.Name <small>@t.Count</small></a>
+                }
+            </div>
+        }
+
+        <p class="know-count">Hiển thị @Model.Notes.Count / @Model.TotalCount ghi chú</p>
+
+        @if (Model.Notes.Count == 0)
+        {
+            <div class="know-empty">
+                @if (Model.HasFilter)
+                {
+                    <strong>Không có ghi chú phù hợp</strong>
+                    <span>Thử đổi từ khóa hoặc bấm “Xóa lọc”.</span>
+                }
+                else
+                {
+                    <strong>Chưa có ghi chú nào</strong>
+                    <span>Bấm “+ Tạo ghi chú” để bắt đầu.</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="note-grid" id="noteGrid">
+                @foreach (var n in Model.Notes)
+                {
+                    <partial name="_NoteCard" model="n" />
+                }
+            </div>
+        }
+    </section>
+
+    <partial name="_KnowledgeDeleteModal" model='"DeleteNote"' />
+</div>
+
+@section Scripts {
+    <script src="~/js/knowledge.js" asp-append-version="true"></script>
+}

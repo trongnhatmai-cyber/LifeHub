@@ -1,0 +1,34 @@
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeCategoryNode
+@* Một nút của cây danh mục; tự gọi lại chính nó cho danh mục con. Phải đặt trong <ul class="cat-tree">. *@
+@{
+    var hasKids = Model.Children.Count > 0;
+}
+<li class="cat-node">
+    <div class="cat-row">
+        <button type="button" class="cat-toggle @(hasKids ? "" : "is-leaf")" aria-expanded="@(hasKids ? "true" : "false")" aria-label="Thu gọn hoặc mở rộng @Model.Name" tabindex="@(hasKids ? 0 : -1)">
+            <svg class="lh-ico" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <span class="cat-icon" aria-hidden="true"><svg class="lh-ico"><use href="#i-folder"></use></svg></span>
+        <div class="cat-main">
+            <a asp-action="Notes" asp-route-categoryId="@Model.Id">@Model.Name</a>
+            <small>
+                @Model.TotalCount ghi chú@(hasKids ? $" · gồm {Model.Children.Count} danh mục con" : "")
+            </small>
+        </div>
+        <span class="cat-count">@Model.OwnCount</span>
+        <span class="row-actions">
+            <button type="button" class="row-btn" data-open="categoryModal" data-mode="create" data-title="Tạo danh mục con" data-parentid="@Model.Id">+ Con</button>
+            <button type="button" class="row-btn" data-open="categoryModal" data-mode="edit" data-title="Sửa danh mục" data-id="@Model.Id" data-name="@Model.Name" data-parentid="@(Model.ParentId?.ToString() ?? "")">Sửa</button>
+            <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Name" data-count="@Model.TotalCount" data-title="Xóa danh mục">Xóa</button>
+        </span>
+    </div>
+    @if (hasKids)
+    {
+        <ul class="cat-tree cat-children">
+            @foreach (var child in Model.Children)
+            {
+                <partial name="_CategoryTree" model="child" />
+            }
+        </ul>
+    }
+</li>

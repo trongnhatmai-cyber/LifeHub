@@ -102,6 +102,13 @@
             new[] { "HabitStatistics", "Thống kê" }
         },
 
+        ["Knowledge"] = new List<string[]> {
+            new[] { "KnowledgeOverview", "Tổng quan" },
+            new[] { "Note", "Ghi chú" },
+            new[] { "KnowledgeCategory", "Danh mục" },
+            new[] { "KnowledgeDocument", "Tài liệu" }
+        },
+
         ["Lifestyle"] = new List<string[]> {
             new[] { "LifestyleOverview", "Tổng quan" },
             new[] { "LifestyleSleep", "Giấc ngủ" },
@@ -171,6 +178,8 @@
                      asp-append-version="true" />
             </a>
 
+            @* Chỉ vùng này cuộn; logo ở trên và .sidebar-foot ở dưới luôn hiện *@
+            <div class="sidebar-scroll">
             @foreach (var g in groups)
             {
                 <div class="menu-label">@g.Title</div>
@@ -266,6 +275,11 @@
                                             "Grade" => "Grades",
                                             "StudyDocument" => "Documents",
 
+                                            // PHÂN HỆ KNOWLEDGE
+                                            "Note" => "Notes",
+                                            "KnowledgeCategory" => "Categories",
+                                            "KnowledgeDocument" => "Documents",
+
                                             // PHÂN HỆ LIFESTYLE
                                             "LifestyleSleep" => "Sleep",
                                             "LifestyleActivity" => "Activity",
@@ -306,11 +320,10 @@
 
                 </nav>
             }
-
-            <div class="sidebar-spacer"></div>
+            </div>
 
             <div class="sidebar-foot">
-
+                
                 @if (User.IsInRole("Admin"))
                 {
                     <a asp-controller="Admin"
@@ -382,6 +395,11 @@
                     <form id="lhTokenForm" hidden>
                         @Html.AntiForgeryToken()
                     </form>
+                    
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <a class="ad-link" asp-controller="Admin" asp-action="Index">Trang Admin</a>
+                    }
 
                     <!-- THÔNG BÁO -->
                     <div class="lh-menu" data-lh-menu="notifications">
@@ -465,19 +483,6 @@
                                     <small>@userEmail</small>
                                 </div>
                             </div>
-
-                            @if (User.IsInRole("Admin"))
-                            {
-                                <a asp-controller="Admin"
-                                   asp-action="Index"
-                                   class="lh-pop-item">
-
-                                    <svg class="lh-ico"><use href="#i-shield"></use></svg>
-                                    Quản trị hệ thống
-                                </a>
-
-                                <div class="lh-pop-sep"></div>
-                            }
 
                             <a asp-controller="Settings"
                                asp-action="Profile"

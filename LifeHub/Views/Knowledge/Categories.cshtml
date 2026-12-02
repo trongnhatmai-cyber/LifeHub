@@ -1,0 +1,50 @@
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeCategoriesPageViewModel
+@using LifeHub.Models.ViewModels.KnowledgeManagement
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Danh mục ghi chú";
+    ViewData["ActivePage"] = "KnowledgeCategory";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/knowledge.css" asp-append-version="true" />
+}
+
+<div class="knowledge-page" data-module="categories">
+    <partial name="_KnowledgeHeader" model='new KnowledgeHeaderModel {
+        Label = "DANH MỤC",
+        Title = "Danh mục ghi chú",
+        Description = "Sắp xếp ghi chú theo danh mục cha và danh mục con.",
+        Active = "categories", Actions = "categories" }' />
+
+    <section class="know-card">
+        <div class="section-heading">
+            <div>
+                <h3>Danh mục của tôi</h3>
+                <p>@Model.CategoryCount danh mục · @Model.TotalNotes ghi chú</p>
+            </div>
+        </div>
+
+        @if (Model.Tree.Count == 0)
+        {
+            <div class="know-empty"><strong>Chưa có danh mục nào</strong>Bấm “+ Tạo danh mục” để bắt đầu.</div>
+        }
+        else
+        {
+            <ul class="cat-tree">
+                @foreach (var node in Model.Tree)
+                {
+                    <partial name="_CategoryTree" model="node" />
+                }
+            </ul>
+        }
+    </section>
+
+    <partial name="_CategoryModal" model="Model.Options" />
+    <partial name="_KnowledgeDeleteModal" model='"DeleteCategory"' />
+</div>
+
+@section Scripts {
+    <script src="~/js/knowledge.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,20 @@
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeDocCard
+@* Thẻ tài liệu (lưới) / dòng tài liệu (khi .doc-grid có .is-list). *@
+<article class="doc-card">
+    <div class="doc-head">
+        <span class="file-badge ft-@Model.Kind" aria-hidden="true">@Model.Badge</span>
+        <div class="doc-title">
+            <h3 title="@Model.FileName">@Model.FileName</h3>
+            <small>@(Model.LinkedTo ?? "Tài liệu cá nhân")</small>
+        </div>
+    </div>
+    <div class="doc-meta">
+        <span>@Model.KindLabel · @Model.SizeLabel</span>
+        <span>@Model.UploadedAt.ToString("dd/MM/yyyy")</span>
+    </div>
+    <div class="doc-actions">
+        <button type="button" class="know-btn small" data-toast="Xem trước sẽ dùng được khi tài liệu được lấy từ Google Drive.">Xem</button>
+        <a class="know-btn small" asp-action="Download" asp-route-id="@Model.Id">Tải xuống</a>
+        <button type="button" class="know-btn small ghost" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.FileName" data-title="Xóa tài liệu">Xóa</button>
+    </div>
+</article>
