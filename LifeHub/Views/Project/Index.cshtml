@@ -33,7 +33,7 @@
 
         <div class="heading-actions">
             <a asp-action="All" class="project-btn">Xem tất cả</a>
-            <button type="button" class="project-btn primary" id="createProjectBtn" data-modal-open="createProjectModal">
+            <button type="button" class="project-btn primary" id="createProjectBtn" data-open-project-modal="create">
                 + Tạo dự án
             </button>
         </div>
@@ -70,6 +70,7 @@
                 <h3 id="attnTitle">Dự án cần chú ý</h3>
                 <p>Dự án quá hạn hoặc còn không quá 7 ngày đến hạn chót.</p>
             </div>
+            <a asp-action="All" class="project-link">Xem tất cả →</a>
         </div>
 
         @if (attention.Count == 0)
@@ -112,7 +113,7 @@
         <div class="project-empty">
             <strong>Bạn chưa có dự án nào</strong>
             Tạo dự án đầu tiên để bắt đầu giao việc và theo dõi tiến độ.
-            <div><button type="button" class="project-btn primary" data-modal-open="createProjectModal">+ Tạo dự án</button></div>
+            <div><button type="button" class="project-btn primary" data-open-project-modal="create">+ Tạo dự án</button></div>
         </div>
     }
     else
@@ -209,53 +210,16 @@
         </section>
     </div>
 
-    <partial name="_CreateProjectModal" />
+    @* Modal dự án dùng chung (Xem / Tạo / Sửa / Xóa) và Modal thêm cột mốc *@
+    <partial name="_ProjectModal" />
 
-    <!-- MODAL: THÊM CỘT MỐC (chỉ hiện với dự án mà bạn là Manager) -->
     @if (managedProjects.Count > 0)
     {
-        <div class="project-modal" id="createMilestoneModal" role="dialog" aria-modal="true" aria-labelledby="createMilestoneTitle" hidden>
-            <div class="project-modal-box">
-                <div class="project-modal-head">
-                    <div>
-                        <h3 id="createMilestoneTitle">Thêm cột mốc</h3>
-                        <p class="project-sub">Đánh dấu một giai đoạn quan trọng của dự án.</p>
-                    </div>
-                    <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">×</button>
-                </div>
-
-                <form method="post" asp-action="AddMilestone" data-reset-on-open>
-                    <input type="hidden" name="returnTo" value="index" />
-
-                    <div class="field">
-                        <label for="newMilestoneProject">Dự án *</label>
-                        <select id="newMilestoneProject" name="projectId" class="project-input" required>
-                            @foreach (var p in managedProjects)
-                            {
-                                <option value="@p.Id">@p.Name</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="field">
-                        <label for="newMilestoneTitleInput">Tên cột mốc *</label>
-                        <input type="text" id="newMilestoneTitleInput" name="title" class="project-input" maxlength="100" required placeholder="VD: Hoàn thành thiết kế" />
-                    </div>
-
-                    <div class="field">
-                        <label for="newMilestoneDue">Hạn hoàn thành *</label>
-                        <input type="date" id="newMilestoneDue" name="dueDate" class="project-input" required />
-                    </div>
-
-                    <p class="project-note" data-form-note hidden></p>
-
-                    <div class="project-modal-foot">
-                        <button type="button" class="project-btn" data-modal-close>Hủy</button>
-                        <button type="submit" class="project-btn primary">Thêm cột mốc</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        @await Html.PartialAsync("_MilestoneModal", new ViewDataDictionary(ViewData)
+        {
+            ["ManagedProjects"] = managedProjects,
+            ["MilestoneReturnTo"] = "index"
+        })
     }
 </div>
 

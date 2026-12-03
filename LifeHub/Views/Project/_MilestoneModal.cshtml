@@ -1,0 +1,67 @@
+@using LifeHub.Models.ViewModels.ProjectManagement
+@* =====================================================================
+   MODAL THÊM CỘT MỐC (MILESTONE)
+   Dùng chung cho Project/Index.cshtml (chọn từ danh sách dự án Manager)
+   và Project/Details.cshtml (cố định projectId hiện tại).
+   ===================================================================== *@
+@{
+    var projectId = ViewData["MilestoneProjectId"] as int?;
+    var managedProjects = ViewData["ManagedProjects"] as List<ProjectCardItem> ?? new List<ProjectCardItem>();
+    var returnTo = ViewData["MilestoneReturnTo"] as string ?? "index";
+}
+
+<div class="project-modal" id="createMilestoneModal" role="dialog" aria-modal="true" aria-labelledby="createMilestoneTitle" hidden>
+    <div class="project-modal-backdrop" data-modal-close></div>
+
+    <div class="project-modal-box">
+        <header class="project-modal-head">
+            <div>
+                <span class="project-label">PROJECT MILESTONE</span>
+                <h2 id="createMilestoneTitle">Thêm cột mốc</h2>
+            </div>
+            <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section>
+            <form method="post" asp-controller="Project" asp-action="AddMilestone" data-reset-on-open novalidate>
+                <input type="hidden" name="returnTo" value="@returnTo" />
+
+                <div class="project-form-grid">
+                    @if (projectId.HasValue)
+                    {
+                        <input type="hidden" name="projectId" value="@projectId.Value" />
+                    }
+                    else
+                    {
+                        <div class="field full">
+                            <label for="newMilestoneProject">Dự án <span class="required">*</span></label>
+                            <select id="newMilestoneProject" name="projectId" required>
+                                @foreach (var p in managedProjects)
+                                {
+                                    <option value="@p.Id">@p.Name</option>
+                                }
+                            </select>
+                        </div>
+                    }
+
+                    <div class="field full">
+                        <label for="newMilestoneTitleInput">Tên cột mốc <span class="required">*</span></label>
+                        <input type="text" id="newMilestoneTitleInput" name="title" maxlength="100" required placeholder="VD: Hoàn thành thiết kế giao diện" />
+                    </div>
+
+                    <div class="field full">
+                        <label for="newMilestoneDue">Hạn hoàn thành <span class="required">*</span></label>
+                        <input type="date" id="newMilestoneDue" name="dueDate" required />
+                    </div>
+                </div>
+
+                <p class="form-error" data-form-note hidden></p>
+
+                <footer class="project-modal-foot">
+                    <button type="button" class="project-btn" data-modal-close>Hủy</button>
+                    <button type="submit" class="project-btn primary">Thêm cột mốc</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

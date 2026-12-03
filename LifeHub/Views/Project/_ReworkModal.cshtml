@@ -1,0 +1,44 @@
+@* =====================================================================
+   MODAL YÊU CẦU LÀM LẠI NHIỆM VỤ (Project/Details.cshtml)
+   ===================================================================== *@
+<div class="project-modal" id="reworkModal" role="dialog" aria-modal="true" aria-labelledby="reworkTitle" hidden>
+    <div class="project-modal-backdrop" data-modal-close></div>
+
+    <div class="project-modal-box">
+        <header class="project-modal-head">
+            <div>
+                <span class="project-label">REVIEW FEEDBACK</span>
+                <h2 id="reworkTitle">Yêu cầu làm lại</h2>
+                <p class="project-sub" id="reworkTaskName"></p>
+            </div>
+            <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section>
+            <form data-rework-form data-reset-on-open novalidate>
+                <div class="project-form-grid">
+                    <div class="field full">
+                        <label for="reworkReason">Lý do yêu cầu làm lại <span class="required">*</span></label>
+                        <textarea id="reworkReason" rows="4" maxlength="500" required
+                                  placeholder="VD: Chưa đạt: thiếu kiểm tra dữ liệu đầu vào, cần sửa lại phần..."></textarea>
+                    </div>
+
+                    <div class="field full">
+                        <label for="reworkTarget">Chuyển nhiệm vụ về cột</label>
+                        <select id="reworkTarget">
+                            <option value="in_progress">Đang làm</option>
+                            <option value="todo">Cần làm</option>
+                        </select>
+                    </div>
+                </div>
+
+                <p class="form-error" data-form-note hidden></p>
+
+                <footer class="project-modal-foot">
+                    <button type="button" class="project-btn" data-modal-close>Hủy</button>
+                    <button type="submit" class="project-btn danger">Gửi lý do và trả về</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

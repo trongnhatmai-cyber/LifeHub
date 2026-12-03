@@ -235,8 +235,10 @@
     applySort();
     applyFilter();
 
-    /* ---------- Modal ---------- */
+    /* ---------- Modal chuẩn Work (Xem chi tiết / Tạo / Sửa / Xóa) ---------- */
     var lastFocus = null;
+    var projectModal = document.getElementById('projectModal');
+    var currentProjectData = null;
 
     function hideNote(form) {
         var note = form.querySelector('[data-form-note]');
@@ -244,6 +246,9 @@
             note.hidden = true;
             note.textContent = '';
             note.removeAttribute('data-state');
+        }
+        if (window.LifeHub && window.LifeHub.clearFormErrors) {
+            window.LifeHub.clearFormErrors(form);
         }
     }
 
@@ -255,11 +260,81 @@
         note.hidden = false;
     }
 
+    // Chuyển đổi qua lại giữa 3 chế độ trong #projectModal: detail / form / delete
+    function setProjectModalMode(mode, data) {
+        if (!projectModal) return;
+        if (data) currentProjectData = data;
+        var d = currentProjectData || {};
+
+        Array.prototype.forEach.call(projectModal.querySelectorAll('[data-project-section]'), function (sec) {
+            sec.hidden = sec.getAttribute('data-project-section') !== (mode === 'create' || mode === 'edit' ? 'form' : mode);
+        });
+
+        var titleEl = projectModal.querySelector('[data-project-modal-title]');
+        if (mode === 'detail') {
+            if (titleEl) titleEl.textContent = 'Chi tiết dự án';
+            var map = {
+                key: d.key || '—',
+                status: d.status || '—',
+                role: 'Vai trò: ' + (d.role || '—'),
+                name: d.name || '—',
+                description: d.description || 'Dự án chưa có mô tả.',
+                progress: d.progress || '0%',
+                members: d.members || '0 thành viên',
+                due: d.dueLabel || '—',
+                duetext: d.duetext || '—'
+            };
+            Object.keys(map).forEach(function (k) {
+                var el = projectModal.querySelector('[data-pdetail="' + k + '"]');
+                if (el) el.textContent = map[k];
+            });
+            var stEl = projectModal.querySelector('[data-pdetail="status"]');
+            if (stEl) stEl.className = 'status st-' + (d.statusKey || 'planning');
+            var linkEl = projectModal.querySelector('[data-pdetail-link]');
+            if (linkEl) linkEl.href = d.detailUrl || '#';
+
+            var canManage = d.canManage === 'true';
+            Array.prototype.forEach.call(projectModal.querySelectorAll('[data-project-manage-only]'), function (btn) {
+                btn.hidden = !canManage;
+            });
+        } else if (mode === 'create' || mode === 'edit') {
+            var form = document.getElementById('projectForm');
+            if (form) {
+                form.reset();
+                hideNote(form);
+                if (mode === 'edit') {
+                    if (titleEl) titleEl.textContent = 'Chỉnh sửa dự án';
+                    form.setAttribute('data-simulate', 'edit-project');
+                    form.querySelector('[data-project-field="id"]').value = d.id || '';
+                    form.querySelector('[data-project-field="name"]').value = d.name || '';
+                    form.querySelector('[data-project-field="key"]').value = d.key || '';
+                    form.querySelector('[data-project-field="status"]').value = d.status || 'Lên kế hoạch';
+                    form.querySelector('[data-project-field="due"]').value = d.due || '';
+                    form.querySelector('[data-project-field="description"]').value = d.description || '';
+                    var sub = form.querySelector('[data-project-submit]');
+                    if (sub) sub.textContent = 'Lưu thay đổi';
+                } else {
+                    if (titleEl) titleEl.textContent = 'Tạo dự án mới';
+                    form.removeAttribute('data-simulate');
+                    form.querySelector('[data-project-field="id"]').value = '';
+                    var subCreate = form.querySelector('[data-project-submit]');
+                    if (subCreate) subCreate.textContent = 'Tạo dự án';
+                }
+            }
+        } else if (mode === 'delete') {
+            if (titleEl) titleEl.textContent = 'Xóa dự án';
+            var delName = projectModal.querySelector('[data-pdelete="name"]');
+            if (delName) delName.textContent = d.name || '';
+            var delId = projectModal.querySelector('[data-pdelete-id]');
+            if (delId) delId.value = d.id || '';
+        }
+    }
+
     function openModal(modal, opener) {
         lastFocus = document.activeElement;
 
         var form = modal.querySelector('form[data-reset-on-open]');
-        if (form) {
+        if (form && modal !== projectModal) {
             form.reset();
             hideNote(form);
 
@@ -272,7 +347,7 @@
         modal.hidden = false;
         document.body.classList.add('project-modal-open');
 
-        var focusTarget = form
+        var focusTarget = form && !form.closest('[hidden]')
             ? form.querySelector('input:not([type="hidden"]), select, textarea')
             : modal.querySelector('.project-modal-close');
         if (focusTarget) focusTarget.focus();
@@ -286,6 +361,35 @@
     }
 
     page.addEventListener('click', function (e) {
+        var projOpener = e.target.closest('[data-open-project-modal]');
+        if (projOpener && projectModal) {
+            var mode = projOpener.getAttribute('data-open-project-modal') || 'detail';
+            setProjectModalMode(mode, {
+                id: projOpener.dataset.id,
+                name: projOpener.dataset.name,
+                key: projOpener.dataset.key,
+                description: projOpener.dataset.description,
+                status: projOpener.dataset.status,
+                statusKey: projOpener.dataset.statusKey,
+                role: projOpener.dataset.role,
+                progress: projOpener.dataset.progress,
+                members: projOpener.dataset.members,
+                due: projOpener.dataset.due,
+                dueLabel: projOpener.dataset.dueLabel,
+                duetext: projOpener.dataset.duetext,
+                detailUrl: projOpener.dataset.detailUrl,
+                canManage: projOpener.dataset.canManage
+            });
+            openModal(projectModal, projOpener);
+            return;
+        }
+
+        var modeSwitch = e.target.closest('[data-project-mode]');
+        if (modeSwitch && projectModal) {
+            setProjectModalMode(modeSwitch.getAttribute('data-project-mode'));
+            return;
+        }
+
         var opener = e.target.closest('[data-modal-open]');
         if (opener) {
             var target = document.getElementById(opener.getAttribute('data-modal-open'));
@@ -325,7 +429,7 @@
         if (taskModal) openModal(taskModal, null);
     }
 
-    /* ---------- Form: xác nhận + kiểm tra ngày trước khi gửi ---------- */
+    /* ---------- Form: xác nhận + kiểm tra bắt buộc trước khi gửi ---------- */
     page.addEventListener('submit', function (e) {
         var form = e.target;
         if (!form || form.tagName !== 'FORM') return;
@@ -336,12 +440,26 @@
             return;
         }
 
+        if (window.LifeHub && window.LifeHub.validateForm && !window.LifeHub.validateForm(form)) {
+            e.preventDefault();
+            return;
+        }
+
         var start = form.querySelector('[data-date-start]');
         var end = form.querySelector('[data-date-end]');
         if (start && end && start.value && end.value && end.value < start.value) {
             e.preventDefault();
             showNote(form, 'error', 'Hạn chót phải sau hoặc bằng ngày bắt đầu.');
+            if (window.LifeHub && window.LifeHub.toast) window.LifeHub.toast('Hạn chót phải sau hoặc bằng ngày bắt đầu.', 'error');
             end.focus();
+            return;
+        }
+
+        if (form.hasAttribute('data-simulate')) {
+            e.preventDefault();
+            if (window.LifeHub && window.LifeHub.toast) {
+                window.LifeHub.toast('Không thể lưu thay đổi dự án: chức năng cập nhật/xóa dự án phía máy chủ chưa được kích hoạt.', 'error');
+            }
         }
     });
 

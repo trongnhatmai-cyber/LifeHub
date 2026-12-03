@@ -1,0 +1,47 @@
+@model LifeHub.Models.ViewModels.ProjectManagement.ProjectDetailViewModel
+@* =====================================================================
+   MODAL MỜI THÀNH VIÊN VÀO DỰ ÁN (Project/Details.cshtml)
+   ===================================================================== *@
+<div class="project-modal" id="inviteModal" role="dialog" aria-modal="true" aria-labelledby="inviteTitle" hidden>
+    <div class="project-modal-backdrop" data-modal-close></div>
+
+    <div class="project-modal-box">
+        <header class="project-modal-head">
+            <div>
+                <span class="project-label">PROJECT TEAM · @Model.Key</span>
+                <h2 id="inviteTitle">Mời thành viên</h2>
+            </div>
+            <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section>
+            <form method="post" asp-controller="Project" asp-action="InviteMember" data-reset-on-open novalidate>
+                <input type="hidden" name="projectId" value="@Model.Id" />
+
+                <div class="project-form-grid">
+                    <div class="field full">
+                        <label for="inviteEmail">Email thành viên <span class="required">*</span></label>
+                        <input type="email" id="inviteEmail" name="email" required placeholder="ten@email.com" />
+                        <small>Lời mời sẽ ở trạng thái "Chờ" cho đến khi người nhận chấp nhận.</small>
+                    </div>
+
+                    <div class="field full">
+                        <label for="inviteRole">Vai trò</label>
+                        <select id="inviteRole" name="role">
+                            <option value="Member">Member: tạo và cập nhật nhiệm vụ</option>
+                            <option value="Viewer">Viewer: chỉ xem</option>
+                            <option value="Manager">Manager: trưởng nhóm, quản lý toàn bộ dự án</option>
+                        </select>
+                    </div>
+                </div>
+
+                <p class="form-error" data-form-note hidden></p>
+
+                <footer class="project-modal-foot">
+                    <button type="button" class="project-btn" data-modal-close>Hủy</button>
+                    <button type="submit" class="project-btn primary">Gửi lời mời</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

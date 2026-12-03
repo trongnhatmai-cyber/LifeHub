@@ -1,7 +1,8 @@
 @model LifeHub.Models.ViewModels.ReportManagement.ReportChartCard
 @using LifeHub.BusinessLogicLayer.ReportManagement
-@* ReportLineChart / ReportBarChart / ReportDonutChart. SVG do C# vẽ từ số liệu đã tính; Toggleable: bật/tắt từng chuỗi. *@
+@* Khối thẻ biểu đồ báo cáo (đường cong mượt có vùng tô nền, cột, hoặc vòng donut). *@
 <section class="report-card chart-card @(Model.Wide ? "wide" : "")" id="chart-@Model.Id">
+    @* Tiêu đề và mô tả ngắn của biểu đồ *@
     <div class="section-heading">
         <div><h3>@Model.Title</h3><p>@Model.Subtitle</p></div>
     </div>
@@ -13,6 +14,7 @@
     else if (Model.Type == "donut")
     {
         var total = Model.Slices.Sum(s => s.Value);
+        @* Khối biểu đồ tròn donut kèm danh sách chú thích bên phải *@
         <div class="donut-wrap">
             <div class="donut">
                 @Html.Raw(ReportCharts.Donut(Model.Slices))
@@ -28,7 +30,12 @@
     }
     else
     {
-        <div class="chart-scroll">@Html.Raw(Model.Type == "bar" ? ReportCharts.Bar(Model.Data) : ReportCharts.Line(Model.Data))</div>
+        @* Vùng chứa biểu đồ SVG + hộp tooltip nổi khi di chuột qua từng điểm *@
+        <div class="chart-stage">
+            <div class="chart-scroll">@Html.Raw(Model.Type == "bar" ? ReportCharts.Bar(Model.Data) : ReportCharts.Line(Model.Data))</div>
+            <div class="rc-tooltip" hidden role="status"></div>
+        </div>
+        @* Thanh chú thích chuỗi dữ liệu (có thể bấm bật/tắt khi Toggleable = true) *@
         <div class="chart-legend">
             @for (var i = 0; i < Model.Data.Series.Count; i++)
             {

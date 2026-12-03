@@ -694,12 +694,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================================
-       11. TASK MODAL - FORM SUBMIT
+       11. TASK MODAL - KIỂM TRA & GỬI FORM CÔNG VIỆC
        ===================================================== */
 
     if (taskForm) {
+        taskForm.setAttribute("novalidate", "");
         taskForm.addEventListener("submit", function (event) {
-            if (!taskForm.reportValidity()) {
+            const ok = window.LifeHub && window.LifeHub.validateForm
+                ? window.LifeHub.validateForm(taskForm)
+                : taskForm.reportValidity();
+            if (!ok) {
                 event.preventDefault();
             }
         });
@@ -708,9 +712,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (submitButton) {
             submitButton.addEventListener("click", function () {
-                if (!taskForm.reportValidity()) {
-                    return;
-                }
+                const ok = window.LifeHub && window.LifeHub.validateForm
+                    ? window.LifeHub.validateForm(taskForm)
+                    : taskForm.reportValidity();
+                if (!ok) return;
 
                 taskForm.requestSubmit();
             });
@@ -1119,6 +1124,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         currentCategoryId = categoryId;
 
+        const deleteId = $(`[data-category-delete-id]`, categoryModal);
+        if (deleteId) deleteId.value = categoryId;
+
         setText(
             $("[data-category-delete-name]", categoryModal),
             record.dataset.name
@@ -1152,12 +1160,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================================
-       21. CATEGORY MODAL - FORM SUBMIT
+       21. CATEGORY MODAL - KIỂM TRA & GỬI FORM DANH MỤC
        ===================================================== */
 
     if (categoryForm) {
+        categoryForm.setAttribute("novalidate", "");
         categoryForm.addEventListener("submit", function (event) {
-            if (!categoryForm.reportValidity()) {
+            const ok = window.LifeHub && window.LifeHub.validateForm
+                ? window.LifeHub.validateForm(categoryForm)
+                : categoryForm.reportValidity();
+            if (!ok) {
                 event.preventDefault();
             }
         });
@@ -1169,9 +1181,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (submitButton) {
             submitButton.addEventListener("click", function () {
-                if (!categoryForm.reportValidity()) {
-                    return;
-                }
+                const ok = window.LifeHub && window.LifeHub.validateForm
+                    ? window.LifeHub.validateForm(categoryForm)
+                    : categoryForm.reportValidity();
+                if (!ok) return;
 
                 categoryForm.requestSubmit();
             });
@@ -1352,6 +1365,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 });
 
                 if (!response.ok) throw new Error("HTTP " + response.status);
+                if (window.LifeHub && window.LifeHub.toast) {
+                    window.LifeHub.toast("Đã cập nhật trạng thái công việc thành công.", "success");
+                }
             } catch (error) {
                 console.error("Không lưu được trạng thái công việc:", error);
 
@@ -1359,6 +1375,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 card.dataset.status = oldStatus;
                 if (record) record.dataset.status = oldStatus;
                 refreshKanbanCounts();
+                if (window.LifeHub && window.LifeHub.toast) {
+                    window.LifeHub.toast("Không thể cập nhật trạng thái công việc (lỗi kết nối hoặc máy chủ từ chối).", "error");
+                }
             }
         });
     }

@@ -1257,3 +1257,198 @@ html[data-theme="dark"] {
 .ad-link:hover {
   color: var(--ad-p);
 }
+
+/* =====================================================================
+   KHAY THÔNG BÁO TOAST & DẤU BẮT BUỘC (*) DÙNG CHUNG TOÀN HỆ THỐNG
+   - .lh-toast-stack: cố định góc dưới bên phải màn hình, xếp các toast theo cột.
+   - .lh-toast: thẻ thông báo bo góc 14px, đổ bóng nổi, có thanh màu phân biệt
+     thành công (.is-success - xanh lá) và thất bại (.is-error - đỏ).
+   - .field label .required / .lh-req: dấu sao đỏ (*) cho các trường bắt buộc.
+   - .is-invalid: viền đỏ khi người dùng bỏ trống hoặc nhập sai dữ liệu bắt buộc.
+   ===================================================================== */
+.lh-toast-stack {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 3500;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(390px, calc(100vw - 24px));
+    pointer-events: none;
+}
+
+.lh-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 15px;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid #16a34a;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, .16);
+    animation: lhToastIn .22s cubic-bezier(.16, 1, .3, 1);
+}
+
+.lh-toast.is-error {
+    border-color: #fecdd3;
+    border-left-color: #dc2626;
+}
+
+.lh-toast.is-info {
+    border-color: #bae6fd;
+    border-left-color: #0284c7;
+}
+
+.lh-toast-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(22, 163, 74, .14);
+    color: #15803d;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.lh-toast.is-error .lh-toast-ico {
+    background: rgba(220, 38, 38, .14);
+    color: #dc2626;
+}
+
+.lh-toast.is-info .lh-toast-ico {
+    background: rgba(2, 132, 199, .14);
+    color: #0369a1;
+}
+
+.lh-toast-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lh-toast-body strong {
+    font-size: var(--fs-base);
+    font-weight: 800;
+    line-height: 1.35;
+}
+
+.lh-toast-body span {
+    font-size: var(--fs-sm);
+    color: #475569;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.lh-toast-close {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.lh-toast-close:hover {
+    background: rgba(15, 23, 42, .06);
+    color: #0f172a;
+}
+
+:root[data-theme="dark"] .lh-toast,
+html[data-theme="dark"] .lh-toast {
+    background: #171b24;
+    color: #f8fafc;
+    border-color: rgba(74, 222, 128, .28);
+    border-left-color: #4ade80;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+}
+
+:root[data-theme="dark"] .lh-toast.is-error,
+html[data-theme="dark"] .lh-toast.is-error {
+    border-color: rgba(248, 113, 113, .32);
+    border-left-color: #f87171;
+}
+
+:root[data-theme="dark"] .lh-toast.is-info,
+html[data-theme="dark"] .lh-toast.is-info {
+    border-color: rgba(56, 189, 248, .32);
+    border-left-color: #38bdf8;
+}
+
+:root[data-theme="dark"] .lh-toast-body span,
+html[data-theme="dark"] .lh-toast-body span {
+    color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .lh-toast-close,
+html[data-theme="dark"] .lh-toast-close {
+    color: #94a3b8;
+}
+
+:root[data-theme="dark"] .lh-toast-close:hover,
+html[data-theme="dark"] .lh-toast-close:hover {
+    background: rgba(255, 255, 255, .08);
+    color: #f8fafc;
+}
+
+@keyframes lhToastIn {
+    from { opacity: 0; transform: translateY(10px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Dấu sao đỏ (*) bắt buộc và trạng thái lỗi nhập liệu dùng chung */
+.field label .required,
+.lh-req {
+    color: #dc2626 !important;
+    font-weight: 800;
+    margin-left: 3px;
+}
+
+:root[data-theme="dark"] .field label .required,
+html[data-theme="dark"] .field label .required,
+:root[data-theme="dark"] .lh-req,
+html[data-theme="dark"] .lh-req {
+    color: #f87171 !important;
+}
+
+.field .is-invalid,
+input.is-invalid,
+select.is-invalid,
+textarea.is-invalid {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .16) !important;
+}
+
+.lh-field-err {
+    display: block;
+    margin-top: 2px;
+    color: #dc2626;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+}
+
+:root[data-theme="dark"] .lh-field-err,
+html[data-theme="dark"] .lh-field-err {
+    color: #f87171;
+}
+
+@media (max-width: 560px) {
+    .lh-toast-stack {
+        right: 12px;
+        bottom: 12px;
+        left: 12px;
+        width: auto;
+    }
+}

@@ -507,41 +507,8 @@
         </section>
     </div>
 
-    <!-- MODAL: YÊU CẦU LÀM LẠI (đặt TRƯỚC các modal nhiệm vụ để phím Esc đóng nó trước) -->
-    <div class="project-modal" id="reworkModal" role="dialog" aria-modal="true" aria-labelledby="reworkTitle" hidden>
-        <div class="project-modal-box">
-            <div class="project-modal-head">
-                <div>
-                    <h3 id="reworkTitle">Yêu cầu làm lại</h3>
-                    <p class="project-sub" id="reworkTaskName"></p>
-                </div>
-                <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">×</button>
-            </div>
-
-            <form data-rework-form data-reset-on-open novalidate>
-                <div class="field">
-                    <label for="reworkReason">Lý do (bắt buộc) *</label>
-                    <textarea id="reworkReason" class="project-input" rows="4" maxlength="500" required
-                              placeholder="VD: Chưa đạt: thiếu kiểm tra dữ liệu đầu vào, cần sửa lại phần..."></textarea>
-                </div>
-
-                <div class="field">
-                    <label for="reworkTarget">Kéo về cột</label>
-                    <select id="reworkTarget" class="project-input">
-                        <option value="in_progress">Đang làm</option>
-                        <option value="todo">Cần làm</option>
-                    </select>
-                </div>
-
-                <p class="project-note" data-form-note hidden></p>
-
-                <div class="project-modal-foot">
-                    <button type="button" class="project-btn" data-modal-close>Hủy</button>
-                    <button type="submit" class="project-btn danger">Gửi lý do và trả về</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    @* Modal yêu cầu làm lại nhiệm vụ (tách riêng theo chuẩn) *@
+    <partial name="_ReworkModal" />
 
     <!-- MODAL: CHI TIẾT NHIỆM VỤ (bố cục giống Jira) -->
     @foreach (var t in allTasks)
@@ -720,154 +687,20 @@
         </div>
     }
 
-    <!-- MODAL: TẠO NHIỆM VỤ -->
+    @* Modal tạo nhiệm vụ, mời thành viên và thêm cột mốc (tách riêng từng partial) *@
     @if (d.CanEdit)
     {
-        <div class="project-modal" id="createTaskModal" role="dialog" aria-modal="true" aria-labelledby="createTaskTitle" hidden>
-            <div class="project-modal-box">
-                <div class="project-modal-head">
-                    <div>
-                        <h3 id="createTaskTitle">Tạo nhiệm vụ</h3>
-                        <p class="project-sub">Nhiệm vụ mới sẽ nhận mã @d.Key-n.</p>
-                    </div>
-                    <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">×</button>
-                </div>
-
-                <form method="post" asp-action="CreateTask" data-reset-on-open>
-                    <input type="hidden" name="projectId" value="@d.Id" />
-
-                    <div class="field">
-                        <label for="newTaskTitle">Tên nhiệm vụ *</label>
-                        <input type="text" id="newTaskTitle" name="title" class="project-input" maxlength="120" required placeholder="VD: Làm trang đăng nhập" />
-                    </div>
-
-                    <div class="field">
-                        <label for="newTaskDesc">Mô tả</label>
-                        <textarea id="newTaskDesc" name="description" class="project-input" rows="3" maxlength="500"></textarea>
-                    </div>
-
-                    <div class="project-form-row">
-                        <div class="field">
-                            <label for="newTaskStatus">Cột</label>
-                            <select id="newTaskStatus" name="status" class="project-input">
-                                @foreach (var c in d.Columns)
-                                {
-                                    <option value="@c.Key">@c.Title</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="newTaskPriority">Mức ưu tiên</label>
-                            <select id="newTaskPriority" name="priority" class="project-input">
-                                @foreach (var (value, label) in priorities)
-                                {
-                                    <option value="@value" selected="@(value == "medium")">@label</option>
-                                }
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="project-form-row">
-                        <div class="field">
-                            <label for="newTaskDue">Hạn chót</label>
-                            <input type="date" id="newTaskDue" name="dueDate" class="project-input" />
-                        </div>
-                        <div class="field">
-                            <label for="newTaskAssignee">Giao cho</label>
-                            <select id="newTaskAssignee" name="assigneeId" class="project-input">
-                                <option value="">Chưa giao</option>
-                                @foreach (var mb in assignable)
-                                {
-                                    <option value="@mb.UserId">@mb.Name</option>
-                                }
-                            </select>
-                        </div>
-                    </div>
-
-                    <p class="project-note" data-form-note hidden></p>
-
-                    <div class="project-modal-foot">
-                        <button type="button" class="project-btn" data-modal-close>Hủy</button>
-                        <button type="submit" class="project-btn primary">Tạo nhiệm vụ</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <partial name="_ProjectTaskCreateModal" model="Model" />
     }
 
-    <!-- MODAL: MỜI THÀNH VIÊN + THÊM CỘT MỐC (chỉ trưởng nhóm) -->
     @if (d.CanManage)
     {
-        <div class="project-modal" id="inviteModal" role="dialog" aria-modal="true" aria-labelledby="inviteTitle" hidden>
-            <div class="project-modal-box">
-                <div class="project-modal-head">
-                    <div>
-                        <h3 id="inviteTitle">Mời thành viên</h3>
-                        <p class="project-sub">Lời mời sẽ ở trạng thái "Chờ" cho đến khi người kia chấp nhận.</p>
-                    </div>
-                    <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">×</button>
-                </div>
-
-                <form method="post" asp-action="InviteMember" data-reset-on-open>
-                    <input type="hidden" name="projectId" value="@d.Id" />
-
-                    <div class="field">
-                        <label for="inviteEmail">Email *</label>
-                        <input type="email" id="inviteEmail" name="email" class="project-input" required placeholder="ten@email.com" />
-                    </div>
-
-                    <div class="field">
-                        <label for="inviteRole">Vai trò</label>
-                        <select id="inviteRole" name="role" class="project-input">
-                            <option value="Member">Member: tạo và cập nhật nhiệm vụ</option>
-                            <option value="Viewer">Viewer: chỉ xem</option>
-                            <option value="Manager">Manager: trưởng nhóm, quản lý toàn bộ dự án</option>
-                        </select>
-                    </div>
-
-                    <p class="project-note" data-form-note hidden></p>
-
-                    <div class="project-modal-foot">
-                        <button type="button" class="project-btn" data-modal-close>Hủy</button>
-                        <button type="submit" class="project-btn primary">Gửi lời mời</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <div class="project-modal" id="createMilestoneModal" role="dialog" aria-modal="true" aria-labelledby="createMilestoneTitle" hidden>
-            <div class="project-modal-box">
-                <div class="project-modal-head">
-                    <div>
-                        <h3 id="createMilestoneTitle">Thêm cột mốc</h3>
-                        <p class="project-sub">Đánh dấu một giai đoạn quan trọng của dự án.</p>
-                    </div>
-                    <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">×</button>
-                </div>
-
-                <form method="post" asp-action="AddMilestone" data-reset-on-open>
-                    <input type="hidden" name="projectId" value="@d.Id" />
-                    <input type="hidden" name="returnTo" value="details" />
-
-                    <div class="field">
-                        <label for="newMilestoneTitleInput">Tên cột mốc *</label>
-                        <input type="text" id="newMilestoneTitleInput" name="title" class="project-input" maxlength="100" required />
-                    </div>
-
-                    <div class="field">
-                        <label for="newMilestoneDue">Hạn hoàn thành *</label>
-                        <input type="date" id="newMilestoneDue" name="dueDate" class="project-input" required />
-                    </div>
-
-                    <p class="project-note" data-form-note hidden></p>
-
-                    <div class="project-modal-foot">
-                        <button type="button" class="project-btn" data-modal-close>Hủy</button>
-                        <button type="submit" class="project-btn primary">Thêm cột mốc</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <partial name="_InviteMemberModal" model="Model" />
+        @await Html.PartialAsync("_MilestoneModal", new ViewDataDictionary(ViewData)
+        {
+            ["MilestoneProjectId"] = d.Id,
+            ["MilestoneReturnTo"] = "details"
+        })
     }
 </div>
 

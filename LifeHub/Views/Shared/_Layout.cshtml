@@ -585,12 +585,74 @@
                 </div>
             </div>
 
+            @* Vùng nội dung chính của từng trang: hiển thị biểu ngữ hệ thống, nội dung view và khay thông báo toast dùng chung *@
             <main class="page-content">
                 <partial name="_SystemBanner" />
                 @RenderBody()
             </main>
 
         </div>
+    </div>
+
+    @* Khay thông báo toast nổi dùng chung cho toàn bộ phân hệ (thành công màu xanh, thất bại màu đỏ kèm nguyên do) *@
+    @{
+        var lhSuccess = TempData["SuccessMessage"] as string;
+        var lhError = TempData["ErrorMessage"] as string;
+        var lhProjMsg = TempData["ProjectMessage"] as string;
+        var lhProjType = (TempData["ProjectMessageType"] as string ?? "success").ToLowerInvariant();
+        var lhModelErrors = ViewData.ModelState.Values
+            .SelectMany(v => v.Errors)
+            .Select(e => e.ErrorMessage)
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Distinct()
+            .ToList();
+    }
+    <div class="lh-toast-stack" id="lhToastStack" aria-live="polite" aria-atomic="true">
+        @if (!string.IsNullOrWhiteSpace(lhSuccess))
+        {
+            <div class="lh-toast is-success" role="status" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">✓</span>
+                <div class="lh-toast-body">
+                    <strong>Thành công</strong>
+                    <span>@lhSuccess</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(lhError))
+        {
+            <div class="lh-toast is-error" role="alert" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">!</span>
+                <div class="lh-toast-body">
+                    <strong>Thao tác thất bại</strong>
+                    <span>@lhError</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(lhProjMsg))
+        {
+            var isErr = lhProjType == "error" || lhProjType == "danger";
+            <div class="lh-toast @(isErr ? "is-error" : "is-success")" role="@(isErr ? "alert" : "status")" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">@(isErr ? "!" : "✓")</span>
+                <div class="lh-toast-body">
+                    <strong>@(isErr ? "Thao tác thất bại" : "Thành công")</strong>
+                    <span>@lhProjMsg</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
+        @foreach (var err in lhModelErrors)
+        {
+            <div class="lh-toast is-error" role="alert" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">!</span>
+                <div class="lh-toast-body">
+                    <strong>Dữ liệu chưa hợp lệ</strong>
+                    <span>@err</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
     </div>
 
     <script src="~/js/lifehub.js" asp-append-version="true"></script>

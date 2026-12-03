@@ -362,3 +362,247 @@
         }
     });
 })();
+
+/* =====================================================================
+   THÔNG BÁO TOAST & KIỂM TRA TRƯỜNG BẮT BUỘC DÙNG CHUNG TOÀN HỆ THỐNG
+   - window.LifeHub.toast(message, type, title): hiển thị thông báo thành công / thất bại rõ nguyên do.
+   - window.LifeHub.markRequiredLabels(container): tự động gắn dấu * đỏ cho nhãn của input [required].
+   - window.LifeHub.validateForm(form): kiểm tra toàn bộ trường bắt buộc & ràng buộc ngày/giờ/số trước khi gửi.
+   ===================================================================== */
+(function () {
+    "use strict";
+
+    window.LifeHub = window.LifeHub || {};
+
+    function getStack() {
+        var stack = document.getElementById("lhToastStack");
+        if (!stack) {
+            stack = document.createElement("div");
+            stack.id = "lhToastStack";
+            stack.className = "lh-toast-stack";
+            stack.setAttribute("aria-live", "polite");
+            stack.setAttribute("aria-atomic", "true");
+            document.body.appendChild(stack);
+        }
+        return stack;
+    }
+
+    function scheduleDismiss(toastEl, isError) {
+        var ms = isError ? 7000 : 4500;
+        var timer = setTimeout(function () {
+            if (toastEl && toastEl.parentNode) toastEl.remove();
+        }, ms);
+        var closeBtn = toastEl.querySelector("[data-lh-toast-close]");
+        if (closeBtn) {
+            closeBtn.addEventListener("click", function () {
+                clearTimeout(timer);
+                toastEl.remove();
+            });
+        }
+    }
+
+    // Tự động hẹn giờ đóng các toast được server render sẵn qua TempData
+    document.querySelectorAll("[data-lh-toast]").forEach(function (t) {
+        scheduleDismiss(t, t.classList.contains("is-error"));
+    });
+
+    // Hiển thị toast từ JavaScript (type: 'success' | 'error' | 'info')
+    window.LifeHub.toast = function (message, type, customTitle) {
+        if (!message) return;
+        var kind = type === "error" || type === "danger" ? "error" : type === "info" ? "info" : "success";
+        var stack = getStack();
+
+        var item = document.createElement("div");
+        item.className = "lh-toast is-" + kind;
+        item.setAttribute("role", kind === "error" ? "alert" : "status");
+
+        var ico = document.createElement("span");
+        ico.className = "lh-toast-ico";
+        ico.setAttribute("aria-hidden", "true");
+        ico.textContent = kind === "error" ? "!" : kind === "info" ? "i" : "✓";
+
+        var body = document.createElement("div");
+        body.className = "lh-toast-body";
+        var titleEl = document.createElement("strong");
+        titleEl.textContent = customTitle || (kind === "error" ? "Thao tác thất bại" : kind === "info" ? "Thông báo" : "Thành công");
+        var msgEl = document.createElement("span");
+        msgEl.textContent = String(message);
+        body.appendChild(titleEl);
+        body.appendChild(msgEl);
+
+        var close = document.createElement("button");
+        close.type = "button";
+        close.className = "lh-toast-close";
+        close.setAttribute("data-lh-toast-close", "");
+        close.setAttribute("aria-label", "Đóng thông báo");
+        close.textContent = "×";
+
+        item.appendChild(ico);
+        item.appendChild(body);
+        item.appendChild(close);
+        stack.appendChild(item);
+
+        scheduleDismiss(item, kind === "error");
+    };
+
+    // Tự động gắn dấu * đỏ vào label của những ô có thuộc tính required
+    window.LifeHub.markRequiredLabels = function (root) {
+        var scope = root || document;
+        scope.querySelectorAll("form [required]").forEach(function (ctrl) {
+            if (ctrl.type === "hidden") return;
+            var label = null;
+            if (ctrl.id) {
+                label = scope.querySelector('label[for="' + CSS.escape(ctrl.id) + '"]');
+            }
+            if (!label) {
+                var field = ctrl.closest(".field");
+                if (field) label = field.querySelector("label");
+            }
+            if (!label || label.querySelector(".required, .lh-req")) return;
+            var star = document.createElement("span");
+            star.className = "required";
+            star.setAttribute("aria-hidden", "true");
+            star.textContent = " *";
+            label.appendChild(star);
+        });
+    };
+
+    function getFieldLabel(ctrl) {
+        var label = null;
+        if (ctrl.id) label = document.querySelector('label[for="' + CSS.escape(ctrl.id) + '"]');
+        if (!label) {
+            var field = ctrl.closest(".field");
+            if (field) label = field.querySelector("label");
+        }
+        if (!label) return ctrl.getAttribute("aria-label") || ctrl.name || "Thông tin bắt buộc";
+        return label.textContent.replace(/\*/g, "").trim();
+    }
+
+    function isCtrlVisible(ctrl) {
+        if (ctrl.disabled || ctrl.type === "hidden") return false;
+        var el = ctrl;
+        while (el && el !== document.body) {
+            if (el.hidden) return false;
+            el = el.parentElement;
+        }
+        return true;
+    }
+
+    window.LifeHub.clearFormErrors = function (form) {
+        if (!form) return;
+        form.querySelectorAll(".is-invalid").forEach(function (el) { el.classList.remove("is-invalid"); });
+        form.querySelectorAll(".lh-field-err").forEach(function (el) { el.remove(); });
+        var box = form.querySelector(".form-error");
+        if (box) { box.textContent = ""; box.hidden = true; }
+    };
+
+    // Kiểm tra dữ liệu form và báo rõ nguyên nhân nếu thiếu/sai
+    window.LifeHub.validateForm = function (form) {
+        if (!form) return true;
+        window.LifeHub.clearFormErrors(form);
+
+        var errors = [];
+        var firstBad = null;
+
+        function addErr(ctrl, msg) {
+            if (!firstBad) firstBad = ctrl;
+            if (ctrl) {
+                ctrl.classList.add("is-invalid");
+                var wrap = ctrl.closest(".field") || ctrl.parentElement;
+                if (wrap && !wrap.querySelector(".lh-field-err")) {
+                    var span = document.createElement("small");
+                    span.className = "lh-field-err";
+                    span.textContent = msg;
+                    wrap.appendChild(span);
+                }
+            }
+            errors.push(msg);
+        }
+
+        Array.from(form.elements).forEach(function (ctrl) {
+            if (!ctrl.name || !isCtrlVisible(ctrl)) return;
+            var label = getFieldLabel(ctrl);
+            var val = typeof ctrl.value === "string" ? ctrl.value.trim() : "";
+
+            if (ctrl.hasAttribute("required")) {
+                if (ctrl.type === "checkbox" && !ctrl.checked) {
+                    addErr(ctrl, "Vui lòng xác nhận mục \"" + label + "\".");
+                    return;
+                }
+                if (ctrl.type === "file" && (!ctrl.files || ctrl.files.length === 0)) {
+                    addErr(ctrl, "Vui lòng chọn tệp cho mục \"" + label + "\".");
+                    return;
+                }
+                if (!val) {
+                    addErr(ctrl, "Vui lòng nhập " + label + ".");
+                    return;
+                }
+            }
+
+            if (val && ctrl.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+                addErr(ctrl, label + " chưa đúng định dạng email.");
+                return;
+            }
+            if (val && ctrl.type === "url" && !/^https?:\/\/.+/i.test(val)) {
+                addErr(ctrl, label + " phải bắt đầu bằng http:// hoặc https://.");
+                return;
+            }
+            if (val && ctrl.type === "number") {
+                var num = Number(val);
+                if (Number.isNaN(num)) {
+                    addErr(ctrl, label + " phải là số hợp lệ.");
+                    return;
+                }
+                if (ctrl.min !== "" && num < Number(ctrl.min)) {
+                    addErr(ctrl, label + " phải lớn hơn hoặc bằng " + ctrl.min + ".");
+                    return;
+                }
+                if (ctrl.max !== "" && num > Number(ctrl.max)) {
+                    addErr(ctrl, label + " không được vượt quá " + ctrl.max + ".");
+                    return;
+                }
+            }
+        });
+
+        // Kiểm tra cặp ngày bắt đầu / kết thúc (nếu có)
+        var dStart = form.querySelector("[data-date-start], [name='StartDate']");
+        var dEnd = form.querySelector("[data-date-end], [name='EndDate'], [name='TargetDate'], [name='DueDate'], [name='ToDate']");
+        if (dStart && dEnd && isCtrlVisible(dStart) && isCtrlVisible(dEnd) && dStart.value && dEnd.value && dEnd.value < dStart.value) {
+            addErr(dEnd, "Ngày kết thúc/hạn chót không được nhỏ hơn ngày bắt đầu.");
+        }
+
+        // Kiểm tra cặp giờ bắt đầu / kết thúc (nếu có)
+        var tStart = form.querySelector("[data-time-start], [name='Start'], [name='StartTime']");
+        var tEnd = form.querySelector("[data-time-end], [name='End'], [name='EndTime']");
+        if (tStart && tEnd && isCtrlVisible(tStart) && isCtrlVisible(tEnd) && tStart.value && tEnd.value && tEnd.value <= tStart.value) {
+            addErr(tEnd, "Giờ kết thúc phải sau giờ bắt đầu.");
+        }
+
+        if (errors.length > 0) {
+            var box = form.querySelector(".form-error");
+            if (box) {
+                box.textContent = errors[0];
+                box.hidden = false;
+            }
+            window.LifeHub.toast(errors[0], "error", "Chưa thể thao tác");
+            if (firstBad && typeof firstBad.focus === "function") firstBad.focus();
+            return false;
+        }
+        return true;
+    };
+
+    document.addEventListener("DOMContentLoaded", function () {
+        window.LifeHub.markRequiredLabels(document);
+    });
+
+    // Tự xóa trạng thái lỗi khi người dùng bắt đầu nhập lại
+    document.addEventListener("input", function (e) {
+        var t = e.target;
+        if (t && t.classList && t.classList.contains("is-invalid")) {
+            t.classList.remove("is-invalid");
+            var field = t.closest(".field");
+            var err = field && field.querySelector(".lh-field-err");
+            if (err) err.remove();
+        }
+    });
+})();

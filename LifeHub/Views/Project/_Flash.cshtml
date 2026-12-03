@@ -1,9 +1,1 @@
-@{
-    var message = TempData["ProjectMessage"] as string;
-    var type = TempData["ProjectMessageType"] as string ?? "success";
-}
-
-@if (!string.IsNullOrEmpty(message))
-{
-    <div class="project-flash project-flash-@type" role="status">@message</div>
-}
+@* Thông báo thành công / thất bại đã được đồng bộ về khay #lhToastStack dùng chung trong _Layout.cshtml để tránh hiển thị trùng lặp. *@

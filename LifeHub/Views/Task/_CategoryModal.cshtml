@@ -124,7 +124,7 @@
                 <div class="task-form-grid">
 
                     <div class="field full">
-                        <label asp-for="Name">Tên danh mục</label>
+                        <label asp-for="Name">Tên danh mục <span class="required">*</span></label>
 
                         <input asp-for="Name"
                                data-category-field="name"
@@ -141,8 +141,7 @@
                                   data-category-field="description"
                                   rows="4"
                                   maxlength="500"
-                                  placeholder="Mô tả mục đích sử dụng danh mục...">
-                        </textarea>
+                                  placeholder="Mô tả mục đích sử dụng danh mục..."></textarea>
 
                         <span asp-validation-for="Description"></span>
                     </div>

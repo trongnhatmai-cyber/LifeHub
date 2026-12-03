@@ -1,0 +1,84 @@
+@model LifeHub.Models.ViewModels.ProjectManagement.ProjectDetailViewModel
+@* =====================================================================
+   MODAL TẠO NHIỆM VỤ DỰ ÁN (Project/Details.cshtml)
+   ===================================================================== *@
+@{
+    var d = Model;
+    var assignable = d.Members.Where(x => x.Role != "Viewer").ToList();
+    var priorities = new[] { ("low", "Thấp"), ("medium", "Trung bình"), ("high", "Cao"), ("urgent", "Khẩn cấp") };
+}
+
+<div class="project-modal" id="createTaskModal" role="dialog" aria-modal="true" aria-labelledby="createTaskTitle" hidden>
+    <div class="project-modal-backdrop" data-modal-close></div>
+
+    <div class="project-modal-box">
+        <header class="project-modal-head">
+            <div>
+                <span class="project-label">PROJECT TASK · @d.Key</span>
+                <h2 id="createTaskTitle">Tạo nhiệm vụ mới</h2>
+            </div>
+            <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section>
+            <form method="post" asp-controller="Project" asp-action="CreateTask" data-reset-on-open novalidate>
+                <input type="hidden" name="projectId" value="@d.Id" />
+
+                <div class="project-form-grid">
+                    <div class="field full">
+                        <label for="newTaskTitle">Tên nhiệm vụ <span class="required">*</span></label>
+                        <input type="text" id="newTaskTitle" name="title" maxlength="120" required placeholder="VD: Làm trang đăng nhập" />
+                    </div>
+
+                    <div class="field full">
+                        <label for="newTaskDesc">Mô tả</label>
+                        <textarea id="newTaskDesc" name="description" rows="3" maxlength="500" placeholder="Chi tiết yêu cầu công việc..."></textarea>
+                    </div>
+
+                    <div class="field">
+                        <label for="newTaskStatus">Trạng thái cột</label>
+                        <select id="newTaskStatus" name="status">
+                            @foreach (var c in d.Columns)
+                            {
+                                <option value="@c.Key">@c.Title</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="newTaskPriority">Mức ưu tiên</label>
+                        <select id="newTaskPriority" name="priority">
+                            @foreach (var (value, label) in priorities)
+                            {
+                                <option value="@value" selected="@(value == "medium")">@label</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="newTaskDue">Hạn chót</label>
+                        <input type="date" id="newTaskDue" name="dueDate" />
+                    </div>
+
+                    <div class="field">
+                        <label for="newTaskAssignee">Giao cho</label>
+                        <select id="newTaskAssignee" name="assigneeId">
+                            <option value="">Chưa giao</option>
+                            @foreach (var mb in assignable)
+                            {
+                                <option value="@mb.UserId">@mb.Name</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <p class="form-error" data-form-note hidden></p>
+
+                <footer class="project-modal-foot">
+                    <button type="button" class="project-btn" data-modal-close>Hủy</button>
+                    <button type="submit" class="project-btn primary">Tạo nhiệm vụ</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

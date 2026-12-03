@@ -1,18 +1,1 @@
-@* Toast thông báo nhanh của phân hệ Trợ lý AI (đồng bộ chuẩn _GoalFlash / _HabitFlash). *@
-@{
-    var ok = TempData["SuccessMessage"] as string;
-    var err = TempData["ErrorMessage"] as string;
-}
-@if (!string.IsNullOrWhiteSpace(ok) || !string.IsNullOrWhiteSpace(err))
-{
-    <div class="ai-toast-stack">
-        @if (!string.IsNullOrWhiteSpace(ok))
-        {
-            <div class="ai-toast" role="status" data-toast>@ok</div>
-        }
-        @if (!string.IsNullOrWhiteSpace(err))
-        {
-            <div class="ai-toast error" role="alert" data-toast>@err</div>
-        }
-    </div>
-}
+@* Thông báo thành công / thất bại đã được đồng bộ về khay #lhToastStack dùng chung trong _Layout.cshtml để tránh hiển thị trùng lặp. *@
