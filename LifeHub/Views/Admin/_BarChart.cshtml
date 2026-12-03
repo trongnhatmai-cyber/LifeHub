@@ -1,0 +1,57 @@
+@* Biểu đồ cột bằng SVG thuần (không cần thư viện). Model: AdminBarChartModel *@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminBarChartModel
+@using System.Globalization
+@{
+    var pts = Model.Points;
+    var n = Math.Max(pts.Count, 1);
+    const double W = 720, H = 260, padL = 34, padR = 6, padT = 10, padB = 28;
+    double plotW = W - padL - padR, plotH = H - padT - padB;
+
+    // Chia trục Y thành 4 khoảng với bước "đẹp" (1, 2, 5, 10...). Số liệu luôn là số nguyên.
+    var maxVal = pts.Count == 0 ? 0 : pts.Max(p => p.Value);
+    var raw = Math.Max(maxVal, 1) / 4.0;
+    var mag = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+    var norm = raw / mag;
+    var step = Math.Max(1, (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag);
+    var top = step * 4;
+
+    string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+    var slot = plotW / n;
+    var barW = Math.Min(slot * 0.62, 28);
+    var total = pts.Sum(p => p.Value);
+}
+<div class="ad-chart-scroll">
+<svg class="ad-chart" id="@Model.Id" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="@Model.AriaLabel (tổng @total)" preserveAspectRatio="xMidYMid meet">
+    @for (var i = 0; i <= 4; i++)
+    {
+        var y = padT + plotH * (1 - i / 4.0);
+        <g>
+            <line class="ad-grid" x1="@F(padL)" x2="@F(W - padR)" y1="@F(y)" y2="@F(y)" />
+            <text class="ad-axis" x="@F(padL - 8)" y="@F(y + 4)" text-anchor="end">@((int)(step * i))</text>
+        </g>
+    }
+    @for (var i = 0; i < pts.Count; i++)
+    {
+        var p = pts[i];
+        var h = plotH * p.Value / top;
+        var x = padL + slot * i + (slot - barW) / 2;
+        var y = padT + plotH - h;
+        <g class="ad-bar">
+            <rect class="ad-bar-hit" x="@F(padL + slot * i)" y="@F(padT)" width="@F(slot)" height="@F(plotH)" />
+            @if (p.Value > 0)
+            {
+                <rect class="ad-bar-fill" x="@F(x)" y="@F(y)" width="@F(barW)" height="@F(h)" rx="4" />
+            }
+            else
+            {
+                <rect class="ad-bar-zero" x="@F(x)" y="@F(padT + plotH - 2)" width="@F(barW)" height="2" rx="1" />
+            }
+            <title>@p.Tooltip</title>
+        </g>
+        @if (i % Math.Max(Model.LabelEvery, 1) == 0 || i == pts.Count - 1 && Model.LabelEvery == 1)
+        {
+            <g><text class="ad-axis" x="@F(padL + slot * i + slot / 2)" y="@F(H - 8)" text-anchor="middle">@p.Label</text></g>
+        }
+    }
+</svg>
+</div>

@@ -555,19 +555,56 @@ html[data-theme="dark"] .report-page .st-upcoming,  :root[data-theme="dark"] .re
 
 /* =====================================================================
    16. BIỂU ĐỒ
-   SVG do C# vẽ (ReportCharts). Màu chuỗi: style="--rc-color:#..." trên từng phần tử.
-   .chart-grid: lưới 2 cột, .chart-card.wide chiếm cả hàng. .legend-btn bật/tắt từng chuỗi (report.js thêm class is-off).
-   Donut: chu vi chuẩn hóa 100, chữ ở giữa là HTML (.donut-center).
+   - .chart-grid: bố cục 2 cột cho các thẻ biểu đồ; .chart-card.wide trải rộng cả 2 cột.
+   - .chart-stage: khung định vị relative để đặt hộp tooltip nổi (.rc-tooltip) khi di chuột qua điểm.
+   - .rc-line: đường cong mượt độ dày 2.6px không tô nền; .rc-area: vùng tô gradient mờ bên dưới đường cong.
+   - .rc-dot: điểm mốc có viền trắng/nền trang nổi bật, phóng to nhẹ khi hover/focus để dễ xem giá trị.
+   - .rc-tooltip: thẻ tooltip nổi bo góc 10px nền tối/sáng tương phản cao hiển thị ngày, tên chuỗi và số liệu.
    ===================================================================== */
 .report-page .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 20px; }
 .report-page .chart-card.wide { grid-column: 1 / -1; }
+.report-page .chart-stage { position: relative; }
 .report-page .chart-scroll { overflow-x: auto; }
 .report-page .rc { display: block; width: 100%; min-width: 460px; height: auto; }
-.report-page .rc-grid { stroke: var(--report-border); stroke-width: 1; }
+.report-page .rc-grid { stroke: var(--report-border); stroke-width: 1; stroke-dasharray: 3 3; }
 .report-page .rc-axis { fill: var(--report-muted); font-size: var(--fs-xs); }
-.report-page .rc-line { fill: none; stroke: var(--rc-color); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.report-page .rc-dot { fill: var(--rc-color); }
-.report-page .rc-bar { fill: var(--rc-color); }
+.report-page .rc-area { pointer-events: none; transition: opacity .2s ease; }
+.report-page .rc-line { fill: none; stroke: var(--rc-color); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.report-page .rc-dot {
+    fill: var(--report-bg);
+    stroke: var(--rc-color);
+    stroke-width: 2.4;
+    cursor: pointer;
+    transition: r .15s ease, fill .15s ease, stroke-width .15s ease;
+    outline: none;
+}
+.report-page .rc-dot:hover,
+.report-page .rc-dot:focus {
+    r: 6;
+    fill: var(--rc-color);
+    stroke: var(--report-bg);
+    stroke-width: 2.5;
+}
+.report-page .rc-tooltip {
+    position: absolute;
+    z-index: 20;
+    pointer-events: none;
+    padding: 8px 11px;
+    border: 1px solid var(--report-border);
+    border-radius: 10px;
+    background: var(--report-bg);
+    color: var(--report-text);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, .16);
+    font-size: var(--fs-xs);
+    line-height: 1.45;
+    white-space: nowrap;
+    transform: translate(-50%, calc(-100% - 10px));
+}
+.report-page .rc-tooltip strong { display: block; font-size: var(--fs-sm); font-weight: 800; }
+.report-page .rc-tooltip span { display: inline-flex; align-items: center; gap: 6px; color: var(--report-muted); }
+.report-page .rc-tooltip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.report-page .rc-bar { fill: var(--rc-color); transition: opacity .15s ease; }
+.report-page .rc-bar:hover { opacity: .85; }
 .report-page .rc-series.is-off { display: none; }
 
 .report-page .chart-legend { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 12px; }

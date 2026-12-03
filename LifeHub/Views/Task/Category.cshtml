@@ -1,4 +1,3 @@
-
 @model LifeHub.Models.ViewModels.TaskManagement.TaskCategoryViewModel
 
 @{
@@ -72,7 +71,9 @@
 
                         <span class="task-category-icon"
                               style="--category-color: @category.Color">
-                            @category.Icon
+                            <svg class="lh-ico" aria-hidden="true">
+                                <use href="#i-@(string.IsNullOrWhiteSpace(category.Icon) ? "folder" : category.Icon.Trim().Replace("i-", ""))"></use>
+                            </svg>
                         </span>
 
                         <div class="task-category-card-actions">

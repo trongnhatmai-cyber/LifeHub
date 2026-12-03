@@ -11,7 +11,12 @@
 
     function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
+    // Chuyển thông báo về hệ thống toast dùng chung toàn trang (#lhToastStack)
     function toast(message, type) {
+        if (window.LifeHub && window.LifeHub.toast) {
+            window.LifeHub.toast(message, type);
+            return;
+        }
         if (!wrap) {
             wrap = document.createElement('div');
             wrap.className = 'project-toast-stack';
@@ -20,7 +25,7 @@
         }
         var el = document.createElement('div');
         el.className = 'project-toast project-toast-' + (type || 'info');
-        el.textContent = message; // textContent: không chèn HTML từ người dùng
+        el.textContent = message;
         wrap.appendChild(el);
         window.setTimeout(function () { el.remove(); }, 4200);
     }

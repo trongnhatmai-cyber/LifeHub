@@ -1,9 +1,11 @@
 @model LifeHub.Models.ViewModels.ProjectManagement.ProjectCardItem
-
+@* Thẻ hiển thị 1 dự án trên Project/Index và Project/All. Có nút "Chi tiết" mở modal xem/sửa/xóa và nút "Mở dự án" vào trang Details. *@
 @{
     var p = Model;
     var searchText = p.Name + " " + p.Description + " " + p.Key;
     var dueClass = p.IsOverdue ? "project-due is-overdue" : "project-due";
+    var detailUrl = Url.Action("Details", "Project", new { id = p.Id });
+    var canManage = string.Equals(p.Role, "Manager", StringComparison.OrdinalIgnoreCase);
 }
 
 <article class="project-item-card is-link" data-project-card style="--i:@p.SortIndex"
@@ -15,6 +17,7 @@
          data-name="@p.Name"
          data-search="@searchText">
     <div>
+        @* Phần đầu thẻ: tên dự án, mã dự án, vai trò và nhãn trạng thái *@
         <div class="project-top">
             <div>
                 <h3><a asp-controller="Project" asp-action="Details" asp-route-id="@p.Id" class="project-card-link">@p.Name</a></h3>
@@ -28,6 +31,7 @@
     </div>
 
     <div>
+        @* Thanh tiến độ công việc trong dự án *@
         <div class="project-progress">
             <div class="project-progress-head">
                 <span>Tiến độ thực hiện</span>
@@ -36,6 +40,7 @@
             <div class="bar"><i style="width:@p.ProgressPercent%;"></i></div>
         </div>
 
+        @* Hàng thông tin thành viên và hạn chót *@
         <div class="project-meta">
             <div class="project-members">
                 <div class="project-avatars">
@@ -57,9 +62,28 @@
             </div>
         </div>
 
+        @* Chân thẻ: thời gian cập nhật, nút Chi tiết (mở modal) và liên kết Mở dự án *@
         <div class="project-foot">
             <span>Cập nhật @p.ActivityText</span>
-            <span class="project-open">Xem chi tiết <i>→</i></span>
+            <div class="project-foot-actions">
+                <button type="button" class="row-btn"
+                        data-open-project-modal="detail"
+                        data-id="@p.Id"
+                        data-name="@p.Name"
+                        data-key="@p.Key"
+                        data-description="@p.Description"
+                        data-status="@p.Status"
+                        data-status-key="@p.StatusKey"
+                        data-role="@p.Role"
+                        data-progress="@p.ProgressPercent% (@p.CompletedTasks/@p.TotalTasks việc)"
+                        data-members="@p.MemberCount thành viên"
+                        data-due="@p.DueDate.ToString("yyyy-MM-dd")"
+                        data-due-label="@p.DueDate.ToString("dd/MM/yyyy")"
+                        data-duetext="@p.DueText"
+                        data-detail-url="@detailUrl"
+                        data-can-manage="@(canManage ? "true" : "false")">Chi tiết</button>
+                <a asp-controller="Project" asp-action="Details" asp-route-id="@p.Id" class="project-open">Mở dự án <i>→</i></a>
+            </div>
         </div>
     </div>
 </article>

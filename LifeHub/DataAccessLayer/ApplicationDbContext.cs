@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using LifeHub.Models;
 using LifeHub.Models.SystemManagement;
 using LifeHub.Models.StudyManagement;
@@ -29,6 +29,10 @@ public class ApplicationDbContext :DbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
+    public DbSet<AppLog> AppLogs => Set<AppLog>();
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<Feedback> Feedbacks => Set<Feedback>();
+    public DbSet<FeedbackActivity> FeedbackActivities => Set<FeedbackActivity>();
 
     // 3. Study Management
     public DbSet<Semester> Semesters => Set<Semester>();
@@ -748,6 +752,36 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<Achievement>()
             .HasIndex(a => a.BadgeCode)
             .IsUnique();
+        
+        //User & FeedBack 1-1
+        modelBuilder.Entity<Feedback>()
+            .HasOne(f => f.User)
+            .WithMany()
+            .HasForeignKey(f => f.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+            //Admin & FeedBack 1 - N
+        modelBuilder.Entity<Feedback>()
+            .HasOne(f => f.HandledByUser)
+            .WithMany()
+            .HasForeignKey(f => f.HandledByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Feedback 1 - N FeedbackActivity (xóa phản hồi thì xóa luôn lịch sử); người thực hiện giữ Restrict
+        modelBuilder.Entity<FeedbackActivity>()
+            .HasOne(a => a.Feedback)
+            .WithMany(f => f.Activities)
+            .HasForeignKey(a => a.FeedbackId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<FeedbackActivity>()
+            .HasOne(a => a.ActorUser)
+            .WithMany()
+            .HasForeignKey(a => a.ActorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<FeedbackActivity>().HasIndex(a => new { a.FeedbackId, a.CreatedAt });
+        modelBuilder.Entity<Feedback>().HasIndex(f => new { f.Status, f.CreatedAt });
         // ==========================================
         // 19. TABLE MAPPING
         // ==========================================
@@ -759,6 +793,7 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<Notification>().ToTable("notifications");
         modelBuilder.Entity<Reminder>().ToTable("reminders");
         modelBuilder.Entity<SystemLog>().ToTable("system_logs");
+        modelBuilder.Entity<FeedbackActivity>().ToTable("feedback_activities");
 
         // 2. Study Management
         modelBuilder.Entity<Semester>().ToTable("semesters");
@@ -968,8 +1003,48 @@ public class ApplicationDbContext :DbContext
                 .HasMaxLength(45)
                 .IsUnicode(false);
 
+            entity.Property(x => x.Result)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue("success");
+
+            entity.Property(x => x.Target)
+                .HasMaxLength(200);
+
             entity.Property(x => x.CreatedAt)
                 .HasDefaultValueSql("GETDATE()");
+
+            // Trang Nhật ký hoạt động lọc theo hành động và sắp theo thời gian
+            entity.HasIndex(x => new { x.Action, x.CreatedAt });
+        });
+
+        // ==========================================
+        // 25b. APP LOG (log kỹ thuật / lỗi vận hành)
+        // ==========================================
+        modelBuilder.Entity<AppLog>(entity =>
+        {
+            entity.ToTable("app_logs");
+            entity.Property(x => x.Source).HasMaxLength(200).IsUnicode(false);
+            entity.Property(x => x.Module).HasMaxLength(60);
+            entity.Property(x => x.Message).HasMaxLength(1000);
+            entity.Property(x => x.CorrelationId).HasMaxLength(100).IsUnicode(false);
+            entity.Property(x => x.RequestPath).HasMaxLength(300);
+            entity.HasIndex(x => x.CreatedAt);
+            entity.HasIndex(x => new { x.Level, x.CreatedAt });
+            entity.HasIndex(x => x.CorrelationId);
+        });
+
+        // ==========================================
+        // 25c. SYSTEM SETTING (cấu hình chung, một dòng duy nhất)
+        // ==========================================
+        modelBuilder.Entity<SystemSetting>(entity =>
+        {
+            entity.ToTable("system_settings");
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.AppName).HasMaxLength(60);
+            entity.Property(x => x.Description).HasMaxLength(300);
+            entity.Property(x => x.AnnouncementText).HasMaxLength(300);
+            entity.Property(x => x.MaintenanceMessage).HasMaxLength(500);
         });
         // ==========================================
         // 26. STUDY MANAGEMENT CONFIGURATION

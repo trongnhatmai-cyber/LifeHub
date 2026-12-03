@@ -1,0 +1,145 @@
+@* =====================================================================
+   MODAL DỰ ÁN (Dùng chung cho Project/Index.cshtml và Project/All.cshtml)
+   Theo chuẩn phân hệ Work (_TaskModal): 1 hộp thoại duy nhất gồm 3 chế độ:
+     - detail : Xem chi tiết dự án (kèm nút Mở không gian dự án, Sửa, Xóa)
+     - form   : Tạo dự án mới (gửi thật Project/Create) hoặc Chỉnh sửa dự án
+     - delete : Xác nhận xóa dự án
+   ===================================================================== *@
+<div class="project-modal" id="projectModal" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle" hidden>
+    @* Lớp nền mờ phía sau hộp thoại, bấm vào để đóng *@
+    <div class="project-modal-backdrop" data-modal-close></div>
+
+    @* Khung hộp thoại chính *@
+    <div class="project-modal-box">
+
+        @* Phần đầu modal: nhãn phân hệ, tiêu đề động và nút đóng *@
+        <header class="project-modal-head">
+            <div>
+                <span class="project-label">PROJECT MANAGEMENT</span>
+                <h2 id="projectModalTitle" data-project-modal-title>Chi tiết dự án</h2>
+            </div>
+            <button type="button" class="project-modal-close" data-modal-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* =================================================================
+           CHẾ ĐỘ 1: XEM CHI TIẾT DỰ ÁN
+           ================================================================= *@
+        <section data-project-section="detail" hidden>
+            <div class="project-detail-heading">
+                <div class="project-detail-badges">
+                    <span class="summary-badge" data-pdetail="key">KEY</span>
+                    <span class="status" data-pdetail="status">Trạng thái</span>
+                    <span class="summary-badge" data-pdetail="role">Vai trò</span>
+                </div>
+                <h3 data-pdetail="name">Tên dự án</h3>
+                <p data-pdetail="description">Chưa có mô tả.</p>
+            </div>
+
+            @* Lưới 2 cột hiển thị thông tin tổng quan của dự án *@
+            <div class="project-detail-information">
+                <div class="project-detail-field">
+                    <span>Tiến độ thực hiện</span>
+                    <strong data-pdetail="progress">0%</strong>
+                </div>
+                <div class="project-detail-field">
+                    <span>Thành viên</span>
+                    <strong data-pdetail="members">0 thành viên</strong>
+                </div>
+                <div class="project-detail-field">
+                    <span>Hạn chót</span>
+                    <strong data-pdetail="due">—</strong>
+                </div>
+                <div class="project-detail-field">
+                    <span>Tình trạng thời hạn</span>
+                    <strong data-pdetail="duetext">—</strong>
+                </div>
+            </div>
+
+            @* Chân modal chi tiết: Xóa (trái), Mở dự án + Chỉnh sửa + Đóng (phải) *@
+            <footer class="project-modal-foot">
+                <button type="button" class="project-btn danger-outline" data-project-mode="delete" data-project-manage-only hidden>
+                    Xóa
+                </button>
+                <a class="project-btn" data-pdetail-link href="#">Mở dự án &rarr;</a>
+                <button type="button" class="project-btn" data-modal-close>Đóng</button>
+                <button type="button" class="project-btn primary" data-project-mode="edit" data-project-manage-only hidden>
+                    Chỉnh sửa
+                </button>
+            </footer>
+        </section>
+
+        @* =================================================================
+           CHẾ ĐỘ 2: THÊM MỚI / CHỈNH SỬA DỰ ÁN
+           ================================================================= *@
+        <section data-project-section="form" hidden>
+            <form id="projectForm" method="post" asp-controller="Project" asp-action="Create" data-reset-on-open novalidate>
+                <input type="hidden" name="id" value="" data-project-field="id" />
+
+                <div class="project-form-grid">
+                    <div class="field full">
+                        <label for="newProjectName">Tên dự án <span class="required">*</span></label>
+                        <input type="text" id="newProjectName" name="name" data-project-field="name" maxlength="80" required placeholder="VD: Website nhóm NET108" />
+                    </div>
+
+                    <div class="field">
+                        <label for="newProjectKey">Mã dự án (2–6 ký tự)</label>
+                        <input type="text" id="newProjectKey" name="key" data-project-field="key" maxlength="6" placeholder="Bỏ trống để tự tạo" />
+                    </div>
+
+                    <div class="field">
+                        <label for="newProjectStatus">Trạng thái</label>
+                        <select id="newProjectStatus" name="status" data-project-field="status">
+                            <option value="Lên kế hoạch">Lên kế hoạch</option>
+                            <option value="Đang chạy">Đang chạy</option>
+                            <option value="Tạm dừng">Tạm dừng</option>
+                            <option value="Hoàn thành">Hoàn thành</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="newProjectStart">Ngày bắt đầu <span class="required">*</span></label>
+                        <input type="date" id="newProjectStart" name="startDate" data-project-field="start" required data-date-start />
+                    </div>
+
+                    <div class="field">
+                        <label for="newProjectDue">Hạn chót <span class="required">*</span></label>
+                        <input type="date" id="newProjectDue" name="dueDate" data-project-field="due" required data-date-end />
+                    </div>
+
+                    <div class="field full">
+                        <label for="newProjectDesc">Mô tả</label>
+                        <textarea id="newProjectDesc" name="description" data-project-field="description" rows="3" maxlength="300" placeholder="Mục tiêu và phạm vi của dự án"></textarea>
+                    </div>
+                </div>
+
+                <p class="form-error" data-form-note hidden></p>
+
+                <footer class="project-modal-foot">
+                    <button type="button" class="project-btn" data-modal-close>Hủy</button>
+                    <button type="submit" class="project-btn primary" data-project-submit>Tạo dự án</button>
+                </footer>
+            </form>
+        </section>
+
+        @* =================================================================
+           CHẾ ĐỘ 3: XÁC NHẬN XÓA DỰ ÁN
+           ================================================================= *@
+        <section data-project-section="delete" hidden>
+            <div class="project-delete-content">
+                <span class="project-delete-icon">!</span>
+                <h3>Xóa dự án?</h3>
+                <p>Bạn có chắc chắn muốn xóa dự án <strong data-pdelete="name"></strong>?</p>
+                <p>Mọi nhiệm vụ, cột mốc và bình luận liên quan trong dự án sẽ bị ảnh hưởng.</p>
+            </div>
+
+            <form id="projectDeleteForm" method="post" data-simulate>
+                <input type="hidden" name="id" data-pdelete-id />
+                <footer class="project-modal-foot">
+                    <button type="button" class="project-btn" data-project-mode="detail">Quay lại</button>
+                    <button type="submit" class="project-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+
+    </div>
+</div>

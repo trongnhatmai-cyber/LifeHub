@@ -62,18 +62,63 @@ public static class ReportCharts
         }
     }
 
-    /// <summary>Biểu đồ đường. Điểm không có dữ liệu (null) làm đứt đường, không bị tính là 0.</summary>
+    /// <summary>
+    /// Biểu đồ đường cong mượt có vùng tô nền (Smooth Area Chart).
+    /// Dùng nội suy đường cong đơn điệu để đường mượt mà nhưng không bị vọt quá mức dữ liệu.
+    /// Điểm không có dữ liệu (null) làm ngắt đoạn đường, không bị tính là 0.
+    /// </summary>
     public static string Line(ChartData d, double w = 640, double h = 240)
     {
-        const double L = 46, R = 14, T = 12, B = 30;
+        const double L = 46, R = 14, T = 14, B = 30;
         var n = d.Labels.Count;
         var values = d.Series.SelectMany(s => s.Values).Where(v => v.HasValue).Select(v => v!.Value).ToList();
         var max = NiceMax(values.Count == 0 ? 0 : values.Max(), d.Kind == "int");
         double X(int i) => n <= 1 ? L + (w - L - R) / 2 : L + i * (w - L - R) / (n - 1);
         double Y(double v) => T + (1 - v / max) * (h - T - B);
+        var baseY = Y(0);
 
+        // Tạo đường cong Bezier mượt không vượt khung giữa các điểm liên tiếp
+        string BuildSmoothPath(List<(double x, double y)> pts)
+        {
+            if (pts.Count == 0) return "";
+            if (pts.Count == 1) return $"M {F(pts[0].x)},{F(pts[0].y)}";
+            var path = new StringBuilder($"M {F(pts[0].x)},{F(pts[0].y)}");
+            for (var i = 0; i < pts.Count - 1; i++)
+            {
+                var p0 = i > 0 ? pts[i - 1] : pts[i];
+                var p1 = pts[i];
+                var p2 = pts[i + 1];
+                var p3 = i + 2 < pts.Count ? pts[i + 2] : pts[i + 1];
+
+                var cp1x = p1.x + (p2.x - p0.x) / 6.0;
+                var cp1y = p1.y + (p2.y - p0.y) / 6.0;
+                var cp2x = p2.x - (p3.x - p1.x) / 6.0;
+                var cp2y = p2.y - (p3.y - p1.y) / 6.0;
+
+                // Giới hạn điểm điều khiển trong đoạn [min(p1.y, p2.y), max(p1.y, p2.y)] để đường không lún xuống dưới trục 0
+                var minY = Math.Min(p1.y, p2.y);
+                var maxY = Math.Max(p1.y, p2.y);
+                cp1y = Math.Clamp(cp1y, minY, maxY);
+                cp2y = Math.Clamp(cp2y, minY, maxY);
+
+                path.Append($" C {F(cp1x)},{F(cp1y)} {F(cp2x)},{F(cp2y)} {F(p2.x)},{F(p2.y)}");
+            }
+            return path.ToString();
+        }
+
+        var uid = Guid.NewGuid().ToString("N")[..6];
         var sb = new StringBuilder();
         sb.Append($"""<svg class="rc" viewBox="0 0 {F(w)} {F(h)}" role="img" aria-label="{E(d.Title)}">""");
+
+        // Định nghĩa gradient tô nền mờ phía dưới mỗi đường cong
+        sb.Append("<defs>");
+        for (var si = 0; si < d.Series.Count; si++)
+        {
+            var c = E(d.Series[si].Color);
+            sb.Append($"""<linearGradient id="rc-grad-{uid}-{si}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{c}" stop-opacity="0.26" /><stop offset="100%" stop-color="{c}" stop-opacity="0.01" /></linearGradient>""");
+        }
+        sb.Append("</defs>");
+
         Grid(sb, w, h, L, R, T, B, max, d.Kind);
         for (var si = 0; si < d.Series.Count; si++)
         {
@@ -82,15 +127,31 @@ public static class ReportCharts
             var run = new List<int>();
             void Flush()
             {
-                if (run.Count >= 2) sb.Append($"""<polyline class="rc-line" points="{string.Join(" ", run.Select(i => F(X(i)) + "," + F(Y(s.Values[i]!.Value))))}" />""");
+                if (run.Count >= 2)
+                {
+                    var pts = run.Select(i => (
+                        x: X(i),
+                        y: Y(s.Values[i]!.Value)
+                    )).ToList();
+                    var lineD = BuildSmoothPath(pts);
+                    var areaD = $"{lineD} L {F(pts[^1].x)},{F(baseY)} L {F(pts[0].x)},{F(baseY)} Z";
+                    sb.Append($"""<path class="rc-area" d="{areaD}" fill="url(#rc-grad-{uid}-{si})" />""");
+                    sb.Append($"""<path class="rc-line" d="{lineD}" />""");
+                }
                 run.Clear();
             }
             for (var i = 0; i < n; i++) { if (s.Values[i].HasValue) run.Add(i); else Flush(); }
             Flush();
-            if (n <= 31)
-                for (var i = 0; i < n; i++)
-                    if (s.Values[i].HasValue)
-                        sb.Append($"""<circle class="rc-dot" cx="{F(X(i))}" cy="{F(Y(s.Values[i]!.Value))}" r="3"><title>{E(d.Labels[i])}, {E(s.Name)}: {E(Format(s.Values[i]!.Value, d.Kind))}</title></circle>""");
+
+            // Vẽ điểm hover cho toàn bộ mốc có dữ liệu
+            for (var i = 0; i < n; i++)
+            {
+                if (!s.Values[i].HasValue) continue;
+                var valText = Format(s.Values[i]!.Value, d.Kind);
+                var cx = F(X(i));
+                var cy = F(Y(s.Values[i]!.Value));
+                sb.Append($"""<circle class="rc-dot" cx="{cx}" cy="{cy}" r="4" tabindex="0" data-tip-label="{E(d.Labels[i])}" data-tip-series="{E(s.Name)}" data-tip-value="{E(valText)}" data-tip-color="{E(s.Color)}"><title>{E(d.Labels[i])}, {E(s.Name)}: {E(valText)}</title></circle>""");
+            }
             sb.Append("</g>");
         }
         XLabels(sb, d, X, h, Math.Max(1, (int)Math.Ceiling(n / 7.0)));

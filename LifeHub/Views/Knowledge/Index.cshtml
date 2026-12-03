@@ -1,35 +1,29 @@
-@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeViewModel
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeOverviewPageViewModel
+@using LifeHub.Models.ViewModels.KnowledgeManagement
 
 @{
     Layout = "_Layout";
-    ViewData["Title"] = "Kiến thức & Tài liệu";
-    ViewData["ActivePage"] = "Knowledge";
-
-    var m = Model;
+    ViewData["Title"] = "Không gian kiến thức";
+    ViewData["ActivePage"] = "KnowledgeOverview";
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/knowledge.css" asp-append-version="true" />
 }
 
-<div class="knowledge-page">
-    <!-- TIÊU ĐỀ PHÂN HỆ KIẾN THỨC & TÀI LIỆU -->
-    <header class="knowledge-heading">
-        <div>
-            <span class="knowledge-label">KNOWLEDGE MANAGEMENT · NOTES & LIBRARY</span>
-            <h1>Kiến thức & Tài liệu</h1>
-            <p>Lưu trữ sổ tay ghi chép, quản lý thư viện tài liệu cá nhân và liên kết theo môn học.</p>
-        </div>
+<div class="knowledge-page" data-module="overview">
+    <partial name="_KnowledgeHeader" model='new KnowledgeHeaderModel {
+        Label = "KIẾN THỨC",
+        Title = "Không gian kiến thức",
+        Description = "Ghi chú, danh mục và tài liệu của bạn, gom về một chỗ để tìm lại nhanh.",
+        Active = "overview", Actions = "overview" }' />
 
-        <div class="heading-actions">
-            <a class="know-btn" href="#upload-document-form">
-                📁 Tải lên tài liệu
-            </a>
-            <a class="know-btn primary" href="#create-note-form">
-                + Viết ghi chú
-            </a>
-        </div>
-    </header>
+    <form method="get" asp-action="Notes" class="know-search" role="search">
+        <svg class="lh-ico" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" name="q" placeholder="Tìm kiếm ghi chú, nội dung, tài liệu..." aria-label="Tìm kiếm ghi chú, nội dung, tài liệu" autocomplete="off" />
+        <kbd title="Nhấn / để tìm kiếm">/</kbd>
+        <button type="submit" class="know-btn primary">Tìm kiếm</button>
+    </form>
 
     @if (TempData["SuccessMessage"] is string success)
     {
@@ -40,167 +34,157 @@
         <div class="knowledge-flash error" role="alert">@flashError</div>
     }
 
-    <div class="knowledge-forms">
-        <section class="knowledge-form-card" id="create-note-form">
-            <h2>Viết ghi chú mới</h2>
-            <form asp-controller="Knowledge" asp-action="CreateNote" method="post">
-                <div asp-validation-summary="All" class="knowledge-validation" role="alert"></div>
-                <label asp-for="NoteInput.Title">Tiêu đề</label>
-                <input asp-for="NoteInput.Title" maxlength="200" required />
-                <span asp-validation-for="NoteInput.Title" class="knowledge-validation"></span>
-                <label asp-for="NoteInput.Content">Nội dung</label>
-                <textarea asp-for="NoteInput.Content" rows="5" maxlength="20000"></textarea>
-                <label asp-for="NoteInput.CategoryId">Danh mục</label>
-                <select asp-for="NoteInput.CategoryId">
-                    <option value="">Chưa phân loại</option>
-                    @foreach (var folder in m.Folders)
-                    {
-                        <option value="@folder.Id">@folder.Name</option>
-                    }
-                </select>
-                <label class="knowledge-check"><input asp-for="NoteInput.IsPinned" /> Ghim ghi chú</label>
-                <button class="know-btn primary" type="submit">Lưu ghi chú</button>
-            </form>
-        </section>
-
-        <section class="knowledge-form-card" id="upload-document-form">
-            <h2>Tải tệp lên Google Drive</h2>
-            @if (m.GoogleDriveConnected)
-            {
-                <p>Tệp sẽ được lưu trong Drive của tài khoản Google bạn đã kết nối.</p>
-                <form asp-controller="Knowledge" asp-action="UploadDocument" method="post" enctype="multipart/form-data">
-                    <div asp-validation-summary="All" class="knowledge-validation" role="alert"></div>
-                    <label asp-for="UploadInput.File">Chọn tệp (tối đa 20 MB)</label>
-                    <input asp-for="UploadInput.File" type="file" required />
-                    <span asp-validation-for="UploadInput.File" class="knowledge-validation"></span>
-                    <label asp-for="UploadInput.Description">Mô tả (không bắt buộc)</label>
-                    <input asp-for="UploadInput.Description" maxlength="255" />
-                    <button class="know-btn primary" type="submit">Tải lên Drive</button>
-                </form>
-                <form asp-controller="Knowledge" asp-action="DisconnectGoogleDrive" method="post">
-                    <button class="knowledge-link-button" type="submit">Ngắt kết nối Drive</button>
-                </form>
-            }
-            else
-            {
-                <p>Kết nối tài khoản Google để LifeHub có thể lưu tệp vào Drive của bạn.</p>
-                <form asp-controller="Knowledge" asp-action="ConnectGoogleDrive" method="post">
-                    <button class="know-btn primary" type="submit">Kết nối Google Drive</button>
-                </form>
-            }
-        </section>
-    </div>
-
-    <!-- 4 THẺ CHỈ SỐ PASTEL TÍM TỔNG QUAN -->
-    <section class="knowledge-summary">
+    <section class="know-summary" aria-label="Chỉ số tổng quan">
         <div class="summary-card">
-            <div class="summary-top">
-                <span>Tổng số ghi chú</span>
-                <span class="summary-badge">GHI CHÚ</span>
-            </div>
-            <h2>@m.TotalNotesCount</h2>
-            <p>Sổ tay đang lưu trữ</p>
+            <div class="summary-top"><span>Tổng ghi chú</span><span class="summary-badge">GHI CHÚ</span></div>
+            <h2>@Model.TotalNotes</h2>
+            <p>Số ghi chú hiện có</p>
         </div>
-
         <div class="summary-card">
-            <div class="summary-top">
-                <span>Ghi chú đã ghim</span>
-                <span class="summary-badge">ĐÃ GHIM</span>
-            </div>
-            <h2>@m.PinnedNotesCount</h2>
-            <p>Mục ưu tiên xem nhanh</p>
+            <div class="summary-top"><span>Đã ghim</span><span class="summary-badge">QUAN TRỌNG</span></div>
+            <h2>@Model.PinnedCount</h2>
+            <p>Ghi chú ưu tiên xem nhanh</p>
         </div>
-
         <div class="summary-card">
-            <div class="summary-top">
-                <span>Tài liệu đính kèm</span>
-                <span class="summary-badge">TÀI LIỆU</span>
-            </div>
-            <h2>@m.TotalDocumentsCount</h2>
-            <p>Tệp PDF, DOCX, Hình ảnh</p>
+            <div class="summary-top"><span>Danh mục</span><span class="summary-badge">DANH MỤC</span></div>
+            <h2>@Model.CategoryCount</h2>
+            <p>Nơi sắp xếp ghi chú</p>
         </div>
-
         <div class="summary-card">
-            <div class="summary-top">
-                <span>Dung lượng đã dùng</span>
-                <span class="summary-badge">BỘ NHỚ</span>
-            </div>
-            <h2>@m.StorageUsedText</h2>
-            <p>Dung lượng tệp trong thư viện</p>
+            <div class="summary-top"><span>Tài liệu</span><span class="summary-badge">TÀI LIỆU</span></div>
+            <h2>@Model.DocumentCount</h2>
+            <p>Tệp đã lưu trong thư viện</p>
         </div>
     </section>
 
-    <!-- KHỐI GHI CHÚ NỔI BẬT (CARD GRID) -->
-    <div style="margin-bottom:18px;">
-        <div class="section-heading" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <div>
-                <h3 style="margin:0;font-size:16px;font-weight:800;">Ghi chú quan trọng</h3>
-                <p style="margin:0;font-size:11px;color:var(--know-muted);">Sắp xếp theo thời gian cập nhật gần nhất</p>
-            </div>
-            <span class="summary-badge">Thư viện sổ tay</span>
+    <div class="know-grid">
+        <div class="know-stack">
+            <section class="know-card">
+                <div class="section-heading">
+                    <div><h3>Ghi chú gần đây</h3><p>Sắp xếp theo lần cập nhật mới nhất</p></div>
+                    <a class="section-link" asp-action="Notes">Xem tất cả</a>
+                </div>
+                @if (Model.RecentNotes.Count == 0)
+                {
+                    <div class="know-empty"><strong>Chưa có ghi chú nào</strong>Bấm “+ Tạo ghi chú” để viết ghi chú đầu tiên.</div>
+                }
+                else
+                {
+                    <div class="note-rows">
+                        @foreach (var n in Model.RecentNotes)
+                        {
+                            <a class="note-row" asp-action="Editor" asp-route-id="@n.Id">
+                                <span>
+                                    <b>@n.Title</b>
+                                    <small>@n.CategoryName@(n.Tags.Count > 0 ? " · " + string.Join(" ", n.Tags.Select(t => "#" + t)) : "")</small>
+                                </span>
+                                <time datetime="@n.UpdatedAt.ToString("yyyy-MM-dd")">@KnowledgeFormat.Ago(n.UpdatedAt)</time>
+                            </a>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="know-card">
+                <div class="section-heading">
+                    <div><h3>Ghi chú đã ghim</h3><p>Những ghi chú bạn muốn giữ trong tầm mắt</p></div>
+                </div>
+                @if (Model.PinnedNotes.Count == 0)
+                {
+                    <div class="know-empty"><strong>Chưa ghim ghi chú nào</strong>Mở một ghi chú và bấm “Ghim” để đặt nó ở đây.</div>
+                }
+                else
+                {
+                    <div class="note-grid">
+                        @foreach (var n in Model.PinnedNotes)
+                        {
+                            <partial name="_NoteCard" model="n" />
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="know-card">
+                <div class="section-heading">
+                    <div><h3>Tài liệu mới tải lên</h3><p>Tệp gần nhất trong thư viện</p></div>
+                    <a class="section-link" asp-action="Documents">Mở thư viện</a>
+                </div>
+                @if (Model.RecentDocuments.Count == 0)
+                {
+                    <div class="know-empty"><strong>Chưa có tài liệu</strong>Bấm “Tải tài liệu lên” để thêm tệp đầu tiên.</div>
+                }
+                else
+                {
+                    <div class="doc-rows">
+                        @foreach (var d in Model.RecentDocuments)
+                        {
+                            <div class="doc-row">
+                                <div class="doc-head">
+                                    <span class="file-badge ft-@d.Kind" aria-hidden="true">@d.Badge</span>
+                                    <div class="doc-title">
+                                        <h3 title="@d.FileName">@d.FileName</h3>
+                                        <small>@d.SizeLabel · @d.UploadedAt.ToString("dd/MM/yyyy")</small>
+                                    </div>
+                                </div>
+                                <a class="know-btn small" asp-action="Download" asp-route-id="@d.Id">Tải xuống</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
         </div>
 
-        <div class="notes-grid">
-            @if (m.Notes.Count == 0)
-            {
-                <p class="knowledge-empty">Bạn chưa có ghi chú nào. Hãy tạo ghi chú đầu tiên ở trên.</p>
-            }
-            @foreach (var note in m.Notes)
-            {
-                <div class="note-card-box">
-                    <div>
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
-                            <span class="summary-badge" style="font-size:9px;">@note.CategoryName</span>
-                            @if (note.IsPinned)
-                            {
-                                <span style="font-size:11px;color:var(--know-accent);" title="Đã ghim">📌</span>
-                            }
-                        </div>
-                        <h3>@note.Title</h3>
-                        <p>@note.Summary</p>
-                    </div>
-
-                    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--know-border);font-size:11px;color:var(--know-muted);">
-                        <span class="summary-badge" style="font-size:9px;"># @note.Tag</span>
-                        <span>@note.UpdatedAt.ToString("dd/MM/yyyy")</span>
-                    </div>
+        <div class="know-stack">
+            <section class="know-card">
+                <div class="section-heading">
+                    <div><h3>Danh mục của tôi</h3><p>Truy cập nhanh</p></div>
+                    <a class="section-link" asp-action="Categories">Quản lý</a>
                 </div>
-            }
+                @if (Model.TopCategories.Count == 0)
+                {
+                    <div class="know-empty"><strong>Chưa có danh mục</strong>Tạo danh mục để sắp xếp ghi chú.</div>
+                }
+                else
+                {
+                    <div class="quick-list">
+                        @foreach (var c in Model.TopCategories)
+                        {
+                            <a class="quick-link" asp-action="Notes" asp-route-categoryId="@c.Id">@c.Name <span>@c.TotalCount ghi chú</span></a>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="know-card">
+                <div class="section-heading">
+                    <div><h3>Hoạt động gần đây</h3><p>Những thay đổi mới nhất</p></div>
+                </div>
+                @if (Model.Activities.Count == 0)
+                {
+                    <div class="know-empty">Chưa có hoạt động nào.</div>
+                }
+                else
+                {
+                    <ul class="activity-list">
+                        @foreach (var a in Model.Activities)
+                        {
+                            <li class="activity-item">
+                                <span class="activity-dot" aria-hidden="true"><svg class="lh-ico"><use href="#@a.Icon"></use></svg></span>
+                                <div>
+                                    <p>@a.Text</p>
+                                    <small>@KnowledgeFormat.Ago(a.When)</small>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
         </div>
     </div>
 
-    <!-- TÀI LIỆU TẢI LÊN GẦN ĐÂY -->
-    <section class="note-card-box" style="margin-top: 10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <div>
-                <h3 style="margin:0;font-size:16px;font-weight:800;">Thư viện tài liệu</h3>
-                <p style="margin:0;font-size:11px;color:var(--know-muted);">Tài liệu đính kèm theo môn học và dự án</p>
-            </div>
-            <a class="know-btn" href="#upload-document-form" style="padding:4px 12px;font-size:12px;min-height:32px;">+ Tải tệp mới</a>
-        </div>
-
-        <div>
-            @if (m.Documents.Count == 0)
-            {
-                <p class="knowledge-empty">Chưa có tài liệu nào được lưu.</p>
-            }
-            @foreach (var doc in m.Documents)
-            {
-                <div class="doc-row">
-                    <div style="display:flex;align-items:center;gap:12px;">
-                        <span class="summary-badge" style="font-weight:800;font-size:10px;">@doc.FileType</span>
-                        <div>
-                            <div style="font-weight:650;font-size:13px;">@doc.FileName</div>
-                            <div style="font-size:11px;color:var(--know-muted);">Ngữ cảnh: @doc.ContextName · @doc.FileSize</div>
-                        </div>
-                    </div>
-
-                    <div style="display:flex;align-items:center;gap:10px;">
-                        <span style="font-size:11px;color:var(--know-muted);">@doc.UploadedAt.ToString("dd/MM/yyyy")</span>
-                        <a asp-controller="Knowledge" asp-action="Download" asp-route-id="@doc.Id" class="know-btn" style="padding:3px 8px;font-size:11px;min-height:28px;">Tải về ↓</a>
-                    </div>
-                </div>
-            }
-        </div>
-    </section>
+    <partial name="_KnowledgeUploadModal" model="Model.GoogleDriveConnected" />
 </div>
+
+@section Scripts {
+    <script src="~/js/knowledge.js" asp-append-version="true"></script>
+}

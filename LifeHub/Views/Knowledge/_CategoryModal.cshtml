@@ -1,0 +1,35 @@
+@model List<LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeOption>
+@* Hộp thoại tạo / sửa danh mục. Model = danh sách danh mục cho ô "Danh mục cha".
+   Tên input trùng thuộc tính sẽ có của input model: Id, Name, ParentId. *@
+<div class="know-modal" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle" hidden>
+    <div class="know-modal-box">
+        <div class="know-modal-head">
+            <h3 id="categoryModalTitle" data-modal-title>Tạo danh mục</h3>
+            <button type="button" class="know-modal-close" data-close aria-label="Đóng">&times;</button>
+        </div>
+        <form asp-action="SaveCategory" method="post" data-simulate>
+            <input type="hidden" name="Id" disabled />
+            <div class="know-form-grid">
+                <div class="field full">
+                    <label for="catName">Tên danh mục</label>
+                    <input id="catName" name="Name" maxlength="100" required placeholder="VD: Lập trình Web" />
+                </div>
+                <div class="field full">
+                    <label for="catParent">Danh mục cha</label>
+                    <select id="catParent" name="ParentId">
+                        <option value="">Không có (danh mục gốc)</option>
+                        @foreach (var option in Model)
+                        {
+                            <option value="@option.Id">@option.Label</option>
+                        }
+                    </select>
+                    <small>Chọn danh mục cha để tạo danh mục con.</small>
+                </div>
+            </div>
+            <div class="know-modal-foot">
+                <button type="button" class="know-btn" data-close>Hủy</button>
+                <button type="submit" class="know-btn primary">Lưu danh mục</button>
+            </div>
+        </form>
+    </div>
+</div>

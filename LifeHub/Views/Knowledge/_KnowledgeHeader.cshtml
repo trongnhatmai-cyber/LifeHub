@@ -1,0 +1,41 @@
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeHeaderModel
+@* Tiêu đề trang + menu con + thông báo từ server. Dùng chung cho cả 5 View.
+   Model.Active tô sáng tab; Model.Actions chọn bộ nút bên phải.
+   Các nút data-open="uploadModal" / "categoryModal" cần View có modal tương ứng. *@
+<header class="know-heading">
+    <div>
+        <span class="know-label">@Model.Label</span>
+        <h1>@Model.Title</h1>
+        <p>@Model.Description</p>
+    </div>
+    <div class="heading-actions">
+        @switch (Model.Actions)
+        {
+            case "overview":
+                <button type="button" class="know-btn" data-open="uploadModal" data-mode="create" data-title="Tải tài liệu lên">Tải tài liệu lên</button>
+                <a class="know-btn primary" asp-action="Editor">+ Tạo ghi chú</a>
+                break;
+            case "notes":
+                <a class="know-btn primary" asp-action="Editor">+ Tạo ghi chú</a>
+                break;
+            case "categories":
+                <button type="button" class="know-btn primary" data-open="categoryModal" data-mode="create" data-title="Tạo danh mục">+ Tạo danh mục</button>
+                break;
+            case "documents":
+                <button type="button" class="know-btn primary" data-open="uploadModal" data-mode="create" data-title="Tải tài liệu lên">Tải tài liệu lên</button>
+                break;
+            case "editor":
+                <a class="know-btn" asp-action="Notes">Quay lại danh sách</a>
+                break;
+        }
+    </div>
+</header>
+
+@if (TempData["SuccessMessage"] is string success)
+{
+    <div class="know-flash success" role="status">@success</div>
+}
+@if (TempData["ErrorMessage"] is string flashError)
+{
+    <div class="know-flash error" role="alert">@flashError</div>
+}

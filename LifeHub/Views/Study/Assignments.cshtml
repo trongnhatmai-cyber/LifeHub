@@ -2,6 +2,15 @@
 
 @{
     Layout = "_Layout";
+    // Dữ liệu cho modal xem chi tiết (study.js mục 9): JSON gắn vào data-detail.
+    string D(string title, (string, string)[] rows, (string, string)[] links = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            title,
+            rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
+            links = (links ?? Array.Empty<(string, string)>()).Select(l => new[] { l.Item1, l.Item2 })
+        });
+
     ViewData["Title"] = "Bài tập và kỳ thi";
     ViewData["ActivePage"] = "Assignment";
 }
@@ -64,7 +73,19 @@
                     {
                         var key = a.StatusKey(Model.Today);
                         var hint = Model.DueHint(a);
-                        <tr>
+                        var due = a.DueDate.ToString("dd/MM/yyyy") + (a.IsExam ? " " + a.DueDate.ToString("HH:mm") : "") + (hint != "" ? " · " + hint : "");
+                        var links = new List<(string, string)>();
+                        if (a.AttachmentDocId.HasValue) { links.Add(("Mở tệp đính kèm", Url.Action("OpenDocument", new { id = a.AttachmentDocId }))); }
+                        if (a.ContentDocId.HasValue) { links.Add(("Xem nội dung", Url.Action("ViewDocument", new { id = a.ContentDocId }))); }
+                        var detail = D($"{a.Title}", new[]
+                        {
+                            ("Môn học", $"{a.CourseCode}"), ("Loại", $"{a.KindLabel}"), (a.IsExam ? "Ngày thi" : "Hạn nộp", due),
+                            ("Địa điểm", a.IsExam ? $"{a.Location}" : ""), ("Thời lượng", a.DurationMinutes.HasValue ? $"{a.DurationMinutes} phút" : ""),
+                            ("Trọng số", $"{a.WeightPercent}%"), ("Trạng thái", a.StatusLabel(Model.Today)),
+                            ("Điểm", a.Score.HasValue ? $"{a.Score.Value:0.0} / {a.MaxScore:0.#}" : "Chưa có điểm"),
+                            ("Tệp đính kèm", $"{a.AttachmentName}")
+                        }, links.ToArray());
+                        <tr data-detail="@detail">
                             <td><strong>@a.Title</strong><small class="row-sub">@a.KindLabel@(a.IsExam && !string.IsNullOrEmpty(a.Location) ? ", " + a.Location : "")@(a.DurationMinutes.HasValue ? " · " + a.DurationMinutes + " phút" : "")</small>
                                 @if (a.AttachmentDocId.HasValue || a.ContentDocId.HasValue)
                                 {

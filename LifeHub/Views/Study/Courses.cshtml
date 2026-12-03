@@ -6,6 +6,15 @@
     ViewData["ActivePage"] = "Course";
 
     string Score(decimal? v) => v.HasValue ? v.Value.ToString("0.0") : "—";
+    // Dữ liệu cho modal xem chi tiết (study.js mục 9): JSON gắn vào data-detail.
+    string D(string title, (string, string)[] rows, (string, string)[] links = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            title,
+            rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
+            links = (links ?? Array.Empty<(string, string)>()).Select(l => new[] { l.Item1, l.Item2 })
+        });
+
 }
 
 @section Styles {
@@ -59,7 +68,15 @@
         @foreach (var r in Model.Rows)
         {
             var c = r.Course;
-            <article class="course-card" style="--course-color:@c.Color">
+            var detail = D($"{c.Code} - {c.Name}", new[]
+            {
+                ("Mã môn", $"{c.Code}"), ("Trạng thái", $"{c.Status}"), ("Số tín chỉ", $"{c.Credits}"),
+                ("Giảng viên", $"{c.Instructor}"), ("Phòng học", $"{c.Room}"), ("Học kỳ", $"{r.SemesterName}"),
+                ("Lịch học", $"{r.ScheduleSummary}"), ("Bài đã nộp", $"{r.SubmittedCount}/{r.AssignmentCount} bài"),
+                ("Tiến độ bài tập", $"{c.AssignmentProgressPercent}%"),
+                ("Điểm hiện tại", Score(c.CurrentScore)), ("Điểm mục tiêu", Score(c.TargetScore))
+            }, new[] { ("Xem bài tập của môn", Url.Action("Assignments", new { courseId = c.Id })) });
+            <article class="course-card" style="--course-color:@c.Color" data-detail="@detail">
                 <div class="course-card-top">
                     <span class="summary-badge">@c.Code</span>
                     <span class="status @(r.IsCompleted ? "st-graded" : "st-submitted")">@c.Status</span>

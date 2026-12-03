@@ -18,18 +18,18 @@
     var today = DateTime.Now.ToString("dddd, dd/MM/yyyy", new CultureInfo("vi-VN"));
 
     // CẤU TRÚC MENU CHA
-    // { ActivePage, Label, Controller, Color, Icon }
+    // { ActivePage, Label, Controller, Color, IconId (trong _IconSprite) }
     var groups = new List<(string Title, List<string[]> Items)>
     {
         ("Tổng quan", new List<string[]> {
-            new[] { "Dashboard", "Tổng quan", "Dashboard", "study", "◧" }
+            new[] { "Dashboard", "Tổng quan", "Dashboard", "study", "i-grid" }
         }),
 
         ("Học tập và công việc", new List<string[]> {
-            new[] { "Study", "Học tập", "Study", "study", "✎" },
-            new[] { "Task", "Công việc", "Task", "task", "☑" },
-            new[] { "Project", "Dự án", "Project", "project", "❖" },
-            new[] { "Time", "Lịch và thời gian", "Time", "time", "◷" }
+            new[] { "Study", "Học tập", "Study", "study", "i-book" },
+            new[] { "Task", "Công việc", "Task", "task", "i-check-square" },
+            new[] { "Project", "Dự án", "Project", "project", "i-folder" },
+            new[] { "Time", "Lịch và thời gian", "Time", "time", "i-calendar" }
         }),
 
         ("Quản lý cá nhân", new List<string[]> {
@@ -41,8 +41,8 @@
         }),
 
         ("Tiện ích", new List<string[]> {
-            new[] { "AI", "Trợ lý AI", "AI", "ai", "✦" },
-            new[] { "Report", "Thống kê & báo cáo", "Report", "report", "▤" }
+            new[] { "AI", "Trợ lý AI", "AI", "ai", "i-sparkle" },
+            new[] { "Report", "Thống kê & báo cáo", "Report", "report", "i-chart" }
         })
     };
 
@@ -100,6 +100,13 @@
             new[] { "HabitTracking", "Check-in" },
             new[] { "HabitStreak", "Chuỗi duy trì" },
             new[] { "HabitStatistics", "Thống kê" }
+        },
+
+        ["Knowledge"] = new List<string[]> {
+            new[] { "KnowledgeOverview", "Tổng quan" },
+            new[] { "Note", "Ghi chú" },
+            new[] { "KnowledgeCategory", "Danh mục" },
+            new[] { "KnowledgeDocument", "Tài liệu" }
         },
 
         ["Lifestyle"] = new List<string[]> {
@@ -171,6 +178,8 @@
                      asp-append-version="true" />
             </a>
 
+            @* Chỉ vùng này cuộn; logo ở trên và .sidebar-foot ở dưới luôn hiện *@
+            <div class="sidebar-scroll">
             @foreach (var g in groups)
             {
                 <div class="menu-label">@g.Title</div>
@@ -203,14 +212,7 @@
                                         <span class="menu-sym"
                                               style="color:var(--pastel-@(item[3])-accent)"
                                               aria-hidden="true">
-                                            @if (item[4].StartsWith("i-", StringComparison.Ordinal))
-                                            {
-                                                <svg class="lh-ico"><use href="#@item[4]"></use></svg>
-                                            }
-                                            else
-                                            {
-                                                @item[4]
-                                            }
+                                            <svg class="lh-ico"><use href="#@item[4]"></use></svg>
                                         </span>
 
                                         <span class="menu-text">@item[1]</span>
@@ -273,6 +275,11 @@
                                             "Grade" => "Grades",
                                             "StudyDocument" => "Documents",
 
+                                            // PHÂN HỆ KNOWLEDGE
+                                            "Note" => "Notes",
+                                            "KnowledgeCategory" => "Categories",
+                                            "KnowledgeDocument" => "Documents",
+
                                             // PHÂN HỆ LIFESTYLE
                                             "LifestyleSleep" => "Sleep",
                                             "LifestyleActivity" => "Activity",
@@ -297,20 +304,13 @@
                         {
                             <a asp-controller="@item[2]"
                                asp-action="Index"
-                               class="submenu-link @(isSelf ? "active" : "")"
+                               class="menu-link @(isSelf ? "active" : "")"
                                aria-current="@(isSelf ? "page" : null)">
 
                                 <span class="menu-sym"
                                       style="color:var(--pastel-@(item[3])-accent)"
                                       aria-hidden="true">
-                                    @if (item[4].StartsWith("i-", StringComparison.Ordinal))
-                                    {
-                                        <svg class="lh-ico"><use href="#@item[4]"></use></svg>
-                                    }
-                                    else
-                                    {
-                                        @item[4]
-                                    }
+                                    <svg class="lh-ico"><use href="#@item[4]"></use></svg>
                                 </span>
 
                                 <span class="menu-text">@item[1]</span>
@@ -320,10 +320,24 @@
 
                 </nav>
             }
-
-            <div class="sidebar-spacer"></div>
+            </div>
 
             <div class="sidebar-foot">
+                
+                @if (User.IsInRole("Admin"))
+                {
+                    <a asp-controller="Admin"
+                       asp-action="Index"
+                       class="menu-link"
+                       title="Về khu quản trị hệ thống">
+
+                        <span class="menu-sym" aria-hidden="true">
+                            <svg class="lh-ico"><use href="#i-shield"></use></svg>
+                        </span>
+
+                        <span class="menu-text">Quản trị hệ thống</span>
+                    </a>
+                }
 
                 <a asp-controller="Notification"
                    asp-action="Index"
@@ -381,6 +395,11 @@
                     <form id="lhTokenForm" hidden>
                         @Html.AntiForgeryToken()
                     </form>
+                    
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <a class="ad-link" asp-controller="Admin" asp-action="Index">Trang Admin</a>
+                    }
 
                     <!-- THÔNG BÁO -->
                     <div class="lh-menu" data-lh-menu="notifications">
@@ -566,11 +585,74 @@
                 </div>
             </div>
 
+            @* Vùng nội dung chính của từng trang: hiển thị biểu ngữ hệ thống, nội dung view và khay thông báo toast dùng chung *@
             <main class="page-content">
+                <partial name="_SystemBanner" />
                 @RenderBody()
             </main>
 
         </div>
+    </div>
+
+    @* Khay thông báo toast nổi dùng chung cho toàn bộ phân hệ (thành công màu xanh, thất bại màu đỏ kèm nguyên do) *@
+    @{
+        var lhSuccess = TempData["SuccessMessage"] as string;
+        var lhError = TempData["ErrorMessage"] as string;
+        var lhProjMsg = TempData["ProjectMessage"] as string;
+        var lhProjType = (TempData["ProjectMessageType"] as string ?? "success").ToLowerInvariant();
+        var lhModelErrors = ViewData.ModelState.Values
+            .SelectMany(v => v.Errors)
+            .Select(e => e.ErrorMessage)
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Distinct()
+            .ToList();
+    }
+    <div class="lh-toast-stack" id="lhToastStack" aria-live="polite" aria-atomic="true">
+        @if (!string.IsNullOrWhiteSpace(lhSuccess))
+        {
+            <div class="lh-toast is-success" role="status" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">✓</span>
+                <div class="lh-toast-body">
+                    <strong>Thành công</strong>
+                    <span>@lhSuccess</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(lhError))
+        {
+            <div class="lh-toast is-error" role="alert" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">!</span>
+                <div class="lh-toast-body">
+                    <strong>Thao tác thất bại</strong>
+                    <span>@lhError</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(lhProjMsg))
+        {
+            var isErr = lhProjType == "error" || lhProjType == "danger";
+            <div class="lh-toast @(isErr ? "is-error" : "is-success")" role="@(isErr ? "alert" : "status")" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">@(isErr ? "!" : "✓")</span>
+                <div class="lh-toast-body">
+                    <strong>@(isErr ? "Thao tác thất bại" : "Thành công")</strong>
+                    <span>@lhProjMsg</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
+        @foreach (var err in lhModelErrors)
+        {
+            <div class="lh-toast is-error" role="alert" data-lh-toast>
+                <span class="lh-toast-ico" aria-hidden="true">!</span>
+                <div class="lh-toast-body">
+                    <strong>Dữ liệu chưa hợp lệ</strong>
+                    <span>@err</span>
+                </div>
+                <button type="button" class="lh-toast-close" data-lh-toast-close aria-label="Đóng thông báo">&times;</button>
+            </div>
+        }
     </div>
 
     <script src="~/js/lifehub.js" asp-append-version="true"></script>

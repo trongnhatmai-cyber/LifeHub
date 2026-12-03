@@ -450,30 +450,227 @@ html[data-theme="dark"] .project-page .st-completed { color: var(--project-muted
 .project-page .ms-row.is-done .ms-title { text-decoration: line-through; opacity: .6; }
 .project-page .ms-row.is-overdue .ms-date { color: var(--project-danger); font-weight: 700; }
 /* =====================================================================
-   11. HỘP THOẠI (modal) VÀ FORM
+   11. HỘP THOẠI (MODAL) VÀ FORM CHUẨN PHÂN HỆ WORK
+   - .project-modal: lớp phủ toàn màn hình (fixed, z-index 2000), căn giữa hộp thoại.
+   - .project-modal-backdrop: nền mờ tối kèm blur(2px), bấm để đóng modal.
+   - .project-modal-box: hộp trắng bo góc 24px, đổ bóng lớn, tối đa 720px, cuộn nội dung bên trong.
+   - .project-modal-head: tiêu đề modal kèm nhãn eyebrow và nút đóng vuông 40x40 bo góc 12px.
+   - .project-detail-*: khu vực Xem chi tiết (huy hiệu, mô tả và lưới 2 cột thẻ thông tin pastel).
+   - .project-form-grid & .field: lưới form 2 cột, ô nhập cao 50px nền pastel, bo 12px, focus có viền + vòng sáng xanh lá.
+   - .project-delete-content: giao diện xác nhận xóa căn giữa với biểu tượng chấm than đỏ tròn 54px.
+   - .project-modal-foot: thanh nút chân modal (nút xóa nằm bên trái, hủy/lưu bên phải, nút cao 48px bo 14px).
    ===================================================================== */
 .project-page .project-modal {
-    position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center;
-    padding: 20px; background: var(--project-overlay); backdrop-filter: blur(3px);
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+}
+.project-page .project-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--project-overlay);
+    backdrop-filter: blur(2px);
 }
 .project-page .project-modal-box {
-    width: 100%; max-width: 520px; max-height: calc(100vh - 40px); overflow-y: auto; padding: 24px;
-    border: 1px solid var(--project-border); border-radius: 18px; background: var(--project-bg); box-shadow: 0 24px 60px rgba(0, 0, 0, .25);
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 720px);
+    max-height: min(88vh, 900px);
+    overflow: hidden;
+    background: var(--project-bg);
+    color: var(--project-text);
+    border: 0;
+    border-radius: 24px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .28);
 }
-.project-page .project-modal-box-wide { max-width: 680px; }
-.project-page .project-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-.project-page .project-modal-head h3 { margin: 0 0 4px; font-size: var(--fs-modal-title); font-weight: 800; }
+.project-page .project-modal-box-jira {
+    width: min(100%, 960px);
+    overflow-y: auto;
+    padding: 24px;
+}
+.project-page .project-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 28px 28px 8px;
+}
+.project-page .project-modal-head .project-label { margin-bottom: 5px; }
+.project-page .project-modal-head h2,
+.project-page .project-modal-head h3 {
+    margin: 0;
+    color: var(--project-text);
+    font-size: var(--fs-2xl);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
 .project-page .project-modal-close {
-    flex: none; width: 32px; height: 32px; border: 0; border-radius: 10px; background: var(--project-card);
-    color: var(--project-muted); font-size: var(--fs-2xl); line-height: 1; cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--project-card);
+    color: var(--project-muted);
+    font-size: var(--fs-lg);
+    cursor: pointer;
+    transition: all .2s ease;
 }
-.project-page .field { margin-bottom: 14px; }
-.project-page .field label { display: block; margin-bottom: 6px; font-size: var(--fs-field-label); font-weight: 700; color: var(--project-muted); }
+.project-page .project-modal-close:hover {
+    color: var(--project-danger);
+    background: var(--project-danger-bg);
+}
+.project-page .project-modal > .project-modal-box > section {
+    overflow-y: auto;
+    padding: 16px 28px 28px;
+}
+.project-page .project-detail-heading { margin-bottom: 22px; }
+.project-page .project-detail-badges { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.project-page .project-detail-heading h3 {
+    margin: 0 0 8px;
+    color: var(--project-text);
+    font-size: var(--fs-modal-title);
+    font-weight: 750;
+}
+.project-page .project-detail-heading p {
+    margin: 0;
+    color: var(--project-muted);
+    font-size: var(--fs-base);
+    line-height: 1.7;
+    white-space: pre-line;
+}
+.project-page .project-detail-information {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 22px;
+}
+.project-page .project-detail-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 13px;
+    background: var(--project-card);
+    border: 1px solid var(--project-border);
+    border-radius: 11px;
+}
+.project-page .project-detail-field span { color: var(--project-muted); font-size: var(--fs-detail-label); }
+.project-page .project-detail-field strong { color: var(--project-text); font-size: var(--fs-detail-value); overflow-wrap: anywhere; }
+.project-page .project-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 20px;
+}
+.project-page .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin-bottom: 0;
+}
+.project-page .field.full { grid-column: 1 / -1; }
+.project-page .field label {
+    display: block;
+    margin-bottom: 0;
+    font-size: var(--fs-field-label);
+    font-weight: 700;
+    color: var(--project-muted);
+}
+.project-page .project-form-grid .field input,
+.project-page .project-form-grid .field select,
+.project-page .project-form-grid .field textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 50px;
+    padding: 12px 16px;
+    color: var(--project-text);
+    background: var(--project-card);
+    border: 1px solid var(--project-border);
+    border-radius: 12px;
+    outline: none;
+    font-size: var(--fs-field-input);
+    font-weight: 500;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+.project-page .project-form-grid .field textarea { min-height: 100px; resize: vertical; line-height: 1.6; }
+.project-page .project-form-grid .field input:focus,
+.project-page .project-form-grid .field select:focus,
+.project-page .project-form-grid .field textarea:focus {
+    border-color: var(--project-accent);
+    box-shadow: 0 0 0 3px rgba(var(--project-accent-rgb), .18);
+}
+.project-page .field small { color: var(--project-muted); font-size: var(--fs-xs); }
 .project-page .project-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .project-page .project-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--project-muted); }
-.project-page .project-note[data-state="error"] { color: var(--project-danger); font-weight: 650; }
-.project-page .project-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.project-page .project-note[data-state="error"],
+.project-page .form-error {
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--project-danger-bg);
+    color: var(--project-danger);
+    font-size: var(--fs-sm);
+    font-weight: 650;
+}
+.project-page .project-delete-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 15px 10px;
+    text-align: center;
+}
+.project-page .project-delete-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 15px;
+    color: var(--project-danger);
+    background: var(--project-danger-bg);
+    border-radius: 50%;
+    font-size: var(--fs-4xl);
+    font-weight: 800;
+}
+.project-page .project-delete-content h3 { margin-bottom: 10px; font-size: var(--fs-xl); font-weight: 750; }
+.project-page .project-delete-content p { max-width: 440px; margin-bottom: 7px; color: var(--project-muted); font-size: var(--fs-base); line-height: 1.6; }
+.project-page .project-modal-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+}
+.project-page .project-modal-foot .project-btn {
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 14px;
+    font-size: var(--fs-btn);
+    font-weight: 700;
+}
+.project-page .project-modal-foot .project-btn.primary {
+    box-shadow: 0 6px 16px rgba(var(--project-accent-rgb), .28);
+}
+.project-page .project-modal-foot [data-project-mode="delete"] { margin-right: auto; }
+.project-page .project-btn.danger-outline {
+    background: transparent;
+    border-color: var(--project-danger);
+    color: var(--project-danger);
+}
+.project-page .project-btn.danger-outline:hover { background: var(--project-danger-bg); }
 .project-page .project-modal-foot form { margin: 0; }
+.project-page .project-foot-actions { display: inline-flex; align-items: center; gap: 10px; }
 /* =====================================================================
    12. TRANG CHI TIẾT: THÀNH VIÊN
    ===================================================================== */

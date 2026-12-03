@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    SYSTEM-SETTINGS.JS - các trang Cài đặt chung (Views/Settings/*)
    Chỉ xử lý tương tác ở trình duyệt: tìm mục cài đặt, xem thử và nhớ giao diện,
    lọc nhật ký, tự gửi form đổi quyền, xác nhận trước khi thu hồi, kiểm tra mật khẩu.
@@ -118,4 +118,31 @@
             }
         });
     }
+
+    /* ---------- Trợ giúp: Góp ý & Báo lỗi (server vẫn kiểm tra lại) ---------- */
+    var fbForm = document.getElementById("feedbackForm");
+    if (fbForm) {
+        var fbTitle = document.getElementById("FeedbackTitle");
+        var fbContent = document.getElementById("FeedbackContent");
+        var fbCount = document.getElementById("feedbackCount");
+        var fbError = document.getElementById("feedbackError");
+        fbContent.addEventListener("input", function () { fbCount.textContent = fbContent.value.length; });
+        fbForm.addEventListener("submit", function (e) {
+            var msg = "";
+            if (fbTitle.value.trim().length < 5) msg = "Tiêu đề cần có ít nhất 5 ký tự.";
+            else if (fbContent.value.trim().length < 10) msg = "Nội dung chi tiết cần có ít nhất 10 ký tự.";
+            if (msg) {
+                e.preventDefault();
+                fbError.textContent = msg;
+                fbError.hidden = false;
+            }
+        });
+    }
+
+    /* Trợ giúp: mở sẵn phản hồi được trỏ tới bằng #feedback-ID (liên kết từ thông báo) */
+    (function () {
+        var m = /^#feedback-(\d+)$/.exec(location.hash);
+        var el = m && document.getElementById("feedback-" + m[1]);
+        if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView({ block: "center" }); }
+    })();
 })();

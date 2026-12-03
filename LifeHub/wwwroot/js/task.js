@@ -16,6 +16,7 @@
    6. Lọc công việc trên Kanban
    7. Mở / đóng modal danh mục
    8. Xem chi tiết / sửa / xóa danh mục
+   9.Kéo thả tab công việc
 
    Form công việc và danh mục gửi POST về TaskController; JS chỉ quản lý modal và lọc.
    ========================================================= */
@@ -650,7 +651,6 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-
     /* =====================================================
        10. TASK MODAL - PROJECT MEMBER FILTER
        ===================================================== */
@@ -694,12 +694,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================================
-       11. TASK MODAL - FORM SUBMIT
+       11. TASK MODAL - KIỂM TRA & GỬI FORM CÔNG VIỆC
        ===================================================== */
 
     if (taskForm) {
+        taskForm.setAttribute("novalidate", "");
         taskForm.addEventListener("submit", function (event) {
-            if (!taskForm.reportValidity()) {
+            const ok = window.LifeHub && window.LifeHub.validateForm
+                ? window.LifeHub.validateForm(taskForm)
+                : taskForm.reportValidity();
+            if (!ok) {
                 event.preventDefault();
             }
         });
@@ -708,9 +712,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (submitButton) {
             submitButton.addEventListener("click", function () {
-                if (!taskForm.reportValidity()) {
-                    return;
-                }
+                const ok = window.LifeHub && window.LifeHub.validateForm
+                    ? window.LifeHub.validateForm(taskForm)
+                    : taskForm.reportValidity();
+                if (!ok) return;
 
                 taskForm.requestSubmit();
             });
@@ -985,7 +990,7 @@ document.addEventListener("DOMContentLoaded", function () {
         );
 
         if (icon) {
-            icon.textContent = getCategoryIconText(record.dataset.icon);
+            icon.innerHTML = getCategoryIconSvg(record.dataset.icon);
             icon.style.color = normalizeColor(record.dataset.color);
             icon.style.backgroundColor =
                 `color-mix(in srgb, ${normalizeColor(record.dataset.color)} 13%, transparent)`;
@@ -996,19 +1001,12 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // Chuyển mã icon thành ký hiệu hiển thị đơn giản.
-    function getCategoryIconText(icon) {
-        const icons = {
-            folder: "▰",
-            book: "▤",
-            briefcase: "▣",
-            target: "◎",
-            heart: "♥",
-            star: "★",
-            calendar: "▦"
-        };
+    // Tạo SVG từ sprite _IconSprite (id dạng i-tên). Mã lạ thì dùng i-folder.
+    function getCategoryIconSvg(icon) {
+        const name = String(icon || "").trim().replace(/^i-/, "");
+        const id = document.getElementById("i-" + name) ? "i-" + name : "i-folder";
 
-        return icons[icon] || "▧";
+        return `<svg class="lh-ico" aria-hidden="true"><use href="#${id}"></use></svg>`;
     }
 
 
@@ -1126,6 +1124,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         currentCategoryId = categoryId;
 
+        const deleteId = $(`[data-category-delete-id]`, categoryModal);
+        if (deleteId) deleteId.value = categoryId;
+
         setText(
             $("[data-category-delete-name]", categoryModal),
             record.dataset.name
@@ -1159,12 +1160,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =====================================================
-       21. CATEGORY MODAL - FORM SUBMIT
+       21. CATEGORY MODAL - KIỂM TRA & GỬI FORM DANH MỤC
        ===================================================== */
 
     if (categoryForm) {
+        categoryForm.setAttribute("novalidate", "");
         categoryForm.addEventListener("submit", function (event) {
-            if (!categoryForm.reportValidity()) {
+            const ok = window.LifeHub && window.LifeHub.validateForm
+                ? window.LifeHub.validateForm(categoryForm)
+                : categoryForm.reportValidity();
+            if (!ok) {
                 event.preventDefault();
             }
         });
@@ -1176,9 +1181,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (submitButton) {
             submitButton.addEventListener("click", function () {
-                if (!categoryForm.reportValidity()) {
-                    return;
-                }
+                const ok = window.LifeHub && window.LifeHub.validateForm
+                    ? window.LifeHub.validateForm(categoryForm)
+                    : categoryForm.reportValidity();
+                if (!ok) return;
 
                 categoryForm.requestSubmit();
             });
@@ -1239,4 +1245,140 @@ document.addEventListener("DOMContentLoaded", function () {
 
     console.info("LIFEHUB Task Management initialized.");
 
+    /* =====================================================
+       24. TASK LIST - KÉO THẢ ĐỔI TRẠNG THÁI TRÊN KANBAN
+       Thả thẻ sang cột khác => đổi trạng thái và POST về TaskController.
+       Cần: thẻ .task-item có data-task-id (hoặc data-id); cột có data-status
+       (nếu thiếu thì lấy theo thứ tự cột: todo, in_progress, review, done).
+       ===================================================== */
+
+    const KANBAN_UPDATE_URL = "/Task/UpdateStatus";   // TODO: khớp action thật của TaskController
+    const KANBAN_STATUS_ORDER = ["todo", "in_progress", "review", "done"];
+
+    const kanbanBoard = $(".task-kanban-board");
+
+    if (kanbanBoard) {
+        let draggedCard = null;
+        let originBody = null;
+        let originNext = null;
+
+        const getCardId = card =>
+            card.dataset.taskId || card.dataset.id ||
+            $("[data-task-id]", card)?.dataset.taskId || "";
+
+        const getColumnStatus = body => {
+            const column = body.closest(".task-kanban-column");
+            const columns = $$(".task-kanban-column", kanbanBoard);
+
+            return body.dataset.status ||
+                column?.dataset.status ||
+                KANBAN_STATUS_ORDER[columns.indexOf(column)] || "";
+        };
+
+        const clearDragOver = () => {
+            $$(".is-drag-over, .is-drop-target", kanbanBoard)
+                .forEach(el => el.classList.remove("is-drag-over", "is-drop-target"));
+        };
+
+        $$(".task-item", kanbanBoard).forEach(card => {
+            card.setAttribute("draggable", "true");
+        });
+
+        kanbanBoard.addEventListener("dragstart", event => {
+            const card = event.target.closest?.(".task-item");
+            if (!card) return;
+
+            draggedCard = card;
+            originBody = card.parentElement;
+            originNext = card.nextElementSibling;
+
+            card.classList.add("is-dragging");
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", getCardId(card));
+        });
+
+        kanbanBoard.addEventListener("dragend", () => {
+            draggedCard?.classList.remove("is-dragging");
+            clearDragOver();
+            draggedCard = null;
+        });
+
+        kanbanBoard.addEventListener("dragover", event => {
+            if (!draggedCard) return;
+
+            const body = event.target.closest?.(".task-kanban-column-body");
+            if (!body) return;
+
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+
+            clearDragOver();
+            body.classList.add("is-drag-over");
+            body.closest(".task-kanban-column")?.classList.add("is-drop-target");
+        });
+
+        kanbanBoard.addEventListener("drop", async event => {
+            if (!draggedCard) return;
+
+            const body = event.target.closest?.(".task-kanban-column-body");
+            if (!body) return;
+
+            event.preventDefault();
+            clearDragOver();
+
+            const card = draggedCard;
+            const newStatus = getColumnStatus(body);
+            const oldStatus = card.dataset.status;
+
+            if (body === originBody || !newStatus) return;
+
+            // Cập nhật giao diện trước, lỗi thì hoàn tác.
+            body.appendChild(card);
+            card.dataset.status = newStatus;
+            refreshKanbanCounts();
+
+            const label = $(".task-kanban-column-header h2", body.closest(".task-kanban-column"))
+                ?.textContent.trim();
+
+            if (label) card.dataset.statusLabel = label;
+
+            const record = getTaskRecord(getCardId(card));
+
+            if (record) {
+                record.dataset.status = newStatus;
+                if (label) record.dataset.statusLabel = label;
+            }
+
+            try {
+                const token = $('input[name="__RequestVerificationToken"]')?.value || "";
+                const response = await fetch(KANBAN_UPDATE_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                        "RequestVerificationToken": token
+                    },
+                    body: new URLSearchParams({
+                        id: getCardId(card),
+                        status: newStatus,
+                        __RequestVerificationToken: token
+                    })
+                });
+
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                if (window.LifeHub && window.LifeHub.toast) {
+                    window.LifeHub.toast("Đã cập nhật trạng thái công việc thành công.", "success");
+                }
+            } catch (error) {
+                console.error("Không lưu được trạng thái công việc:", error);
+
+                originBody.insertBefore(card, originNext);
+                card.dataset.status = oldStatus;
+                if (record) record.dataset.status = oldStatus;
+                refreshKanbanCounts();
+                if (window.LifeHub && window.LifeHub.toast) {
+                    window.LifeHub.toast("Không thể cập nhật trạng thái công việc (lỗi kết nối hoặc máy chủ từ chối).", "error");
+                }
+            }
+        });
+    }
 });

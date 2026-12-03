@@ -1,0 +1,274 @@
+﻿@model LifeHub.Models.ViewModels.AdminManagement.AdminDashboardViewModel
+@using System.Globalization
+@using LifeHub.Models.ViewModels.AdminManagement
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Tổng quan quản trị";
+    ViewData["AdminActive"] = "dashboard";
+
+    var vi = new CultureInfo("vi-VN");
+    string N(int v) => v.ToString("N0", vi);
+    string Pct(int part) => Model.TotalAccounts == 0 ? "0%" : Math.Round(part * 100.0 / Model.TotalAccounts).ToString("0", CultureInfo.InvariantCulture) + "%";
+    string Delta(int now, int prev)
+    {
+        if (prev == 0 && now == 0) return "Chưa có đăng ký mới ở cả hai kỳ";
+        if (prev == 0) return $"Kỳ trước: 0";
+        var d = now - prev;
+        return $"Kỳ trước: {N(prev)} ({(d >= 0 ? "+" : "−")}{N(Math.Abs(d))})";
+    }
+    string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // Biểu đồ tròn tình trạng tài khoản
+    var segs = new (string Name, int Value, string Css)[] {
+        ("Hoạt động", Model.ActiveAccounts, "ok"),
+        ("Chưa xác minh", Model.UnverifiedAccounts, "warn"),
+        ("Bị khóa", Model.LockedAccounts, "bad")
+    };
+    const double R = 52, C = 2 * Math.PI * R;
+    var donutLabel = "Tình trạng tài khoản: " + string.Join(", ", segs.Select(x => x.Name + " " + x.Value));
+    var hasRegs30 = Model.RegistrationsByDay.Any(p => p.Value > 0);
+    var hasRegs12 = Model.RegistrationsByMonth.Any(p => p.Value > 0);
+}
+
+<div class="ad-head">
+    <div>
+        <h1>Tổng quan quản trị</h1>
+        <p>Xin chào @Model.AdminName. Đây là tình trạng hệ thống tại thời điểm @Model.GeneratedAt.ToString("HH:mm, dd/MM/yyyy").</p>
+    </div>
+    <a class="ad-btn" asp-controller="Admin" asp-action="Index">
+        <svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></svg>Làm mới
+    </a>
+</div>
+
+<!-- ===== THẺ THỐNG KÊ ===== -->
+<section class="ad-stats" aria-label="Thống kê nhanh">
+    <article class="ad-stat">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-blue"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6" /></svg></span><h2>Tổng tài khoản</h2></div>
+        <p class="ad-num">@N(Model.TotalAccounts)</p>
+        <p class="ad-sub">Tất cả tài khoản đã đăng ký, gồm cả quản trị viên</p>
+    </article>
+
+    <article class="ad-stat">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-green"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" /></svg></span><h2>Đang hoạt động</h2></div>
+        <p class="ad-num">@N(Model.ActiveAccounts)</p>
+        <p class="ad-sub">@Pct(Model.ActiveAccounts) tổng số · đã xác minh, không bị khóa</p>
+    </article>
+
+    <article class="ad-stat @(Model.LockedAccounts > 0 ? "is-attn" : "")">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-red"><svg class="ad-ic" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span><h2>Bị khóa</h2></div>
+        <p class="ad-num">@N(Model.LockedAccounts)</p>
+        <p class="ad-sub">@(Model.LockedAccounts == 0 ? "Không có tài khoản bị khóa" : Pct(Model.LockedAccounts) + " tổng số")</p>
+    </article>
+
+    <article class="ad-stat">
+        <div class="ad-stat-top">
+            <span class="ad-chip-ic is-violet"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4" /><path d="M2 21a8 8 0 0 1 16 0M19 8v6M16 11h6" /></svg></span>
+            <h2>Đăng ký mới</h2>
+            <div class="ad-seg" data-seg="reg" role="group" aria-label="Khoảng thời gian">
+                <button type="button" data-val="7" aria-pressed="false">7 ngày</button>
+                <button type="button" data-val="30" aria-pressed="true">30 ngày</button>
+            </div>
+        </div>
+        <div data-pane="reg:7" hidden>
+            <p class="ad-num">@N(Model.NewAccounts7)</p>
+            <p class="ad-sub">7 ngày gần nhất · @Delta(Model.NewAccounts7, Model.PrevAccounts7)</p>
+        </div>
+        <div data-pane="reg:30">
+            <p class="ad-num">@N(Model.NewAccounts30)</p>
+            <p class="ad-sub">30 ngày gần nhất · @Delta(Model.NewAccounts30, Model.PrevAccounts30)</p>
+        </div>
+    </article>
+
+    <article class="ad-stat @(Model.PendingFeedback > 0 ? "is-attn" : "") @(Model.FeedbackAvailable ? "" : "is-na")">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-amber"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></span><h2>Góp ý chưa xử lý</h2></div>
+        <p class="ad-num">@(Model.PendingFeedback.HasValue ? N(Model.PendingFeedback.Value) : "—")</p>
+        <p class="ad-sub">@(!Model.FeedbackAvailable ? "Chưa có dữ liệu góp ý" : Model.PendingFeedback == 0 ? "Không có góp ý nào đang chờ" : "Cần xem và phản hồi")</p>
+    </article>
+
+    <article class="ad-stat @(Model.PendingBugReports > 0 ? "is-attn" : "") @(Model.BugReportsAvailable ? "" : "is-na")">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-rose"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg></span><h2>Báo lỗi đang chờ</h2></div>
+        <p class="ad-num">@(Model.PendingBugReports.HasValue ? N(Model.PendingBugReports.Value) : "—")</p>
+        <p class="ad-sub">@(!Model.BugReportsAvailable ? "Chưa có dữ liệu báo lỗi" : Model.PendingBugReports == 0 ? "Không có báo lỗi nào đang chờ" : "Cần kiểm tra và xử lý")</p>
+    </article>
+</section>
+
+<!-- ===== BIỂU ĐỒ: ĐĂNG KÝ + TÌNH TRẠNG TÀI KHOẢN ===== -->
+<div class="ad-row ad-row-wide">
+    <section class="ad-card" aria-labelledby="regTitle">
+        <div class="ad-card-head">
+            <div><h2 id="regTitle">Số người đăng ký</h2><p>Tài khoản mới theo thời gian</p></div>
+            <div class="ad-seg" data-seg="regchart" role="group" aria-label="Kiểu thống kê">
+                <button type="button" data-val="day" aria-pressed="true">Theo ngày</button>
+                <button type="button" data-val="month" aria-pressed="false">Theo tháng</button>
+            </div>
+        </div>
+        <div data-pane="regchart:day">
+            @if (hasRegs30)
+            {
+                <partial name="_BarChart" model="@(new AdminBarChartModel { Id = "chartRegDay", AriaLabel = "Số tài khoản đăng ký mới theo ngày trong 30 ngày gần nhất", Points = Model.RegistrationsByDay, LabelEvery = 5 })" />
+                <p class="ad-foot">30 ngày gần nhất · rê chuột vào cột để xem số liệu từng ngày</p>
+            }
+            else
+            {
+                <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg><strong>Chưa có đăng ký mới</strong><span>Chưa có tài khoản nào được tạo trong 30 ngày gần nhất.</span></div>
+            }
+        </div>
+        <div data-pane="regchart:month" hidden>
+            @if (hasRegs12)
+            {
+                <partial name="_BarChart" model="@(new AdminBarChartModel { Id = "chartRegMonth", AriaLabel = "Số tài khoản đăng ký mới theo tháng trong 12 tháng gần nhất", Points = Model.RegistrationsByMonth, LabelEvery = 1 })" />
+                <p class="ad-foot">12 tháng gần nhất</p>
+            }
+            else
+            {
+                <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg><strong>Chưa có đăng ký mới</strong><span>Chưa có tài khoản nào được tạo trong 12 tháng gần nhất.</span></div>
+            }
+        </div>
+    </section>
+
+    <section class="ad-card" aria-labelledby="stTitle">
+        <div class="ad-card-head"><div><h2 id="stTitle">Tình trạng tài khoản</h2><p>Phân bổ trên tổng @N(Model.TotalAccounts) tài khoản</p></div></div>
+        @if (Model.TotalAccounts == 0)
+        {
+            <div class="ad-empty"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5" /></svg><strong>Chưa có tài khoản</strong><span>Biểu đồ sẽ hiện khi có người đăng ký.</span></div>
+        }
+        else
+        {
+            <div class="ad-donut-wrap">
+                <svg class="ad-donut" viewBox="0 0 140 140" role="img" aria-label="@donutLabel">
+                    <circle class="ad-donut-bg" cx="70" cy="70" r="@F(R)" />
+                    @{ double acc = 0; }
+                    @foreach (var s in segs)
+                    {
+                        if (s.Value == 0) { continue; }
+                        var len = C * s.Value / Model.TotalAccounts;
+                        <circle class="ad-seg-@s.Css" cx="70" cy="70" r="@F(R)" stroke-dasharray="@F(len) @F(C - len)" stroke-dashoffset="@F(-acc)" transform="rotate(-90 70 70)"><title>@s.Name: @s.Value</title></circle>
+                        acc += len;
+                    }
+                    <text x="70" y="68" text-anchor="middle" class="ad-donut-num">@N(Model.TotalAccounts)</text>
+                    <text x="70" y="86" text-anchor="middle" class="ad-donut-cap">tài khoản</text>
+                </svg>
+                <ul class="ad-legend">
+                    @foreach (var s in segs)
+                    {
+                        <li><i class="ad-dot ad-dot-@s.Css"></i><span>@s.Name</span><strong>@N(s.Value)</strong><small>@Pct(s.Value)</small></li>
+                    }
+                </ul>
+            </div>
+        }
+    </section>
+</div>
+
+<!-- ===== BIỂU ĐỒ: GÓP Ý / BÁO LỖI ===== -->
+<div class="ad-row ad-row-wide">
+    <section class="ad-card" aria-labelledby="fbTitle">
+        <div class="ad-card-head"><div><h2 id="fbTitle">Góp ý và báo lỗi theo thời gian</h2><p>Số lượng người dùng gửi mỗi ngày</p></div></div>
+        @if (Model.FeedbackByTime.Any(p => p.Value > 0))
+        {
+            <partial name="_BarChart" model="@(new AdminBarChartModel { Id = "chartFeedback", AriaLabel = "Số góp ý và báo lỗi theo ngày trong 30 ngày gần nhất", Points = Model.FeedbackByTime, LabelEvery = 5 })" />
+            <p class="ad-foot">30 ngày gần nhất · gồm cả góp ý và báo lỗi</p>
+        }
+        else
+        {
+            <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg><strong>Chưa có phản hồi</strong><span>Chưa có góp ý hoặc báo lỗi nào trong 30 ngày gần nhất.</span></div>
+        }
+    </section>
+
+    <section class="ad-card" aria-labelledby="tbTitle">
+        <div class="ad-card-head"><div><h2 id="tbTitle">Phân hệ bị báo lỗi nhiều nhất</h2><p>Xếp theo số lượt báo lỗi</p></div></div>
+        @if (Model.TopBugTypes.Count > 0)
+        {
+            var maxBug = Model.TopBugTypes.Max(b => b.Count);
+            <ul class="ad-rank">
+                @foreach (var b in Model.TopBugTypes)
+                {
+                    <li><span>@b.Name</span><strong>@N(b.Count)</strong><i style="--w:@F(b.Count * 100.0 / Math.Max(maxBug, 1))%"></i></li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="ad-empty"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg><strong>Chưa có báo lỗi</strong><span>Các phân hệ bị báo lỗi nhiều nhất sẽ xếp hạng tại đây.</span></div>
+        }
+    </section>
+</div>
+
+<!-- ===== DANH SÁCH CẦN CHÚ Ý ===== -->
+<div class="ad-row ad-row-even">
+    <section class="ad-card" aria-labelledby="nuTitle">
+        <div class="ad-card-head"><div><h2 id="nuTitle">Người dùng mới đăng ký</h2><p>@(Model.NewestUsers.Count) tài khoản gần nhất</p></div></div>
+        @if (Model.NewestUsers.Count == 0)
+        {
+            <div class="ad-empty is-compact"><strong>Chưa có người dùng</strong><span>Tài khoản mới sẽ xuất hiện tại đây.</span></div>
+        }
+        else
+        {
+            <ul class="ad-list">
+                @foreach (var u in Model.NewestUsers)
+                {
+                    var status = !u.Active ? ("Bị khóa", "bad") : !u.EmailVerified ? ("Chưa xác minh", "warn") : ("Hoạt động", "ok");
+                    <li>
+                        <span class="ad-avatar" aria-hidden="true">@(string.IsNullOrWhiteSpace(u.FullName) ? "?" : u.FullName.Trim()[0].ToString().ToUpperInvariant())</span>
+                        <div class="ad-li-main"><strong>@u.FullName</strong><small>@u.Email</small></div>
+                        <div class="ad-li-side"><span class="ad-pill ad-pill-@status.Item2">@status.Item1</span><time datetime="@u.CreatedAt.ToString("s")">@AdminFormat.Ago(u.CreatedAt)</time></div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="ad-card" aria-labelledby="raTitle">
+        <div class="ad-card-head"><div><h2 id="raTitle">Hoạt động quản trị gần đây</h2><p>Từ nhật ký hệ thống của tài khoản quản trị</p></div><a class="ad-btn ad-btn-quiet ad-btn-sm" asp-controller="AdminActivity" asp-action="Index">Xem tất cả</a></div>
+        @if (Model.RecentAdminActivity.Count == 0)
+        {
+            <div class="ad-empty is-compact"><strong>Chưa có hoạt động</strong><span>Thao tác của quản trị viên sẽ được ghi lại tại đây.</span></div>
+        }
+        else
+        {
+            <ul class="ad-list ad-timeline">
+                @foreach (var a in Model.RecentAdminActivity)
+                {
+                    <li>
+                        <i class="ad-tl-dot" aria-hidden="true"></i>
+                        <div class="ad-li-main"><strong>@a.Action</strong><small>@a.AdminName@(string.IsNullOrWhiteSpace(a.Details) ? "" : " · " + a.Details)</small></div>
+                        <div class="ad-li-side"><time datetime="@a.CreatedAt.ToString("s")">@AdminFormat.Ago(a.CreatedAt)</time></div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="ad-card" aria-labelledby="ngTitle">
+        <div class="ad-card-head"><div><h2 id="ngTitle">Góp ý mới gửi</h2><p>Chờ quản trị viên xem</p></div><a class="ad-btn ad-btn-quiet ad-btn-sm" asp-controller="AdminFeedback" asp-action="Index" asp-route-status="pending">Xem tất cả</a></div>
+        @if (Model.NewFeedback.Count == 0)
+        {
+            <div class="ad-empty is-compact"><strong>@(Model.FeedbackAvailable ? "Không có góp ý mới" : "Chưa có dữ liệu góp ý")</strong><span>@(Model.FeedbackAvailable ? "Mọi góp ý đã được xử lý." : "Góp ý của người dùng sẽ hiện tại đây khi có.")</span></div>
+        }
+        else
+        {
+            <ul class="ad-list">
+                @foreach (var f in Model.NewFeedback)
+                {
+                    <li><div class="ad-li-main"><strong><a asp-controller="AdminFeedback" asp-action="Details" asp-route-id="@f.Id">@f.Title</a></strong><small>@f.From</small></div><div class="ad-li-side"><time datetime="@f.CreatedAt.ToString("s")">@AdminFormat.Ago(f.CreatedAt)</time></div></li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="ad-card" aria-labelledby="blTitle">
+        <div class="ad-card-head"><div><h2 id="blTitle">Báo lỗi chưa xử lý</h2><p>Ưu tiên kiểm tra trước</p></div><a class="ad-btn ad-btn-quiet ad-btn-sm" asp-controller="AdminFeedback" asp-action="Index" asp-route-status="pending" asp-route-type="bug">Xem tất cả</a></div>
+        @if (Model.PendingBugs.Count == 0)
+        {
+            <div class="ad-empty is-compact"><strong>@(Model.BugReportsAvailable ? "Không có báo lỗi chờ" : "Chưa có dữ liệu báo lỗi")</strong><span>@(Model.BugReportsAvailable ? "Mọi báo lỗi đã được xử lý." : "Báo lỗi của người dùng sẽ hiện tại đây khi có.")</span></div>
+        }
+        else
+        {
+            <ul class="ad-list">
+                @foreach (var b in Model.PendingBugs)
+                {
+                    <li><div class="ad-li-main"><strong><a asp-controller="AdminFeedback" asp-action="Details" asp-route-id="@b.Id">@b.Title</a></strong><small>@b.Type</small></div><div class="ad-li-side"><time datetime="@b.CreatedAt.ToString("s")">@AdminFormat.Ago(b.CreatedAt)</time></div></li>
+                }
+            </ul>
+        }
+    </section>
+</div>

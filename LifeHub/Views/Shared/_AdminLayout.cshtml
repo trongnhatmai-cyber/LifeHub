@@ -1,0 +1,125 @@
+﻿@* Layout khu vực quản trị (Admin). View đặt: Layout = "_AdminLayout"; ViewData["Title"]; ViewData["AdminActive"] = "dashboard" *@
+@using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@using LifeHub.Models.SystemManagement
+@inject LifeHub.DataAccessLayer.ApplicationDbContext Db
+@inject LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService SystemSettings
+@{
+    // Số góp ý chờ xử lý (huy hiệu ở menu) và trạng thái bảo trì (cảnh báo cho Admin). Lỗi DB không được làm hỏng layout.
+    var pendingFeedback = 0;
+    var maintenanceOn = false;
+    try
+    {
+        pendingFeedback = await Db.Feedbacks.AsNoTracking().CountAsync(f => f.Status == FeedbackStatus.Pending);
+        maintenanceOn = (await SystemSettings.GetAsync()).MaintenanceMode;
+    }
+    catch (Exception) { }
+
+    var active = ViewData["AdminActive"]?.ToString() ?? "dashboard";
+    var name = User.FindFirstValue(ClaimTypes.Name) ?? "Quản trị viên";
+    var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
+    var initial = string.IsNullOrWhiteSpace(name) ? "A" : name.Trim()[0].ToString().ToUpperInvariant();
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@ViewData["Title"] – LifeHub Admin</title>
+    <link rel="icon" type="image/png" href="~/images/lifehub-icon.png" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <script>document.documentElement.classList.add('ad-js')</script>
+</head>
+<body class="ad-body">
+    <a class="ad-skip" href="#adMain">Bỏ qua điều hướng</a>
+
+    <header class="ad-top">
+        <button class="ad-burger" id="adBurger" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="adSide">
+            <span></span><span></span><span></span>
+        </button>
+        <a class="ad-brand" asp-controller="Admin" asp-action="Index" aria-label="LifeHub Admin">
+            <img src="~/images/lifehub-logo.png" alt="LifeHub" asp-append-version="true" />
+            <span class="ad-badge">Quản trị</span>
+        </a>
+        <div class="ad-top-right">
+            <a class="ad-link" asp-controller="Dashboard" asp-action="Index">Xem ứng dụng</a>
+            <div class="ad-me">
+                <span class="ad-avatar" aria-hidden="true">@initial</span>
+                <span class="ad-me-text"><strong>@name</strong><small>@email</small></span>
+            </div>
+            <form asp-controller="Auth" asp-action="Logout" method="post">
+                <button class="ad-btn ad-btn-quiet" type="submit">Đăng xuất</button>
+            </form>
+        </div>
+    </header>
+
+    <div class="ad-shell">
+        <aside class="ad-side" id="adSide" aria-label="Điều hướng quản trị">
+            <nav class="ad-side-scroll">
+                <p class="ad-side-title">Tổng quan</p>
+                <a class="ad-nav @(active == "dashboard" ? "is-active" : "")" asp-controller="Admin" asp-action="Index" aria-current="@(active == "dashboard" ? "page" : null)">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>Dashboard
+                </a>
+
+                <p class="ad-side-title ad-side-gap">Quản lý</p>
+                <a class="ad-nav @(active == "users" ? "is-active" : "")" asp-controller="AdminUsers" asp-action="Index" aria-current="@(active == "users" ? "page" : null)">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>Người dùng
+                </a>
+                <a class="ad-nav @(active == "feedback" ? "is-active" : "")" asp-controller="AdminFeedback" asp-action="Index" aria-current="@(active == "feedback" ? "page" : null)">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>Góp ý &amp; báo lỗi
+                    @if (pendingFeedback > 0)
+                    {
+                        <b class="ad-nav-count" title="@pendingFeedback góp ý chờ xử lý">@(pendingFeedback > 99 ? "99+" : pendingFeedback.ToString())</b>
+                    }
+                </a>
+                <a class="ad-nav @(active == "roles" ? "is-active" : "")" asp-controller="AdminRoles" asp-action="Index" aria-current="@(active == "roles" ? "page" : null)">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>Vai trò &amp; phân quyền
+                </a>
+
+                <p class="ad-side-title ad-side-gap">Giám sát</p>
+                <a class="ad-nav @(active == "activity" ? "is-active" : "")" asp-controller="AdminActivity" asp-action="Index" aria-current="@(active == "activity" ? "page" : null)">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg>Hoạt động hệ thống
+                </a>
+                <a class="ad-nav @(active == "logs" ? "is-active" : "")" asp-controller="AdminLogs" asp-action="Index" aria-current="@(active == "logs" ? "page" : null)">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" /></svg>Nhật ký hệ thống
+                </a>
+
+                <p class="ad-side-title ad-side-gap">Cấu hình</p>
+                <a class="ad-nav @(active == "settings" ? "is-active" : "")" asp-controller="AdminSettings" asp-action="Index" aria-current="@(active == "settings" ? "page" : null)">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Cài đặt hệ thống
+                </a>
+
+            </nav>
+
+            <div class="ad-side-foot">
+                <a class="ad-nav ad-nav-back" asp-controller="Dashboard" asp-action="Index">
+                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>Quay lại LifeHub
+                </a>
+            </div>
+        </aside>
+        <div class="ad-scrim" id="adScrim" hidden></div>
+
+        <main class="ad-main" id="adMain">
+            @if (maintenanceOn)
+            {
+                <div class="ad-flash is-warn" role="status">Chế độ bảo trì đang bật: người dùng thường không truy cập được hệ thống. <a class="ad-link-in" asp-controller="AdminSettings" asp-action="Index" asp-fragment="maintenance">Quản lý</a></div>
+            }
+            @if (TempData["SuccessMessage"] is string okMsg)
+            {
+                <div class="ad-flash is-ok" role="status">@okMsg</div>
+            }
+            @if (TempData["ErrorMessage"] is string errMsg)
+            {
+                <div class="ad-flash is-bad" role="alert">@errMsg</div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/js/admin.js" asp-append-version="true"></script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+@model LifeHub.Models.ViewModels.AdminManagement.AdminActivityListViewModel
+@using System.Globalization
+@using LifeHub.Models.SystemManagement
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Nhật ký hoạt động";
+    ViewData["AdminActive"] = "activity";
+
+    var vi = new CultureInfo("vi-VN");
+    string N(int v) => v.ToString("N0", vi);
+    string? D(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    // Giá trị lọc đưa lên URL (bỏ giá trị mặc định cho gọn). result / page có thể ghi đè.
+    Dictionary<string, string> Rt(string? result = null, int? page = null)
+    {
+        var d = new Dictionary<string, string>();
+        var res = result ?? Model.Result;
+        if (Model.ActorId.HasValue) d["actor"] = Model.ActorId.Value.ToString(CultureInfo.InvariantCulture);
+        if (Model.ActionKey != "all") d["action"] = Model.ActionKey;
+        if (res != "all") d["result"] = res;
+        if (Model.From.HasValue) d["from"] = D(Model.From)!;
+        if (Model.To.HasValue) d["to"] = D(Model.To)!;
+        if (page.HasValue && page.Value > 1) d["page"] = page.Value.ToString(CultureInfo.InvariantCulture);
+        return d;
+    }
+
+    var resultChips = new (string Key, string Label, int Count)[] {
+        ("all", "Tất cả", Model.CountAll),
+        ("success", "Thành công", Model.CountSuccess),
+        ("failed", "Thất bại", Model.CountFailed)
+    };
+    var groups = ActivityActions.Tracked.GroupBy(t => t.Group);
+}
+
+<div class="ad-head">
+    <div>
+        <h1>Nhật ký hoạt động</h1>
+        <p>Thao tác quản trị và các sự kiện đáng chú ý của hệ thống. Không gồm thao tác cá nhân của người dùng.</p>
+    </div>
+    <a class="ad-btn" asp-action="Index" asp-all-route-data="Rt(page: Model.Page)">
+        <svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></svg>Làm mới
+    </a>
+</div>
+
+<section class="ad-stats" aria-label="Tóm tắt nhật ký">
+    <article class="ad-stat">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-blue"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg></span><h2>Hoạt động 24 giờ qua</h2></div>
+        <p class="ad-num">@N(Model.Count24h)</p>
+        <p class="ad-sub">Tổng @N(Model.CountAll) sự kiện đã ghi nhận</p>
+    </article>
+    <article class="ad-stat @(Model.Failed24h > 0 ? "is-attn" : "")">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-red"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" /></svg></span><h2>Thất bại 24 giờ qua</h2></div>
+        <p class="ad-num">@N(Model.Failed24h)</p>
+        <p class="ad-sub">@(Model.Failed24h == 0 ? "Không có sự kiện thất bại" : "Nên xem lại các sự kiện này")</p>
+    </article>
+    <article class="ad-stat">
+        <div class="ad-stat-top"><span class="ad-chip-ic is-violet"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg></span><h2>Người thực hiện</h2></div>
+        <p class="ad-num">@N(Model.ActiveActors7)</p>
+        <p class="ad-sub">Tài khoản có hoạt động trong 7 ngày qua</p>
+    </article>
+</section>
+
+<section class="ad-card" aria-label="Danh sách hoạt động">
+    <!-- Lọc theo kết quả -->
+    <nav class="ad-chips" aria-label="Lọc theo kết quả">
+        @foreach (var c in resultChips)
+        {
+            var on = Model.Result == c.Key;
+            <a class="ad-chip @(on ? "is-on" : "") @(c.Key == "failed" && c.Count > 0 ? "is-attn" : "")"
+               asp-action="Index" asp-all-route-data="Rt(result: c.Key)"
+               aria-current="@(on ? "true" : null)">@c.Label<b>@N(c.Count)</b></a>
+        }
+    </nav>
+
+    <!-- Lọc theo người thực hiện, loại hành động, khoảng thời gian -->
+    <form class="ad-filter" method="get" asp-action="Index" role="search">
+        @if (Model.Result != "all") { <input type="hidden" name="result" value="@Model.Result" /> }
+        <div class="ad-field is-grow">
+            <label for="acActor">Người thực hiện</label>
+            <select class="ad-select" id="acActor" name="actor">
+                <option value="" selected="@(!Model.ActorId.HasValue)">Tất cả</option>
+                @foreach (var a in Model.Actors)
+                {
+                    <option value="@a.Id" selected="@(Model.ActorId == a.Id)">@a.Name</option>
+                }
+            </select>
+        </div>
+        <div class="ad-field is-grow">
+            <label for="acAction">Loại hành động</label>
+            <select class="ad-select" id="acAction" name="action">
+                <option value="all" selected="@(Model.ActionKey == "all")">Tất cả hành động</option>
+                @foreach (var g in groups)
+                {
+                    <optgroup label="@g.Key">
+                        @foreach (var t in g)
+                        {
+                            <option value="@t.Key" selected="@(Model.ActionKey == t.Key)">@t.Label</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </div>
+        <div class="ad-field is-date">
+            <label for="acFrom">Từ ngày</label>
+            <input class="ad-input" id="acFrom" name="from" type="date" value="@D(Model.From)" />
+        </div>
+        <div class="ad-field is-date">
+            <label for="acTo">Đến ngày</label>
+            <input class="ad-input" id="acTo" name="to" type="date" value="@D(Model.To)" />
+        </div>
+        <div class="ad-filter-actions">
+            <button class="ad-btn ad-btn-primary" type="submit">Lọc</button>
+            @if (Model.HasFilter)
+            {
+                <a class="ad-btn" asp-action="Index">Xóa lọc</a>
+            }
+        </div>
+    </form>
+
+    @if (Model.TotalItems == 0)
+    {
+        <div class="ad-empty" style="margin-top:16px">
+            <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg>
+            @if (Model.CountAll == 0)
+            {
+                <strong>Chưa có hoạt động nào được ghi nhận</strong>
+                <span>Đăng nhập, đăng xuất và các thao tác quản trị sẽ xuất hiện tại đây ngay khi xảy ra.</span>
+            }
+            else
+            {
+                <strong>Không có hoạt động phù hợp</strong>
+                <span>Thử bỏ bớt bộ lọc hoặc mở rộng khoảng thời gian.</span>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="ad-count" aria-live="polite">Hiển thị @N(Model.FirstItem)–@N(Model.LastItem) trên @N(Model.TotalItems) hoạt động</p>
+        <div class="ad-table-wrap">
+            <table class="ad-table ad-table-log">
+                <thead>
+                    <tr>
+                        <th scope="col">Thời gian</th>
+                        <th scope="col">Người thực hiện</th>
+                        <th scope="col">Hành động</th>
+                        <th scope="col">Đối tượng</th>
+                        <th scope="col">Kết quả</th>
+                        <th scope="col">Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr class="@(r.Success ? "" : "is-failed")">
+                            <td class="ad-nowrap"><time datetime="@r.CreatedAt.ToString("s")">@r.CreatedAt.ToString("HH:mm:ss")<span class="ad-t-sub">@r.CreatedAt.ToString("dd/MM/yyyy")</span></time></td>
+                            <td>
+                                @if (r.ActorName != null)
+                                {
+                                    <span class="ad-t-title" style="font-weight:600">@r.ActorName</span>
+                                    <span class="ad-t-sub">@r.ActorEmail</span>
+                                }
+                                else
+                                {
+                                    <span class="ad-none">Không xác định</span>
+                                }
+                            </td>
+                            <td><span class="ad-type">@r.ActionLabel</span></td>
+                            <td class="ad-nowrap">
+                                @if (string.IsNullOrEmpty(r.Target)) { <span class="ad-none">—</span> }
+                                else if (r.TargetUrl != null) { <a class="ad-link-in" href="@r.TargetUrl">@r.Target</a> }
+                                else { @r.Target }
+                            </td>
+                            <td><span class="ad-pill ad-pill-@(r.Success ? "ok" : "bad")">@(r.Success ? "Thành công" : "Thất bại")</span></td>
+                            <td class="ad-cell-detail">
+                                @if (string.IsNullOrWhiteSpace(r.Details)) { <span class="ad-none">—</span> }
+                                else { <span class="ad-clamp" title="@r.Details">@r.Details</span> }
+                                @if (!string.IsNullOrWhiteSpace(r.IpAddress)) { <span class="ad-t-sub">IP @r.IpAddress</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="ad-pager">
+                <span>Trang @Model.Page / @Model.TotalPages</span>
+                <nav aria-label="Phân trang">
+                    <a class="ad-btn ad-btn-sm" aria-disabled="@(Model.Page <= 1 ? "true" : "false")" asp-action="Index" asp-all-route-data="Rt(page: Model.Page - 1)">← Trước</a>
+                    <a class="ad-btn ad-btn-sm" aria-disabled="@(Model.Page >= Model.TotalPages ? "true" : "false")" asp-action="Index" asp-all-route-data="Rt(page: Model.Page + 1)">Sau →</a>
+                </nav>
+            </div>
+        }
+    }
+</section>

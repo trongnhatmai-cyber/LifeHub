@@ -86,6 +86,7 @@
     --task-info-bg: rgba(2, 132, 199, .12);
     --task-overlay: rgba(15, 23, 42, .52);
     --task-shadow: 0 6px 20px rgba(234, 88, 12, .05);
+    --task-placeholder: #a8a29e;
 
     color: var(--task-text);
     width: 100%;
@@ -118,6 +119,7 @@ html[data-theme="dark"] .task-page {
     --task-info-bg: rgba(56, 189, 248, .16);
     --task-overlay: rgba(8, 10, 15, .65);
     --task-shadow: 0 8px 28px rgba(0, 0, 0, .4);
+    --task-placeholder: #9a6a45;
 }
 
 /* =====================================================================
@@ -850,6 +852,9 @@ body.task-modal-open {
     outline-offset: 2px;
     background: var(--task-card-strong);
 }
+.task-page .task-kanban-column.is-drop-target {
+    border-color: var(--task-accent);
+}
 .task-page .task-kanban-empty {
     display: flex;
     align-items: center;
@@ -884,6 +889,19 @@ body.task-modal-open {
 .task-page .task-item:hover {
     border-color: var(--task-accent);
     transform: translateY(-2px);
+}
+.task-page .task-item[draggable="true"] {
+    cursor: grab;
+}
+.task-page .task-item[draggable="true"]:active {
+    cursor: grabbing;
+}
+.task-page .task-item.is-dragging {
+    opacity: 0.45;
+    transform: rotate(1.5deg) scale(0.98);
+    border-style: dashed;
+    border-color: var(--task-accent);
+    box-shadow: none;
 }
 .task-page .task-item:focus-visible {
     outline: 2px solid var(--task-accent);
@@ -1043,6 +1061,16 @@ body.task-modal-open {
     border-radius: 13px;
     font-size: var(--fs-2xl);
 }
+.task-page .task-category-icon .lh-ico,
+.task-page .category-detail-icon .lh-ico {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
 .task-page .task-category-card-actions {
     display: flex;
     align-items: center;
@@ -1138,16 +1166,12 @@ body.task-modal-open {
     max-height: min(88vh, 900px);
     overflow: hidden;
 
-    background: var(--task-card);
+    background: var(--task-bg);
     color: var(--task-text);
 
-    border: 1px solid var(--task-border);
-    border-radius: 20px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-}
-html[data-theme="dark"] .task-modal-box {
-    background: var(--task-card);
-    color: var(--task-text);
+    border: 0;
+    border-radius: 24px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
 }
 .task-page .task-modal-head {
     display: flex;
@@ -1155,8 +1179,8 @@ html[data-theme="dark"] .task-modal-box {
     justify-content: space-between;
     gap: 15px;
 
-    padding: 20px 24px;
-    border-bottom: 1px solid var(--task-border);
+    padding: 28px 28px 8px;
+    border-bottom: 0;
 }
 .task-page .task-modal-head .task-label {
     margin-bottom: 5px;
@@ -1165,22 +1189,24 @@ html[data-theme="dark"] .task-modal-box {
     margin: 0;
     color: var(--task-text);
     font-size: var(--fs-2xl);
-    font-weight: 750;
+    font-weight: 800;
+    letter-spacing: -0.01em;
 }
 .task-page .task-modal-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
 
-    flex: 0 0 30px;
-    width: 30px;
-    height: 30px;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
 
     color: var(--task-muted);
     background: var(--task-card);
     border: 0;
-    border-radius: 10px;
+    border-radius: 12px;
     font-size: var(--fs-lg);
+    cursor: pointer;
 
     transition: all 0.2s ease;
 }
@@ -1190,25 +1216,29 @@ html[data-theme="dark"] .task-modal-box {
 }
 .task-page .task-modal > .task-modal-box > section {
     overflow-y: auto;
-    padding: 22px 24px;
+    padding: 16px 28px 28px;
 }
 /* Nút thao tác trong modal */
 .task-page .task-modal-foot .task-btn {
-    min-height: 40px;
-    padding: 0 16px;
-    border-radius: 12px;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 14px;
     font-size: var(--fs-btn);
+    font-weight: 700;
+}
+.task-page .task-modal-foot .task-btn.primary {
+    box-shadow: 0 6px 16px rgba(var(--task-accent-rgb), 0.28);
 }
 .task-page .task-modal-foot {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 7px;
+    gap: 10px;
 
-    margin-top: 22px;
-    padding-top: 17px;
-    border-top: 1px solid var(--task-border);
+    margin-top: 24px;
+    padding-top: 0;
+    border-top: 0;
 }
 .task-page .task-modal-foot [data-task-modal-mode="delete"],
 .task-page .task-modal-foot [data-category-modal-mode="delete"] {
@@ -1281,6 +1311,9 @@ html[data-theme="dark"] .task-modal-box {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    color: var(--task-muted);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
 }
 .task-page .task-detail-section p {
     margin-bottom: 0;
@@ -1332,7 +1365,7 @@ html[data-theme="dark"] .task-modal-box {
     margin-bottom: 20px;
     padding: 13px 15px;
 
-    background: var(--task-card);
+    background: var(--task-bg);
     border: 1px solid var(--task-border);
     border-radius: 12px;
 }
@@ -1370,38 +1403,60 @@ html[data-theme="dark"] .task-modal-box {
 .task-page .task-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 18px 20px;
 }
 .task-page .field {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
 }
 .task-page .field.full {
     grid-column: 1 / -1;
 }
 .task-page .field label {
-    color: var(--task-text);
+    color: var(--task-muted);
     font-size: var(--fs-field-label);
-    font-weight: 650;
+    font-weight: 700;
+}
+.task-page .field label .required,
+.task-page .field label span {
+    color: var(--task-danger);
 }
 .task-page .field input,
 .task-page .field select,
 .task-page .field textarea {
     width: 100%;
     min-width: 0;
-    min-height: 43px;
-    padding: 10px 12px;
+    min-height: 50px;
+    padding: 12px 16px;
 
     color: var(--task-text);
     background: var(--task-card);
     border: 1px solid var(--task-border);
-    border-radius: 9px;
+    border-radius: 12px;
     outline: none;
 
     font-size: var(--fs-field-input);
-    transition: border-color 0.2s ease;
+    font-weight: 500;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.task-page .field input::placeholder,
+.task-page .field textarea::placeholder {
+    color: var(--task-placeholder);
+    font-weight: 400;
+}
+.task-page .field select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 42px;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+}
+html[data-theme="dark"] .task-page .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23fdba74' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
 }
 .task-page .field textarea {
     min-height: 100px;
@@ -1411,12 +1466,16 @@ html[data-theme="dark"] .task-modal-box {
 .task-page .field select:focus,
 .task-page .field textarea:focus {
     border-color: var(--task-accent);
+    box-shadow: 0 0 0 3px rgba(var(--task-accent-rgb), 0.18);
 }
 .task-page .field input[type="color"] {
-    min-height: 43px;
-    padding: 5px;
+    min-height: 50px;
+    padding: 6px;
     cursor: pointer;
 }
+.task-page .field input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.task-page .field input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 8px; }
+.task-page .field input[type="color"]::-moz-color-swatch { border: 0; border-radius: 8px; }
 .task-page .field small {
     color: var(--task-muted);
     font-size: var(--fs-xs);
@@ -1611,13 +1670,13 @@ html[data-theme="dark"] .task-modal-box {
 .task-page .task-modal-box {
         width: 100%;
         max-height: 92vh;
-        border-radius: 20px 20px 0 0;
+        border-radius: 24px 24px 0 0;
     }
 .task-page .task-modal-head {
-        padding: 17px 18px;
+        padding: 22px 20px 6px;
     }
 .task-page .task-modal > .task-modal-box > section {
-        padding: 18px;
+        padding: 14px 20px 22px;
     }
 }
 @media (max-width: 560px) {

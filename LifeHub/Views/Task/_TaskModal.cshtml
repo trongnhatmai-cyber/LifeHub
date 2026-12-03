@@ -147,7 +147,6 @@
         <!-- CREATE / EDIT MODE                  -->
         <!-- =================================== -->
         <section data-task-modal-section="form" hidden>
-
             <div class="task-type-selector">
                 <span>Loại công việc</span>
 
@@ -180,9 +179,9 @@
 
                 <div class="task-form-grid">
 
-                    <!-- COMMON FIELDS -->
+                    <!-- CÁC TRƯỜNG NHẬP CHUNG -->
                     <div class="field full">
-                        <label asp-for="Title">Tên công việc</label>
+                        <label asp-for="Title">Tên công việc <span class="required">*</span></label>
 
                         <input asp-for="Title"
                                data-task-field="title"
@@ -198,8 +197,7 @@
                         <textarea asp-for="Description"
                                   data-task-field="description"
                                   rows="4"
-                                  placeholder="Mô tả nội dung công việc...">
-                        </textarea>
+                                  placeholder="Mô tả nội dung công việc..."></textarea>
                     </div>
 
                     <div class="field">

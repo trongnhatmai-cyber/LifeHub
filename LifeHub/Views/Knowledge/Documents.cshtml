@@ -1,0 +1,100 @@
+@model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeDocumentsPageViewModel
+@using LifeHub.Models.ViewModels.KnowledgeManagement
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Thư viện tài liệu";
+    ViewData["ActivePage"] = "KnowledgeDocument";
+
+    var kinds = new (string Key, string Label)[]
+    {
+        ("pdf", "PDF"), ("word", "Word"), ("excel", "Excel"),
+        ("ppt", "PowerPoint"), ("image", "Hình ảnh"), ("other", "Khác")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/knowledge.css" asp-append-version="true" />
+}
+
+<div class="knowledge-page" data-module="documents">
+    <partial name="_KnowledgeHeader" model='new KnowledgeHeaderModel {
+        Label = "TÀI LIỆU",
+        Title = "Thư viện tài liệu",
+        Description = "Quản lý tệp riêng, tách khỏi ghi chú. Có thể liên kết với môn học hoặc dự án.",
+        Active = "documents", Actions = "documents" }' />
+
+    <div class="upload-zone" data-open="uploadModal" data-mode="create" data-title="Tải tài liệu lên">
+        <div>
+            <strong>Kéo tệp vào đây để tải lên</strong>
+            <p>PDF, Word, Excel, PowerPoint, hình ảnh · tối đa 20 MB mỗi tệp</p>
+        </div>
+        <div class="upload-meta">
+            <span class="know-tag">@(Model.GoogleDriveConnected ? "Đã kết nối Google Drive" : "Chưa kết nối Google Drive")</span>
+            <button type="button" class="know-btn primary" data-open="uploadModal" data-mode="create" data-title="Tải tài liệu lên">Chọn tệp</button>
+        </div>
+    </div>
+
+    <section class="know-card">
+        <form method="get" asp-action="Documents" class="know-toolbar" role="search">
+            <input type="search" name="q" value="@Model.Q" placeholder="Tìm theo tên tệp..." aria-label="Tìm tài liệu" />
+            @if (Model.Kind != "all") { <input type="hidden" name="kind" value="@Model.Kind" /> }
+            <button type="submit" class="know-btn">Tìm</button>
+            @if (Model.HasFilter) { <a asp-action="Documents" class="know-btn ghost">Xóa lọc</a> }
+            <div class="view-toggle" data-target="#docGrid" role="group" aria-label="Kiểu hiển thị">
+                <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+                <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+            </div>
+        </form>
+
+        <div class="know-chips" aria-label="Lọc theo loại tệp">
+            <a class="know-chip @(Model.Kind == "all" ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q">Tất cả <small>@Model.TotalCount</small></a>
+            @foreach (var k in kinds)
+            {
+                var count = Model.KindCounts.TryGetValue(k.Key, out var c) ? c : 0;
+                <a class="know-chip @(Model.Kind == k.Key ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q" asp-route-kind="@k.Key">@k.Label <small>@count</small></a>
+            }
+        </div>
+
+        <p class="know-count">Hiển thị @Model.Items.Count / @Model.TotalCount tài liệu · Đã dùng @Model.StorageUsedText</p>
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="know-empty">
+                @if (Model.HasFilter)
+                {
+                    <strong>Không có tài liệu phù hợp</strong>
+                    <span>Thử đổi từ khóa hoặc loại tệp.</span>
+                }
+                else
+                {
+                    <strong>Chưa có tài liệu nào</strong>
+                    <span>Bấm “Tải tài liệu lên” để thêm tệp đầu tiên.</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="doc-grid" id="docGrid">
+                @foreach (var d in Model.Items)
+                {
+                    <partial name="_DocumentCard" model="d" />
+                }
+            </div>
+        }
+
+        @if (Model.GoogleDriveConnected)
+        {
+            <form asp-action="DisconnectGoogleDrive" method="post" style="margin-top:16px;">
+                <button type="submit" class="know-btn small ghost">Ngắt kết nối Google Drive</button>
+            </form>
+        }
+    </section>
+
+    <partial name="_KnowledgeUploadModal" model="Model.GoogleDriveConnected" />
+    <partial name="_KnowledgeDeleteModal" model='"DeleteDocument"' />
+</div>
+
+@section Scripts {
+    <script src="~/js/knowledge.js" asp-append-version="true"></script>
+}
