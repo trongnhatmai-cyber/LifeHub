@@ -299,6 +299,7 @@ html[data-theme="dark"] .study-page {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
     gap: 18px;
+    align-items: start;   /* thẻ cao thấp khác nhau thì không bị kéo giãn theo thẻ bên cạnh */
     margin-bottom: 20px;
 }
 .study-page .study-card {
@@ -350,6 +351,9 @@ html[data-theme="dark"] .study-page {
     border-radius: 12px;
     padding: 10px 6px;
     min-height: 150px;
+    max-height: 280px;       /* lịch dài thì cuộn trong ô, không làm kéo dài trang */
+    overflow-y: auto;
+    scrollbar-width: thin;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -508,6 +512,22 @@ html[data-theme="dark"] .study-page {
 }
 
 
+/* Bảng ở trang Tổng quan (bài tập, kỳ thi): cao tối đa 340px rồi cuộn, tiêu đề cột dính trên. */
+.study-page .study-grid .table-wrap,
+.study-page .table-wrap:has(#assignmentBody) {
+    max-height: 340px;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+.study-page .study-grid .study-table th,
+.study-page .table-wrap:has(#assignmentBody) .study-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--study-bg);
+}
+
+
 /* =====================================================================
    11. CHIP LỌC
    Hai cách dùng, cùng một giao diện:
@@ -635,6 +655,7 @@ body.study-modal-open { overflow: hidden; }
 .study-page .study-modal-foot {
     display: flex;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 10px;
     margin-top: 18px;
 }
@@ -801,6 +822,33 @@ body.study-modal-open { overflow: hidden; }
 /* Liên kết tệp / nội dung dưới tên bài tập */
 .study-page .doc-links a { margin-right: 10px; color: var(--study-accent); font-weight: 650; text-decoration: none; }
 .study-page .doc-links a:hover { text-decoration: underline; }
+
+/* Xem chi tiết (modal do study.js tạo) và phần tử bấm được để mở nó */
+.study-page .is-clickable { cursor: pointer; }
+.study-page .study-table tbody tr.is-clickable:hover { background: var(--study-card); }
+.study-page .course-item.is-clickable:hover,
+.study-page .timetable-event.is-clickable:hover,
+.study-page .course-card.is-clickable:hover,
+.study-page .doc-card.is-clickable:hover { border-color: var(--study-accent); }
+.study-page .is-clickable:focus-visible { outline: 2px solid var(--study-accent); outline-offset: 2px; }
+
+.study-page .study-detail-list { margin: 0; display: grid; gap: 10px; }
+.study-page .study-detail-row {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--study-card);
+}
+.study-page .study-detail-row.single { grid-template-columns: minmax(0, 1fr); }
+.study-page .study-detail-row dt { margin: 0; color: var(--study-muted); font-size: 12px; font-weight: 700; }
+.study-page .study-detail-row dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.study-page .study-detail-row dd a { color: var(--study-accent); }
+@media (max-width: 640px) {
+    .study-page .study-detail-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
 
 /* =====================================================================
    14. THÔNG BÁO NHỎ (TOAST)

@@ -2,6 +2,15 @@
 
 @{
     Layout = "_Layout";
+    // Dữ liệu cho modal xem chi tiết (study.js mục 9): JSON gắn vào data-detail.
+    string D(string title, (string, string)[] rows, (string, string)[] links = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            title,
+            rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
+            links = (links ?? Array.Empty<(string, string)>()).Select(l => new[] { l.Item1, l.Item2 })
+        });
+
     ViewData["Title"] = "Thời khóa biểu";
     ViewData["ActivePage"] = "Schedule";
 }
@@ -15,7 +24,7 @@
         <div>
             <span class="study-label">THỜI KHÓA BIỂU</span>
             <h1>Lịch học theo tuần</h1>
-            <p>Các buổi học lặp lại hàng tuần. Bấm vào một buổi để chỉnh sửa.</p>
+            <p>Các buổi học lặp lại hàng tuần. Bấm vào một buổi để xem chi tiết.</p>
         </div>
         <div class="heading-actions">
             <button type="button" class="study-btn primary" data-open="slotModal" data-mode="create" data-title="Thêm buổi học">+ Thêm buổi học</button>
@@ -52,7 +61,13 @@
                             @foreach (var b in day.Blocks)
                             {
                                 var s = b.Slot;
-                                <button type="button" class="tt-block @(s.HasConflict ? "conflict" : "")"
+                                var detail = D($"{s.CourseCode} - {s.CourseName}", new[]
+                                {
+                                    ("Môn học", $"{s.CourseCode} - {s.CourseName}"), ("Thứ", $"{day.DayName}"),
+                                    ("Giờ học", $"{s.Start} - {s.End}"), ("Phòng học", $"{s.Room}"),
+                                    ("Lưu ý", s.HasConflict ? "Buổi học này trùng giờ với buổi khác" : "")
+                                });
+                                <button type="button" class="tt-block @(s.HasConflict ? "conflict" : "")" data-detail="@detail"
                                         style="top:@b.TopCss;height:@b.HeightCss;--block-color:@s.Color"
                                         title="@s.CourseName"
                                         data-open="slotModal" data-mode="edit" data-action="@Url.Action("UpdateScheduleSlot")" data-title="Chỉnh sửa buổi học"

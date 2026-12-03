@@ -14,6 +14,8 @@
      4. Lọc nhanh bảng bài tập ở trang Tổng quan (lọc hàng đã được Razor render sẵn).
      5. Tự gửi form lọc (GET) khi đổi lựa chọn.
      6. Thông báo nhỏ (toast).
+     7. Xem chi tiết (modal dùng chung) khi bấm vào dòng bảng, thẻ môn học / học kỳ / tài liệu,
+        ô lịch học (xem mục 9).
    JS KHÔNG chứa dữ liệu học tập, không tính GPA / tiến độ / đếm bài. Việc đó do C# làm.
    Form thêm / sửa / xóa hiện CHỈ MÔ PHỎNG, chưa lưu dữ liệu.
 
@@ -393,4 +395,218 @@ document.addEventListener("DOMContentLoaded", () => {
 
         filterChips.forEach(chip => chip.addEventListener("click", () => applyFilter(chip.dataset.filter)));
     }
+
+    // ================================================================
+    // 9. XEM CHI TIẾT (môn học, lịch học, bài tập, kỳ thi, tài liệu, học kỳ)
+    // Một modal dùng chung do JS tự tạo (con trực tiếp của .study-page).
+    // Bấm vào dòng bảng, thẻ, ô lịch... sẽ mở modal. Nội dung lấy theo thứ tự:
+    //   1) data-detail='{"title":"..","rows":[["Nhãn","Giá trị"]],"links":[["Chữ","/url"]]}'
+    //      (View dựng bằng helper D(...), xem Index/Courses/Assignments/Schedule/Semesters)
+    //   2) Không có data-detail: tự đọc chữ đang hiển thị (dòng bảng dùng tiêu đề cột làm nhãn).
+    // Chân modal tự có nút Sửa / Xóa / liên kết lấy từ các nút [data-open] và link trong
+    // .card-actions / .row-actions của chính phần tử đó, nên không phải khai báo lại.
+    // Phần tử có cả data-open lẫn data-detail (ô lịch) mở chi tiết trước, bấm "Sửa" để mở form.
+    // ================================================================
+    const DETAIL_SELECTOR = ".study-table tbody tr, .course-item, .course-card, .doc-card, .timetable-event, .tt-block, [data-detail]";
+    const DETAIL_IGNORE = ".study-modal, .grade-card";
+    const SAFE_URL = /^(\/(?!\/)|https?:\/\/)/;
+    let detailModal = null;
+
+    const cleanText = text => String(text || "").replace(/\s+/g, " ").trim();
+
+    function isDetailTarget(el) {
+        if (el.closest(DETAIL_IGNORE)) return false;
+        if (el.matches("[data-open]") && !el.hasAttribute("data-detail")) return false;
+        if (el.tagName === "TR") {
+            if (!el.querySelector("td") || el.querySelector("td[colspan], .study-empty")) return false;
+            if (/empty/i.test(el.id)) return false;
+        }
+        return true;
+    }
+
+    // Các dòng chữ đang hiển thị của phần tử, bỏ chữ của nút thao tác (Sửa, Xóa, Nhập điểm...).
+    function visibleLines(el) {
+        const skip = new Set(Array.from(el.querySelectorAll("button, .row-btn, .study-btn, form"))
+            .map(b => cleanText(b.textContent)));
+        return el.innerText.split("\n").map(cleanText).filter(line => line && !skip.has(line));
+    }
+
+    function readStructured(el) {
+        const raw = el.getAttribute("data-detail");
+        if (!raw) return null;
+        try {
+            const data = JSON.parse(raw);
+            return data && Array.isArray(data.rows) ? data : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function buildDetail(el) {
+        const info = { title: "", rows: [], links: [] };
+        const data = readStructured(el);
+
+        if (data) {
+            info.title = cleanText(data.title) || "Chi tiết";
+            info.rows = data.rows
+                .filter(r => Array.isArray(r) && r[1] != null && String(r[1]).trim() !== "")
+                .map(r => [String(r[0] || ""), cleanText(r[1])]);
+            info.links = (data.links || [])
+                .filter(l => Array.isArray(l) && l[1] && SAFE_URL.test(l[1]))
+                .map(l => [String(l[0]), String(l[1])]);
+            return info;
+        }
+
+        if (el.tagName === "TR") {
+            const heads = Array.from(el.closest("table").querySelectorAll("thead th"))
+                .map(th => cleanText(th.textContent));
+            Array.from(el.children).forEach((cell, i) => {
+                const lines = visibleLines(cell);
+                if (!lines.length) return;                // cột thao tác (chỉ có nút) bị bỏ
+                if (!info.title) info.title = lines[0];
+                info.rows.push([heads[i] || "", lines.join(" · ")]);
+            });
+        } else {
+            const lines = visibleLines(el);
+            const heading = el.querySelector("h3, .course-code, strong");
+            info.title = cleanText(heading ? heading.textContent : lines[0]) || "Chi tiết";
+            lines.filter(line => line !== info.title).forEach(line => {
+                const m = line.match(/^([^:]{2,24}):\s*(.+)$/);   // "Giảng viên: A" -> nhãn + giá trị
+                info.rows.push(m ? [m[1], m[2]] : ["", line]);
+            });
+        }
+        return info;
+    }
+
+    // Nút ở chân modal: các nút [data-open] (không tính "Thêm") và link trong khu thao tác.
+    function collectActions(el) {
+        const actions = [];
+        const triggers = (el.matches("[data-open]") ? [el] : []).concat(Array.from(el.querySelectorAll("[data-open]")));
+
+        el.querySelectorAll(".card-actions a[href], .row-actions a[href]").forEach(a => {
+            const href = a.getAttribute("href");
+            if (href && SAFE_URL.test(href)) {
+                actions.push({ label: cleanText(a.textContent), href, external: a.target === "_blank" });
+            }
+        });
+        const rank = t => ((t.dataset.mode || "") === "delete" ? 1 : 0);
+        triggers.filter(t => (t.dataset.mode || "") !== "create")
+            .sort((x, y) => rank(x) - rank(y))
+            .forEach(t => {
+                const mode = t.dataset.mode || "";
+                const label = t === el ? (mode === "delete" ? "Xóa" : "Sửa") : cleanText(t.textContent);
+                actions.push({ label, mode, trigger: t });
+            });
+        return actions;
+    }
+
+    function openFromTrigger(trigger) {
+        const modal = document.getElementById(trigger.dataset.open);
+        if (modal) {
+            prepareForm(modal, trigger);
+            openModal(modal);
+        }
+    }
+
+    function ensureDetailModal() {
+        if (detailModal) return detailModal;
+        detailModal = document.createElement("div");
+        detailModal.className = "study-modal";
+        detailModal.id = "studyDetailModal";
+        detailModal.hidden = true;
+        detailModal.innerHTML =
+            '<div class="study-modal-box" role="dialog" aria-modal="true" aria-labelledby="studyDetailTitle">' +
+            '<div class="study-modal-head"><h3 id="studyDetailTitle" data-modal-title>Chi tiết</h3>' +
+            '<button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button></div>' +
+            '<dl class="study-detail-list"></dl>' +
+            '<div class="study-modal-foot"></div></div>';
+        page.appendChild(detailModal);
+        return detailModal;
+    }
+
+    function addDetailRow(list, label, value) {
+        const row = document.createElement("div");
+        row.className = "study-detail-row" + (label ? "" : " single");
+        if (label) {
+            const dt = document.createElement("dt");
+            dt.textContent = label;
+            row.appendChild(dt);
+        }
+        const dd = document.createElement("dd");
+        if (/^https?:\/\//i.test(value)) {
+            const a = document.createElement("a");
+            a.href = value; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = value;
+            dd.appendChild(a);
+        } else {
+            dd.textContent = value;
+        }
+        row.appendChild(dd);
+        list.appendChild(row);
+    }
+
+    function showDetail(el) {
+        const info = buildDetail(el);
+        const modal = ensureDetailModal();
+        modal.querySelector("[data-modal-title]").textContent = info.title;
+
+        const list = modal.querySelector(".study-detail-list");
+        list.textContent = "";
+        info.rows.forEach(([label, value]) => addDetailRow(list, label, value));
+
+        const foot = modal.querySelector(".study-modal-foot");
+        foot.textContent = "";
+
+        const makeLink = (label, href, external) => {
+            const a = document.createElement("a");
+            a.className = "study-btn";
+            a.textContent = label;
+            a.href = href;
+            if (external) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+            foot.appendChild(a);
+        };
+        info.links.forEach(([label, href]) => makeLink(label, href, false));
+        collectActions(el).forEach(action => {
+            if (action.href) { makeLink(action.label, action.href, action.external); return; }
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "study-btn" + (action.mode === "delete" ? " danger" : "");
+            btn.textContent = action.label;
+            btn.addEventListener("click", () => { closeModal(modal); openFromTrigger(action.trigger); });
+            foot.appendChild(btn);
+        });
+
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "study-btn primary";
+        close.setAttribute("data-close", "");
+        close.textContent = "Đóng";
+        foot.appendChild(close);
+
+        openModal(modal);
+    }
+
+    // Đánh dấu phần tử bấm được (con trỏ tay, focus bằng bàn phím).
+    page.querySelectorAll(DETAIL_SELECTOR).forEach(el => {
+        if (!isDetailTarget(el)) return;
+        el.classList.add("is-clickable");
+        if (!/^(A|BUTTON)$/.test(el.tagName)) el.tabIndex = 0;
+    });
+
+    page.addEventListener("click", event => {
+        const el = event.target.closest(DETAIL_SELECTOR);
+        if (!el || !isDetailTarget(el)) return;
+        // Bấm vào nút / liên kết / form nằm bên trong thì để chúng tự xử lý.
+        const inner = event.target.closest("a, button, form, input, select, textarea, label, summary, [data-open], [data-close]");
+        if (inner && inner !== el && el.contains(inner)) return;
+        event.stopPropagation();       // ô lịch có data-open: không mở thẳng form sửa nữa
+        showDetail(el);
+    });
+
+    page.addEventListener("keydown", event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const el = event.target;
+        if (!el.classList || !el.classList.contains("is-clickable") || /^(A|BUTTON)$/.test(el.tagName)) return;
+        event.preventDefault();
+        showDetail(el);
+    });
 });

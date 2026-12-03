@@ -7,6 +7,15 @@
 
     string Gpa(decimal? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
     string Iso(DateOnly? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : string.Empty;
+    // Dữ liệu cho modal xem chi tiết (study.js mục 9): JSON gắn vào data-detail.
+    string D(string title, (string, string)[] rows, (string, string)[] links = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            title,
+            rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
+            links = (links ?? Array.Empty<(string, string)>()).Select(l => new[] { l.Item1, l.Item2 })
+        });
+
 }
 
 @section Styles {
@@ -52,7 +61,14 @@
         @foreach (var r in Model.Rows)
         {
             var s = r.Semester;
-            <article class="course-card" style="--course-color:@(r.IsCurrent ? "#16a34a" : "#94a3b8")">
+            var detail = D($"{s.Name}", new[]
+            {
+                ("Học kỳ", $"{s.Name}"), ("Thời gian", $"{s.DateRange}"), ("Trạng thái", $"{r.StatusLabel}"),
+                ("Số môn học", $"{r.CourseCount}"), ("Tổng tín chỉ", $"{r.Credits}"), ("GPA học kỳ", Gpa(r.Gpa4)),
+                ("Các môn", r.Courses.Any() ? string.Join(", ", r.Courses.Select(c => c.Code)) : ""),
+                ("Tiến độ thời gian", $"{r.TimeProgressPercent}%")
+            });
+            <article class="course-card" style="--course-color:@(r.IsCurrent ? "#16a34a" : "#94a3b8")" data-detail="@detail">
                 <div class="course-card-top">
                     <span class="summary-badge">@r.CourseCount môn</span>
                     <span class="status @(r.StatusKey == "current" ? "st-submitted" : r.StatusKey == "finished" ? "st-graded" : "st-upcoming")">@r.StatusLabel</span>
