@@ -690,6 +690,11 @@ public class ApplicationDbContext :DbContext
             .HasIndex(u => u.Email)
             .IsUnique();
 
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.GoogleSubject)
+            .IsUnique()
+            .HasFilter("[google_subject] IS NOT NULL");
+
         // Notification
         modelBuilder.Entity<Notification>()
             .HasIndex(n => new { n.UserId, n.IsRead });
@@ -804,6 +809,11 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<GoogleDriveConnection>(entity =>
         {
             entity.ToTable("google_drive_connections");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.EncryptedRefreshToken).HasColumnName("encrypted_refresh_token");
+            entity.Property(x => x.ConnectedAt).HasColumnName("connected_at");
+            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             entity.HasIndex(x => x.UserId).IsUnique();
             entity.Property(x => x.EncryptedRefreshToken).HasMaxLength(2048).IsRequired();
             entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
@@ -849,9 +859,13 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<User>(entity =>
         {
             entity.Property(u => u.Email)
-                .HasColumnType("varchar(100)")
-                .HasMaxLength(100)
+                .HasColumnType("varchar(254)")
+                .HasMaxLength(254)
                 .IsUnicode(false);
+
+            entity.Property(u => u.GoogleSubject)
+                .HasColumnType("nvarchar(255)")
+                .HasMaxLength(255);
 
             entity.Property(u => u.PasswordHash)
                 .HasColumnType("varchar(255)")

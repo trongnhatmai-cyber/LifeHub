@@ -10,6 +10,8 @@ public class User
 
     public string Email { get; set; } = string.Empty;
 
+    public string? GoogleSubject { get; set; }
+
     public string PasswordHash { get; set; } = string.Empty;
 
     public string FullName { get; set; } = string.Empty;

@@ -720,6 +720,41 @@ namespace LifeHub.Migrations
                     b.ToTable("documents", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Models.KnowledgeManagement.GoogleDriveConnection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ConnectedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("connected_at");
+
+                    b.Property<string>("EncryptedRefreshToken")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)")
+                        .HasColumnName("encrypted_refresh_token");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("google_drive_connections", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Models.KnowledgeManagement.Note", b =>
                 {
                     b.Property<int>("Id")
@@ -2321,9 +2356,9 @@ namespace LifeHub.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasMaxLength(100)
+                        .HasMaxLength(254)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(100)")
+                        .HasColumnType("varchar(254)")
                         .HasColumnName("email");
 
                     b.Property<bool>("EmailVerified")
@@ -2337,6 +2372,11 @@ namespace LifeHub.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("full_name");
+
+                    b.Property<string>("GoogleSubject")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("google_subject");
 
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2")
@@ -2367,6 +2407,10 @@ namespace LifeHub.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("GoogleSubject")
+                        .IsUnique()
+                        .HasFilter("[google_subject] IS NOT NULL");
 
                     b.ToTable("users", (string)null);
                 });
@@ -2528,6 +2572,15 @@ namespace LifeHub.Migrations
                         .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("LifeHub.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LifeHub.Models.KnowledgeManagement.GoogleDriveConnection", b =>
+                {
                     b.HasOne("LifeHub.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

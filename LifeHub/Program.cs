@@ -15,9 +15,21 @@ using Microsoft.AspNetCore.RateLimiting;
 using LifeHub.BusinessLogicLayer;
 
 var builder = WebApplication.CreateBuilder(args);
+const string GoogleExternalCookieScheme = "GoogleExternal";
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddDataProtection();
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromMinutes(10);
+    options.Cookie.Name = "LifeHub.PendingGoogleSignup";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+});
 builder.Services.AddRateLimiter(options =>
 {
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
@@ -102,6 +114,33 @@ builder.Services
                 );
             }
         };
+    })
+    .AddCookie(GoogleExternalCookieScheme, options =>
+    {
+        options.Cookie.Name = "LifeHub.GoogleExternal";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+    })
+    .AddGoogle("Google", options =>
+    {
+        options.SignInScheme = GoogleExternalCookieScheme;
+        options.ClientId = builder.Configuration["Authentication:Google:ClientId"]!;
+        options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]!;
+        options.CallbackPath = "/signin-google";
+        options.SaveTokens = false;
+        // Google UserInfo variants expose this as either email_verified (OIDC)
+        // or verified_email (OAuth v2).
+        options.ClaimActions.MapJsonKey("email_verified", "email_verified");
+        options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+        options.ClaimActions.MapJsonKey("google_picture", "picture");
+        options.Events.OnRemoteFailure = context =>
+        {
+            context.HandleResponse();
+            context.Response.Redirect("/Auth/GoogleFailure");
+            return Task.CompletedTask;
+        };
     });
 
 // Authorization - phân quyền
@@ -147,6 +186,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+app.UseSession();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

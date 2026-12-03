@@ -74,7 +74,7 @@
                     <input asp-for="UploadInput.File" type="file" required />
                     <span asp-validation-for="UploadInput.File" class="knowledge-validation"></span>
                     <label asp-for="UploadInput.Description">Mô tả (không bắt buộc)</label>
-                    <input asp-for="UploadInput.Description" maxlength="500" />
+                    <input asp-for="UploadInput.Description" maxlength="255" />
                     <button class="know-btn primary" type="submit">Tải lên Drive</button>
                 </form>
                 <form asp-controller="Knowledge" asp-action="DisconnectGoogleDrive" method="post">

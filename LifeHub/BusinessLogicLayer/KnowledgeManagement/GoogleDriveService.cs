@@ -32,6 +32,9 @@ public sealed class GoogleDriveService
 
     public async Task<string> CreateStateAsync(int userId)
     {
+        var oldStates = await _db.UserTokens.Where(x => x.UserId == userId && x.TokenType == "DriveState")
+            .ToListAsync();
+        _db.UserTokens.RemoveRange(oldStates);
         var state = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)));
@@ -150,10 +153,30 @@ public sealed class GoogleDriveService
         return await response.Content.ReadAsByteArrayAsync();
     }
 
+    public async Task DeleteFileAsync(int userId, string driveFileId)
+    {
+        var accessToken = await GetAccessTokenAsync(userId);
+        if (accessToken == null) return;
+        using var request = new HttpRequestMessage(HttpMethod.Delete,
+            $"https://www.googleapis.com/drive/v3/files/{Uri.EscapeDataString(driveFileId)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await _clients.CreateClient().SendAsync(request);
+    }
+
     public async Task DisconnectAsync(int userId)
     {
         var connection = await _db.GoogleDriveConnections.FirstOrDefaultAsync(x => x.UserId == userId);
         if (connection == null) return;
+        try
+        {
+            var refreshToken = _protector.Unprotect(connection.EncryptedRefreshToken);
+            await _clients.CreateClient().PostAsync("https://oauth2.googleapis.com/revoke",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["token"] = refreshToken }));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Security.Cryptography.CryptographicException)
+        {
+            // Ngắt liên kết trong LifeHub vẫn phải hoàn tất nếu Google đang tạm thời không truy cập được.
+        }
         _db.GoogleDriveConnections.Remove(connection);
         await _db.SaveChangesAsync();
     }

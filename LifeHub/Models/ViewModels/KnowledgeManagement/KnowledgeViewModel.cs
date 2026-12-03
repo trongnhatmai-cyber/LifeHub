@@ -54,7 +54,7 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public int Id { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Summary { get; set; } = string.Empty;
-        public string CategoryName { get; set; } = "Học tập";
+        public string CategoryName { get; set; } = "Chưa phân loại";
         public bool IsPinned { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string Tag { get; set; } = string.Empty;
@@ -64,18 +64,10 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
     {
         public int Id { get; set; }
         public string FileName { get; set; } = string.Empty;
-        public string FileType { get; set; } = "PDF"; // PDF, DOCX, ZIP, PNG
+        public string FileType { get; set; } = string.Empty;
         public string FileSize { get; set; } = "—";
         public string ContextName { get; set; } = "Tài liệu cá nhân";
         public DateTime UploadedAt { get; set; }
     }
 
-    public sealed class KnowledgeFileResult
-    {
-        public bool Succeeded { get; init; }
-        public string? Error { get; init; }
-        public string? DriveFileId { get; init; }
-        public string? MimeType { get; init; }
-        public long SizeBytes { get; init; }
-    }
 }

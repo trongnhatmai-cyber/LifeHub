@@ -1,6 +1,7 @@
 
 using LifeHub.BusinessLogicLayer.KnowledgeManagement;
 using LifeHub.Extensions;
+using LifeHub.Models.ViewModels.KnowledgeManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -50,6 +51,8 @@ namespace LifeHub.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(21 * 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 21 * 1024 * 1024)]
         public async Task<IActionResult> UploadDocument([Bind(Prefix = "UploadInput")] UploadKnowledgeDocumentInput input)
         {
             var userId = User.GetUserId();
@@ -139,7 +142,16 @@ namespace LifeHub.Controllers
         [HttpGet]
         public async Task<IActionResult> Download(int id)
         {
-            var result = await _knowledgeService.DownloadDocumentAsync(User.GetUserId(), id);
+            (byte[]? Content, string? FileName, string? FileType) result;
+            try
+            {
+                result = await _knowledgeService.DownloadDocumentAsync(User.GetUserId(), id);
+            }
+            catch (HttpRequestException)
+            {
+                TempData["ErrorMessage"] = "Không kết nối được Google Drive. Vui lòng thử lại.";
+                return RedirectToAction(nameof(Index));
+            }
             if (result.Content is not { } content || result.FileName is not { } fileName)
             {
                 TempData["ErrorMessage"] = "Không tìm thấy tệp hoặc không thể tải tệp từ Google Drive.";

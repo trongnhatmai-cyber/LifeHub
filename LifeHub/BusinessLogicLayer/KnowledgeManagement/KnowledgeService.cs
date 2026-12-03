@@ -128,7 +128,16 @@ public sealed class KnowledgeService
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
             UploadedAt = DateTime.UtcNow
         });
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            try { await _drive.DeleteFileAsync(userId, driveFileId); }
+            catch (HttpRequestException) { }
+            return "Tệp đã lên Drive nhưng chưa lưu được vào thư viện SQL. Vui lòng thử lại.";
+        }
         return null;
     }
 
