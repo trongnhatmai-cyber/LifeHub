@@ -787,6 +787,10 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<LifestylePlanLog>()
             .HasIndex(l => new { l.UserId, l.CheckDate });
 
+        modelBuilder.Entity<LifestyleLog>()
+            .HasOne<LifestylePlanActivity>().WithMany().HasForeignKey(l => l.PlanActivityId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         // Productivity
         modelBuilder.Entity<ProductivityScore>()
             .HasIndex(p => new { p.UserId, p.ScoreDate })
@@ -1552,7 +1556,11 @@ public class ApplicationDbContext :DbContext
             entity.Property(x => x.SleepHours).HasPrecision(3, 1);
             entity.Property(x => x.WeightKg).HasPrecision(4, 1);
             entity.Property(x => x.ActivityType).HasMaxLength(100);
+            entity.Property(x => x.ActivityCategory).HasMaxLength(20);
+            entity.Property(x => x.ActivityLocation).HasMaxLength(150);
             entity.Property(x => x.Notes).HasMaxLength(255);
+            entity.Property(x => x.SleepNotes).HasMaxLength(255);
+            entity.Property(x => x.ActivityNotes).HasMaxLength(255);
         });
 
         // Lifestyle Plan

@@ -61,6 +61,24 @@ public static class LifestylePlanSchemaInitializer
             CREATE UNIQUE INDEX [IX_lifestyle_plan_logs_plan_activity_id_check_date] ON [dbo].[lifestyle_plan_logs] ([plan_activity_id], [check_date]);
             CREATE INDEX [IX_lifestyle_plan_logs_user_id_check_date] ON [dbo].[lifestyle_plan_logs] ([user_id], [check_date]);
         END;
+
+        IF COL_LENGTH(N'dbo.lifestyle_logs', N'activity_category') IS NULL
+            ALTER TABLE [dbo].[lifestyle_logs] ADD [activity_category] nvarchar(20) NULL;
+        IF COL_LENGTH(N'dbo.lifestyle_logs', N'activity_start_time') IS NULL
+            ALTER TABLE [dbo].[lifestyle_logs] ADD [activity_start_time] time NULL;
+        IF COL_LENGTH(N'dbo.lifestyle_logs', N'activity_location') IS NULL
+            ALTER TABLE [dbo].[lifestyle_logs] ADD [activity_location] nvarchar(150) NULL;
+        IF COL_LENGTH(N'dbo.lifestyle_logs', N'plan_activity_id') IS NULL
+        BEGIN
+            ALTER TABLE [dbo].[lifestyle_logs] ADD [plan_activity_id] int NULL;
+            CREATE INDEX [IX_lifestyle_logs_plan_activity_id] ON [dbo].[lifestyle_logs] ([plan_activity_id]);
+            ALTER TABLE [dbo].[lifestyle_logs] ADD CONSTRAINT [FK_lifestyle_logs_lifestyle_plan_activities_plan_activity_id]
+                FOREIGN KEY ([plan_activity_id]) REFERENCES [dbo].[lifestyle_plan_activities]([id]) ON DELETE SET NULL;
+        END;
+        IF COL_LENGTH(N'dbo.lifestyle_logs', N'sleep_notes') IS NULL
+            ALTER TABLE [dbo].[lifestyle_logs] ADD [sleep_notes] nvarchar(255) NULL;
+        IF COL_LENGTH(N'dbo.lifestyle_logs', N'activity_notes') IS NULL
+            ALTER TABLE [dbo].[lifestyle_logs] ADD [activity_notes] nvarchar(255) NULL;
         """;
 
     public static async Task EnsureAsync(IServiceProvider services, ILogger logger)

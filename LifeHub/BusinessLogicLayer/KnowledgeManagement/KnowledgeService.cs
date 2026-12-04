@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models.KnowledgeManagement;
+using LifeHub.Models.TaskManagement;
 using LifeHub.Models.ViewModels.KnowledgeManagement;
+using Ganss.Xss;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +16,7 @@ public sealed class KnowledgeService
     private readonly ApplicationDbContext _context;
     private readonly GoogleDriveService _drive;
     private readonly FileExtensionContentTypeProvider _contentTypes = new();
+    private readonly HtmlSanitizer _htmlSanitizer = new();
     private static readonly CultureInfo Vi = new("vi-VN");
 
     public KnowledgeService(ApplicationDbContext context, GoogleDriveService drive)
@@ -25,14 +28,8 @@ public sealed class KnowledgeService
     // =====================================================================
     // TIỆN ÍCH NỘI BỘ (Làm sạch HTML, dựng cây danh mục, gắn thẻ Tag)
     // =====================================================================
-    private static string SanitizeHtml(string? html)
-    {
-        if (string.IsNullOrWhiteSpace(html)) return string.Empty;
-        var clean = Regex.Replace(html, @"<\s*(script|style|iframe|object|embed)[^>]*>[\s\S]*?<\s*/\s*\1\s*>", string.Empty, RegexOptions.IgnoreCase);
-        clean = Regex.Replace(clean, @"\s+on\w+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", string.Empty, RegexOptions.IgnoreCase);
-        clean = Regex.Replace(clean, @"javascript\s*:", string.Empty, RegexOptions.IgnoreCase);
-        return clean.Trim();
-    }
+    private string SanitizeHtml(string? html)
+        => string.IsNullOrWhiteSpace(html) ? string.Empty : _htmlSanitizer.Sanitize(html).Trim();
 
     private static (List<KnowledgeCategoryNode> Tree, List<KnowledgeOption> Options) BuildCategoryTree(
         List<NoteCategory> rows,
@@ -260,7 +257,7 @@ public sealed class KnowledgeService
         return docs.Select(d => MapDocCard(d, courseNames, projectNames)).ToList();
     }
 
-    private async Task SyncNoteTagsAsync(int userId, int noteId, string? tagsRaw)
+    private async System.Threading.Tasks.Task SyncNoteTagsAsync(int userId, int noteId, string? tagsRaw)
     {
         var existingLinks = await _context.NoteTags.Where(nt => nt.NoteId == noteId).ToListAsync();
         if (existingLinks.Count > 0)
@@ -555,6 +552,11 @@ public sealed class KnowledgeService
     // =====================================================================
     public async Task<string?> CreateNoteAsync(int userId, SaveKnowledgeNoteInput input, string? tagsRaw = null)
     {
+        var title = input.Title?.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+            return "Vui lòng nhập tiêu đề ghi chú.";
+
+        var effectiveTags = tagsRaw ?? input.Tags;
         if (input.CategoryId.HasValue && !await _context.NoteCategories.AnyAsync(c =>
                 c.Id == input.CategoryId.Value && c.UserId == userId))
             return "Danh mục đã chọn không tồn tại hoặc không thuộc tài khoản của bạn.";
@@ -564,7 +566,7 @@ public sealed class KnowledgeService
         {
             UserId = userId,
             CategoryId = input.CategoryId,
-            Title = input.Title.Trim(),
+            Title = title,
             Content = SanitizeHtml(input.Content),
             IsPinned = input.IsPinned,
             CreatedAt = now,
@@ -572,12 +574,16 @@ public sealed class KnowledgeService
         };
         _context.Notes.Add(note);
         await _context.SaveChangesAsync();
-        await SyncNoteTagsAsync(userId, note.Id, tagsRaw);
+        await SyncNoteTagsAsync(userId, note.Id, effectiveTags);
         return null;
     }
 
     public async Task<string?> SaveNoteAsync(int userId, SaveKnowledgeNoteInput input, string? tagsRaw = null)
     {
+        var title = input.Title?.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+            return "Vui lòng nhập tiêu đề ghi chú.";
+
         var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == input.Id);
         if (note == null) return "Không tìm thấy ghi chú cần cập nhật.";
 
@@ -589,7 +595,7 @@ public sealed class KnowledgeService
             if (share == null || share.Permission != "edit")
                 return "Bạn chỉ có quyền xem ghi chú được chia sẻ này.";
 
-            note.Title = input.Title.Trim();
+            note.Title = title;
             note.Content = SanitizeHtml(input.Content);
             note.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
@@ -600,14 +606,14 @@ public sealed class KnowledgeService
                 c.Id == input.CategoryId.Value && c.UserId == userId))
             return "Danh mục đã chọn không tồn tại hoặc không thuộc tài khoản của bạn.";
 
-        note.Title = input.Title.Trim();
+        note.Title = title;
         note.Content = SanitizeHtml(input.Content);
         note.CategoryId = input.CategoryId;
         note.IsPinned = input.IsPinned;
         note.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
-        await SyncNoteTagsAsync(userId, note.Id, tagsRaw);
+        await SyncNoteTagsAsync(userId, note.Id, tagsRaw ?? input.Tags);
         return null;
     }
 

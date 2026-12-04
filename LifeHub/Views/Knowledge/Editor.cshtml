@@ -20,6 +20,7 @@
 
     @* Tạo mới gửi tới CreateNote, chỉnh sửa gửi tới SaveNote (cùng prefix NoteInput và Tags). *@
     <form asp-action="@(Model.IsNew ? "CreateNote" : "SaveNote")" method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
         @if (!Model.IsNew)
         {
             <input type="hidden" name="NoteInput.Id" value="@Model.Id" />
@@ -49,7 +50,7 @@
                     </div>
                 }
 
-                @* Nội dung mẫu là HTML tin cậy. Khi dùng dữ liệu thật, service PHẢI làm sạch HTML trước khi lưu và trước khi in ra đây. *@
+                @* Nội dung được làm sạch ở service trước khi lưu. *@
                 <div class="editor-area" contenteditable="@(Model.IsReadOnly ? "false" : "true")" role="textbox" aria-multiline="true" aria-label="Nội dung ghi chú"
                      data-placeholder="Bắt đầu viết ghi chú của bạn...">@Html.Raw(Model.ContentHtml)</div>
                 <input type="hidden" name="NoteInput.Content" />

@@ -85,9 +85,9 @@ public sealed class LifestyleController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveActivity(int? id, string? name, string? category, DateOnly activityDate, int durationMin, string? notes, int? planActivityId)
+    public async Task<IActionResult> SaveActivity(int? id, string? name, string? category, DateOnly activityDate, int durationMin, string? notes, int? planActivityId, TimeOnly? startTime, string? location)
     {
-        var error = await _lifestyleService.SaveActivityAsync(User.GetUserId(), id, name, category, activityDate, durationMin, notes, planActivityId);
+        var error = await _lifestyleService.SaveActivityAsync(User.GetUserId(), id, name, category, activityDate, durationMin, notes, planActivityId, startTime, location);
         if (error == null)
             TempData["SuccessMessage"] = id is > 0 ? "Đã cập nhật hoạt động thể chất." : "Đã ghi nhận hoạt động thể chất.";
         else

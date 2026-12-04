@@ -128,6 +128,9 @@
                                                 data-id="@i.Id" data-name="@i.Name" data-category="@i.CategoryKey"
                                                 data-categorylabel="@i.CategoryLabel"
                                                 data-activitydate="@i.DateKey" data-datelabel="@i.DateLabel"
+                                                data-starttime="@(i.StartTime?.ToString("HH:mm"))"
+                                                data-location="@i.Location"
+                                                data-planactivityid="@i.PlanActivityId"
                                                 data-durationmin="@i.Minutes" data-durationlabel="@i.DurationLabel"
                                                 data-notes="@(string.IsNullOrWhiteSpace(i.Notes) ? "Không có ghi chú" : i.Notes)">Chi tiết</button>
                                     </span>

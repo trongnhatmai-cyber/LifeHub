@@ -44,28 +44,37 @@ builder.Services.AddRateLimiter(options =>
         }));
     // Hạn chế gọi AI theo tài khoản đăng nhập để một người không thể spam
     // và không ảnh hưởng người dùng khác dùng chung IP.
-    options.AddPolicy("ai-requests", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? context.Connection.RemoteIpAddress?.ToString()
-            ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 20,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.OnRejected = async (context, _) =>
+    options.AddPolicy("ai-requests", context =>
     {
-        if (context.HttpContext.Request.Path.StartsWithSegments("/AI"))
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var partitionKey = !string.IsNullOrWhiteSpace(userId)
+            ? $"user:{userId}"
+            : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var policy = context.HttpContext.GetEndpoint()?.Metadata
+            .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        if (policy == "ai-requests" || context.HttpContext.Request.Path.StartsWithSegments("/AI"))
         {
             context.HttpContext.Response.Redirect("/AI?tooManyRequests=true");
             return;
         }
 
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
-        await context.HttpContext.Response.WriteAsync("Bạn thao tác quá nhanh. Vui lòng thử lại sau.");
+        await context.HttpContext.Response.WriteAsync(
+            "Bạn gửi yêu cầu quá nhanh. Vui lòng chờ rồi thử lại.", cancellationToken);
     };
 });
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -233,7 +242,6 @@ app.MapControllerRoute(
 
 // Tài khoản Admin mặc định: có sẵn mỗi lần dotnet run (Development), không cần tham số.
 await DefaultAccountSeeder.EnsureAsync(app.Services, app.Configuration, app.Environment, app.Logger);
-await LifestylePlanSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 await LifestylePlanSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 
 // Dữ liệu mẫu cho khu vực Admin: CHỈ chạy ở môi trường Development và khi có tham số

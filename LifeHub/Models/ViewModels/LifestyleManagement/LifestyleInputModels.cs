@@ -4,8 +4,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace LifeHub.Models.ViewModels.LifestyleManagement
 {
-    // Dữ liệu form, chuẩn bị sẵn cho khi có action POST. Tên thuộc tính trùng name="" trong _LifeModals.cshtml.
-    // Hiện tại các form chạy mô phỏng (data-simulate), chưa lưu dữ liệu.
+    // Dữ liệu form cho các action POST của LifestyleController.
 
     /// <summary>Ghi nhận giấc ngủ -> lifestyle_logs (SleepHours, BedTime, WakeTime, SleepQuality, Notes). Mỗi ngày một dòng.</summary>
     public class SaveSleepInput
@@ -20,7 +19,7 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
 
     /// <summary>
     /// Ghi nhận hoạt động. Cột có sẵn trong lifestyle_logs: PhysicalActivityMinutes, ActivityType, Notes.
-    /// StartTime, Location, PlanActivityId chưa có cột lưu: cần Backend bổ sung bảng/cột trước khi POST thật.
+    /// Các trường hoạt động và liên kết kế hoạch được lưu cùng bản ghi ngày trong lifestyle_logs.
     /// </summary>
     public class SaveActivityInput
     {
@@ -45,7 +44,7 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         public int ReminderMin { get; set; }
     }
 
-    /// <summary>Tạo hoặc sửa kế hoạch (chưa có bảng lưu: cần Backend).</summary>
+    /// <summary>Tạo hoặc sửa kế hoạch sinh hoạt.</summary>
     public class SavePlanInput
     {
         public int Id { get; set; }

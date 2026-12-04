@@ -153,14 +153,15 @@ public sealed class GoogleDriveService
         return await response.Content.ReadAsByteArrayAsync();
     }
 
-    public async Task DeleteFileAsync(int userId, string driveFileId)
+    public async Task<bool> DeleteFileAsync(int userId, string driveFileId)
     {
         var accessToken = await GetAccessTokenAsync(userId);
-        if (accessToken == null) return;
+        if (accessToken == null) return false;
         using var request = new HttpRequestMessage(HttpMethod.Delete,
             $"https://www.googleapis.com/drive/v3/files/{Uri.EscapeDataString(driveFileId)}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await _clients.CreateClient().SendAsync(request);
+        return response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.NotFound;
     }
 
     public async Task DisconnectAsync(int userId)

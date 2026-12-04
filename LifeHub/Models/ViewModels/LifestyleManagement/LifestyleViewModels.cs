@@ -135,6 +135,9 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         public string Name { get; set; } = "";
         public string CategoryKey { get; set; } = "other";
         public int Minutes { get; set; }
+        public TimeOnly? StartTime { get; set; }
+        public string Location { get; set; } = "";
+        public int? PlanActivityId { get; set; }
         public string Notes { get; set; } = "";
 
         public string CategoryLabel => LifeCategory.Label(CategoryKey);
@@ -211,8 +214,8 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         public int DurationMin { get; set; }
         public List<DayOfWeek> Days { get; set; } = new();
         public int ReminderMin { get; set; }                // 0 = không nhắc
-        public int WeekDone { get; set; }                   // dữ liệu mẫu: số lần đã làm trong tuần
-        public int WeekExpected { get; set; }               // số lần cần làm trong tuần
+        public int WeekDone { get; set; }
+        public int WeekExpected { get; set; }
         /// <summary>done / missed / pending, tính theo ngày đang xem và giờ hiện tại.</summary>
         public string State { get; set; } = "pending";
 

@@ -10,7 +10,7 @@
      6. Chuyển đổi Lưới / Danh sách (nhớ lựa chọn trên trình duyệt)
      7. Thu gọn / mở rộng cây danh mục
      8. Kéo thả tệp vào vùng tải lên, kiểm tra dung lượng
-     9. Form mô phỏng, form lọc GET tự gửi, phím tắt "/" để tìm kiếm
+     9. Form lọc GET tự gửi, phím tắt "/" để tìm kiếm
    JS KHÔNG chứa dữ liệu kiến thức và không tính số lượng. Việc đó do C# làm.
 
    QUY ƯỚC HTML (giống study.js, đổi tiền tố study -> know)
@@ -18,7 +18,6 @@
                     Các data-* còn lại tự điền vào ô input có name trùng (không phân biệt hoa thường).
    - Tiêu đề modal: data-modal-title.   Chữ trong modal: <strong data-text="name">.
    - Nút đóng:      data-close.         Ô Id ẩn: <input type="hidden" name="Id" disabled>.
-   - Form mô phỏng: <form data-simulate>. Khi có back-end, BỎ data-simulate.
    - Xóa danh mục:  nút có data-count="n" -> hiện cảnh báo trong phần tử [data-warn] của modal.
    - Chuyển Lưới/Danh sách: .view-toggle[data-target="#id"] > button[data-view="grid|list"].
    ===================================================================== */

@@ -225,13 +225,13 @@ namespace LifeHub.Controllers
 
         private IActionResult Done(int id, string message, string? returnUrl)
         {
-            TempData["AdminSuccess"] = message;
+            TempData["SuccessMessage"] = message;
             return Back(id, returnUrl);
         }
 
         private IActionResult Fail(int id, string message, string? returnUrl)
         {
-            TempData["AdminError"] = message;
+            TempData["ErrorMessage"] = message;
             return Back(id, returnUrl);
         }
 

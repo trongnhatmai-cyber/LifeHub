@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LifeHub.Models.SystemManagement;
 
 namespace LifeHub.Models.ViewModels.AdminManagement
 {
@@ -109,14 +110,10 @@ namespace LifeHub.Models.ViewModels.AdminManagement
     {
         public static string Label(string action) => action switch
         {
-            "admin.user.lock" => "Khóa tài khoản",
-            "admin.user.unlock" => "Mở khóa tài khoản",
-            "admin.user.role" => "Thay đổi vai trò",
-            "admin.user.notify" => "Gửi thông báo hệ thống",
             "update" => "Cập nhật",
             "security" => "Bảo mật",
             "share" => "Chia sẻ",
-            _ => action
+            _ => ActivityActions.Label(action)
         };
 
         public static string CleanDetails(string? details) =>

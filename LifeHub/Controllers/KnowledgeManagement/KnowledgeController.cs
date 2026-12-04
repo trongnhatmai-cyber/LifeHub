@@ -55,7 +55,7 @@ namespace LifeHub.Controllers
             var model = await _knowledgeService.GetEditorPageAsync(User.GetUserId(), id);
             if (model == null)
             {
-                TempData["ErrorMessage"] = "Không tìm thấy ghi chú.";
+                TempData["ErrorMessage"] = "Không tìm thấy ghi chú hoặc bạn không có quyền truy cập.";
                 return RedirectToAction(nameof(Notes));
             }
 
@@ -90,22 +90,19 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> CreateNote([Bind(Prefix = "NoteInput")] SaveKnowledgeNoteInput input, string? tags)
         {
             var userId = User.GetUserId();
-            if (ModelState.IsValid)
+            var effectiveTags = tags ?? input.Tags;
+            if (!ModelState.IsValid)
+                return await ReturnEditorWithErrorsAsync(userId, input, effectiveTags, null);
+
+            var error = await _knowledgeService.CreateNoteAsync(userId, input, effectiveTags);
+            if (error != null)
             {
-                var error = await _knowledgeService.CreateNoteAsync(userId, input, tags);
-                if (error == null)
-                {
-                    TempData["SuccessMessage"] = "Đã lưu ghi chú mới.";
-                    return RedirectToAction(nameof(Notes));
-                }
-                TempData["ErrorMessage"] = error;
+                ModelState.AddModelError(string.Empty, error);
+                return await ReturnEditorWithErrorsAsync(userId, input, effectiveTags, null);
             }
-            else
-            {
-                TempData["ErrorMessage"] = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
-                    ?? "Ghi chú chưa hợp lệ.";
-            }
-            return RedirectToAction(nameof(Editor));
+
+            TempData["SuccessMessage"] = "Đã lưu ghi chú mới.";
+            return RedirectToAction(nameof(Notes));
         }
 
         [HttpPost]
@@ -113,22 +110,32 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> SaveNote([Bind(Prefix = "NoteInput")] SaveKnowledgeNoteInput input, string? tags)
         {
             var userId = User.GetUserId();
+            var effectiveTags = tags ?? input.Tags;
             if (!ModelState.IsValid)
+                return await ReturnEditorWithErrorsAsync(userId, input, effectiveTags, input.Id);
+
+            var error = await _knowledgeService.SaveNoteAsync(userId, input, effectiveTags);
+            if (error != null)
             {
-                TempData["ErrorMessage"] = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
-                    ?? "Thông tin cập nhật ghi chú không hợp lệ.";
-                return RedirectToAction(nameof(Editor), new { id = input.Id });
+                ModelState.AddModelError(string.Empty, error);
+                return await ReturnEditorWithErrorsAsync(userId, input, effectiveTags, input.Id);
             }
 
-            var error = await _knowledgeService.SaveNoteAsync(userId, input, tags);
-            if (error == null)
-            {
-                TempData["SuccessMessage"] = "Đã cập nhật ghi chú.";
-                return RedirectToAction(nameof(Notes));
-            }
+            TempData["SuccessMessage"] = "Đã cập nhật ghi chú.";
+            return RedirectToAction(nameof(Notes));
+        }
 
-            TempData["ErrorMessage"] = error;
-            return RedirectToAction(nameof(Editor), new { id = input.Id });
+        private async Task<IActionResult> ReturnEditorWithErrorsAsync(int userId, SaveKnowledgeNoteInput input, string? effectiveTags, int? noteId)
+        {
+            var model = await _knowledgeService.GetEditorPageAsync(userId, noteId) ?? new KnowledgeEditorPageViewModel();
+            model.Id = noteId ?? 0;
+            model.Title = input.Title ?? string.Empty;
+            model.ContentHtml = input.Content ?? string.Empty;
+            model.CategoryId = input.CategoryId;
+            model.Tags = (effectiveTags ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+            model.IsPinned = input.IsPinned;
+            Page(model.IsNew ? "Ghi chú mới" : "Chỉnh sửa ghi chú", "Note");
+            return View("~/Views/Knowledge/Editor.cshtml", model);
         }
 
         [HttpPost]
@@ -146,11 +153,19 @@ namespace LifeHub.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveCategory(int? id, string name, int? parentId)
+        public async Task<IActionResult> SaveCategory([FromForm] SaveKnowledgeCategoryInput input)
         {
-            var error = await _knowledgeService.SaveCategoryAsync(User.GetUserId(), id, name, parentId);
+            var userId = User.GetUserId();
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
+                    ?? "Thông tin danh mục chưa hợp lệ.";
+                return RedirectToAction(nameof(Categories));
+            }
+
+            var error = await _knowledgeService.SaveCategoryAsync(userId, input.Id > 0 ? input.Id : null, input.Name, input.ParentId);
             if (error == null)
-                TempData["SuccessMessage"] = id is > 0 ? "Đã cập nhật danh mục." : "Đã tạo danh mục mới.";
+                TempData["SuccessMessage"] = input.Id > 0 ? "Đã cập nhật danh mục." : "Đã tạo danh mục mới.";
             else
                 TempData["ErrorMessage"] = error;
 
@@ -163,7 +178,7 @@ namespace LifeHub.Controllers
         {
             var error = await _knowledgeService.DeleteCategoryAsync(User.GetUserId(), id);
             if (error == null)
-                TempData["SuccessMessage"] = "Đã xóa danh mục.";
+                TempData["SuccessMessage"] = "Đã xóa danh mục. Ghi chú trực tiếp đã chuyển về chưa phân loại; danh mục con được chuyển lên cấp cha.";
             else
                 TempData["ErrorMessage"] = error;
 

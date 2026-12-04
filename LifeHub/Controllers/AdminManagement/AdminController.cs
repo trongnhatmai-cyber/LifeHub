@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models;
+using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.AdminManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -47,17 +48,7 @@ namespace LifeHub.Controllers
             var created = await users.Where(u => u.CreatedAt >= firstMonth)
                                      .Select(u => u.CreatedAt).ToListAsync();
 
-            var byDay = created.GroupBy(d => d.Date).ToDictionary(g => g.Key, g => g.Count());
-            for (var d = from30; d <= today; d = d.AddDays(1))
-            {
-                var n = byDay.TryGetValue(d, out var c) ? c : 0;
-                model.RegistrationsByDay.Add(new AdminChartPoint
-                {
-                    Label = d.ToString("dd/MM"),
-                    Tooltip = $"{d:dd/MM/yyyy}: {n} tài khoản mới",
-                    Value = n
-                });
-            }
+            model.RegistrationsByDay.AddRange(BuildDailyPoints(from30, today, created, "tài khoản mới"));
 
             var byMonth = created.GroupBy(d => new DateTime(d.Year, d.Month, 1)).ToDictionary(g => g.Key, g => g.Count());
             for (var m = firstMonth; m <= today; m = m.AddMonths(1))
@@ -84,7 +75,7 @@ namespace LifeHub.Controllers
                 from l in _context.SystemLogs.AsNoTracking()
                 join u in _context.Users.AsNoTracking() on l.UserId equals (int?)u.Id
                 where u.Role == UserRole.Admin
-                orderby l.CreatedAt descending
+                orderby l.CreatedAt descending, l.Id descending
                 select new AdminActivityRow
                 {
                     AdminName = u.FullName, Action = l.Action, Details = l.Details, CreatedAt = l.CreatedAt
@@ -95,18 +86,79 @@ namespace LifeHub.Controllers
                 a.Details = AdminActionText.CleanDetails(a.Details);
             }
 
-            // ---- Góp ý & báo lỗi ----
-            // Hiện dự án CHƯA có bảng Feedback / BugReport nên các cờ Available giữ false:
-            // View sẽ hiện "—" và trạng thái "chưa có dữ liệu", không hiển thị số giả.
-            // Khi đã thêm entity, điền các trường dưới đây bằng truy vấn thật, ví dụ:
-            //   model.FeedbackAvailable = true;
-            //   model.PendingFeedback   = await _context.Feedbacks.CountAsync(f => f.Status == "new");
-            //   model.NewFeedback       = ... (6 góp ý mới nhất)
-            //   model.FeedbackByTime / BugReportsByTime / TopBugTypes / PendingBugs = ...
-            model.FeedbackAvailable = false;
-            model.BugReportsAvailable = false;
+            // ---- Góp ý & báo lỗi (đọc trực tiếp từ bảng Feedbacks trong SQL) ----
+            var feedbacks = _context.Feedbacks.AsNoTracking();
+            model.FeedbackAvailable = true;
+            model.BugReportsAvailable = true;
+
+            model.PendingFeedback = await feedbacks.CountAsync(
+                f => f.Status == FeedbackStatus.Pending && f.Type != FeedbackType.BugReport);
+            model.PendingBugReports = await feedbacks.CountAsync(
+                f => f.Status == FeedbackStatus.Pending && f.Type == FeedbackType.BugReport);
+
+            var recentFeedbacks = await feedbacks
+                .Where(f => f.CreatedAt >= from30)
+                .Select(f => new { f.CreatedAt, f.Type })
+                .ToListAsync();
+            model.FeedbackByTime.AddRange(BuildDailyPoints(
+                from30, today, recentFeedbacks.Select(f => f.CreatedAt), "phản hồi"));
+            model.BugReportsByTime.AddRange(BuildDailyPoints(
+                from30, today, recentFeedbacks.Where(f => f.Type == FeedbackType.BugReport).Select(f => f.CreatedAt), "báo lỗi"));
+
+            model.TopBugTypes = await feedbacks
+                .Where(f => f.Type == FeedbackType.BugReport)
+                .GroupBy(f => string.IsNullOrWhiteSpace(f.SourcePage) ? "Chưa ghi rõ phân hệ" : f.SourcePage!)
+                .Select(g => new AdminCountItem { Name = g.Key, Count = g.Count() })
+                .OrderByDescending(x => x.Count)
+                .ThenBy(x => x.Name)
+                .Take(6)
+                .ToListAsync();
+
+            model.NewFeedback = await feedbacks
+                .Where(f => f.Status == FeedbackStatus.Pending && f.Type != FeedbackType.BugReport)
+                .OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id)
+                .Take(6)
+                .Select(f => new AdminFeedbackRow
+                {
+                    Id = f.Id,
+                    Title = f.Title,
+                    From = f.User.FullName,
+                    CreatedAt = f.CreatedAt
+                })
+                .ToListAsync();
+
+            model.PendingBugs = await feedbacks
+                .Where(f => f.Status == FeedbackStatus.Pending && f.Type == FeedbackType.BugReport)
+                .OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id)
+                .Take(6)
+                .Select(f => new AdminBugRow
+                {
+                    Id = f.Id,
+                    Title = f.Title,
+                    Type = string.IsNullOrWhiteSpace(f.SourcePage) ? "Chưa ghi rõ phân hệ" : f.SourcePage!,
+                    CreatedAt = f.CreatedAt
+                })
+                .ToListAsync();
 
             return View(model);
+        }
+
+        private static List<AdminChartPoint> BuildDailyPoints(
+            DateTime from, DateTime to, IEnumerable<DateTime> timestamps, string unit)
+        {
+            var byDay = timestamps.GroupBy(d => d.Date).ToDictionary(g => g.Key, g => g.Count());
+            var points = new List<AdminChartPoint>();
+            for (var d = from.Date; d <= to.Date; d = d.AddDays(1))
+            {
+                var n = byDay.TryGetValue(d, out var c) ? c : 0;
+                points.Add(new AdminChartPoint
+                {
+                    Label = d.ToString("dd/MM"),
+                    Tooltip = $"{d:dd/MM/yyyy}: {n} {unit}",
+                    Value = n
+                });
+            }
+            return points;
         }
     }
 }

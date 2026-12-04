@@ -610,7 +610,7 @@ public sealed class LifestyleService
     private static LifeSleepItem SleepItem(LifestyleLog log) => new()
     {
         Id = log.Id, Date = log.LogDate, Bed = log.BedTime, Wake = log.WakeTime,
-        Minutes = SleepMinutes(log), Quality = log.SleepQuality, Notes = log.Notes ?? ""
+        Minutes = SleepMinutes(log), Quality = log.SleepQuality, Notes = log.SleepNotes ?? log.Notes ?? ""
     };
 
     private static LifeActivityItem ActivityItem(LifestyleLog log) => new()
@@ -618,9 +618,12 @@ public sealed class LifestyleService
         Id = log.Id,
         Date = log.LogDate,
         Name = string.IsNullOrWhiteSpace(log.ActivityType) ? "Hoạt động thể chất" : log.ActivityType!.Trim(),
-        CategoryKey = LifeCategory.FromText(log.ActivityType),
+        CategoryKey = !string.IsNullOrWhiteSpace(log.ActivityCategory) ? log.ActivityCategory! : LifeCategory.FromText(log.ActivityType),
         Minutes = log.PhysicalActivityMinutes ?? 0,
-        Notes = log.Notes ?? ""
+        StartTime = log.ActivityStartTime,
+        Location = log.ActivityLocation ?? string.Empty,
+        PlanActivityId = log.PlanActivityId,
+        Notes = log.ActivityNotes ?? log.Notes ?? ""
     };
 
     private static string AvgClock(IEnumerable<TimeOnly> times, int wrapBefore)
@@ -789,7 +792,11 @@ public sealed class LifestyleService
         log.WakeTime = wakeTime;
         log.SleepHours = Math.Round((decimal)mins / 60m, 2);
         log.SleepQuality = sleepQuality;
-        if (cleanNotes != null || id.HasValue) log.Notes = cleanNotes;
+        if (cleanNotes != null || id.HasValue)
+        {
+            log.SleepNotes = cleanNotes;
+            log.Notes = cleanNotes;
+        }
 
         await _context.SaveChangesAsync();
         return null;
@@ -804,6 +811,7 @@ public sealed class LifestyleService
         log.BedTime = null;
         log.WakeTime = null;
         log.SleepQuality = null;
+        log.SleepNotes = null;
 
         bool hasOtherData = log.PhysicalActivityMinutes.HasValue || log.WaterMl.HasValue || log.WeightKg.HasValue || log.MoodRate.HasValue || !string.IsNullOrWhiteSpace(log.ActivityType);
         if (!hasOtherData) _context.LifestyleLogs.Remove(log);
@@ -820,7 +828,9 @@ public sealed class LifestyleService
         DateOnly activityDate,
         int durationMin,
         string? notes,
-        int? planActivityId = null)
+        int? planActivityId = null,
+        TimeOnly? startTime = null,
+        string? location = null)
     {
         var trimmed = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmed))
@@ -832,6 +842,11 @@ public sealed class LifestyleService
 
         var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         if (cleanNotes != null && cleanNotes.Length > 255) cleanNotes = cleanNotes[..255];
+        var cleanLocation = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
+        if (cleanLocation != null && cleanLocation.Length > 150) cleanLocation = cleanLocation[..150];
+        var cleanCategory = !string.IsNullOrWhiteSpace(category) && LifeCategory.All.Any(c => c.Key == category)
+            ? category
+            : LifeCategory.FromText(trimmed);
 
         LifestyleLog? log = null;
         if (id.HasValue && id.Value > 0)
@@ -852,8 +867,13 @@ public sealed class LifestyleService
 
         log.LogDate = activityDate;
         log.ActivityType = trimmed;
+        log.ActivityCategory = cleanCategory;
         log.PhysicalActivityMinutes = durationMin;
+        log.ActivityStartTime = startTime;
+        log.ActivityLocation = cleanLocation;
+        log.ActivityNotes = cleanNotes;
         log.Notes = cleanNotes;
+        log.PlanActivityId = planActivityId is > 0 ? planActivityId : null;
 
         if (planActivityId.HasValue && planActivityId.Value > 0)
         {
@@ -875,6 +895,10 @@ public sealed class LifestyleService
                     });
                 }
             }
+            else
+            {
+                log.PlanActivityId = null;
+            }
         }
 
         await _context.SaveChangesAsync();
@@ -888,6 +912,11 @@ public sealed class LifestyleService
 
         log.PhysicalActivityMinutes = null;
         log.ActivityType = null;
+        log.ActivityCategory = null;
+        log.ActivityStartTime = null;
+        log.ActivityLocation = null;
+        log.ActivityNotes = null;
+        log.PlanActivityId = null;
 
         bool hasOtherData = log.SleepHours.HasValue || log.BedTime.HasValue || log.WakeTime.HasValue || log.WaterMl.HasValue || log.WeightKg.HasValue || log.MoodRate.HasValue;
         if (!hasOtherData) _context.LifestyleLogs.Remove(log);

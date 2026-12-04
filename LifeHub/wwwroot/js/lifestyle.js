@@ -221,27 +221,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 box = document.createElement("p");
                 box.className = "form-error";
                 box.setAttribute("role", "alert");
-                if (form.dataset.validate === "plan") {
-                const s = (form.querySelector('[name="StartDate"]') || {}).value;
-                const en = (form.querySelector('[name="EndDate"]') || {}).value;
-                if (s && en && en < s) {
-                    e.preventDefault();
-                    box.textContent = "Ngày kết thúc không được trước ngày bắt đầu.";
-                    box.hidden = false;
-                    return;
-                }
-            }
-            if (form.dataset.validate === "apply") {
-                const f = (form.querySelector('[name="FromDate"]') || {}).value;
-                const t = (form.querySelector('[name="ToDate"]') || {}).value;
-                if (f && t && t < f) {
-                    e.preventDefault();
-                    box.textContent = "Đến ngày không được trước Từ ngày.";
-                    box.hidden = false;
-                    return;
-                }
-            }
-            box.hidden = true;
+                box.hidden = true;
                 form.insertBefore(box, form.querySelector(".life-modal-foot"));
             }
             if (window.LifeHub && typeof window.LifeHub.validateForm === "function") {
@@ -357,6 +337,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 } catch { /* fallback to default row */ }
             }
             resetRows();
+        });
         });
     }
 

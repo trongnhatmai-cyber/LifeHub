@@ -14,6 +14,12 @@ public class LifestyleLog
     public int? WaterMl { get; set; }
     public int? PhysicalActivityMinutes { get; set; }
     public string? ActivityType { get; set; }
+    public string? ActivityCategory { get; set; }
+    public TimeOnly? ActivityStartTime { get; set; }
+    public string? ActivityLocation { get; set; }
+    public int? PlanActivityId { get; set; }
+    public string? SleepNotes { get; set; }
+    public string? ActivityNotes { get; set; }
     public decimal? WeightKg { get; set; }
     public int? MoodRate { get; set; }
     public string? Notes { get; set; }
