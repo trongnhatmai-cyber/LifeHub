@@ -12,149 +12,71 @@ namespace LifeHub.Migrations
         
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // 1. Tạo bảng system_logs
-            migrationBuilder.CreateTable(
-                name: "system_logs",
-                columns: table => new
-                {
-                    id = table.Column<int>(
-                        type: "int",
-                        nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
+            // Các migration trước (InitialCreate, AddSystemLogResultTarget, AddAppLogs, AddSystemSettings)
+            // đã tạo sẵn system_logs, app_logs và system_settings. Migration này chỉ kiểm tra bổ sung
+            // an toàn nếu bảng/cột chưa tồn tại để tránh lỗi trùng tên object khi chạy Update-Database.
+            migrationBuilder.Sql("""
+                IF COL_LENGTH(N'system_logs', N'result') IS NULL
+                    EXEC(N'ALTER TABLE [system_logs] ADD [result] varchar(20) NOT NULL CONSTRAINT [DF_system_logs_result] DEFAULT ''success''');
 
-                    user_id = table.Column<int>(
-                        type: "int",
-                        nullable: true),
+                IF COL_LENGTH(N'system_logs', N'target') IS NULL
+                    EXEC(N'ALTER TABLE [system_logs] ADD [target] nvarchar(200) NULL');
 
-                    action = table.Column<string>(
-                        type: "varchar(100)",
-                        unicode: false,
-                        maxLength: 100,
-                        nullable: false),
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_system_logs_user_id' AND object_id = OBJECT_ID(N'system_logs'))
+                    EXEC(N'CREATE INDEX [IX_system_logs_user_id] ON [system_logs] ([user_id])');
 
-                    target = table.Column<string>(
-                        type: "nvarchar(200)",
-                        maxLength: 200,
-                        nullable: true),
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_system_logs_action_created_at' AND object_id = OBJECT_ID(N'system_logs'))
+                    EXEC(N'CREATE INDEX [IX_system_logs_action_created_at] ON [system_logs] ([action], [created_at])');
 
-                    result = table.Column<string>(
-                        type: "varchar(20)",
-                        unicode: false,
-                        maxLength: 20,
-                        nullable: true,
-                        defaultValue: "success"),
+                IF OBJECT_ID(N'[app_logs]', N'U') IS NULL
+                    EXEC(N'CREATE TABLE [app_logs] (
+                        [id] bigint IDENTITY(1,1) NOT NULL,
+                        [created_at] datetime2 NOT NULL,
+                        [level] int NOT NULL,
+                        [source] varchar(200) NOT NULL,
+                        [module] nvarchar(60) NOT NULL,
+                        [message] nvarchar(1000) NOT NULL,
+                        [correlation_id] varchar(100) NULL,
+                        [request_path] nvarchar(300) NULL,
+                        [details] nvarchar(max) NULL,
+                        CONSTRAINT [PK_app_logs] PRIMARY KEY ([id])
+                    )');
 
-                    details = table.Column<string>(
-                        type: "nvarchar(max)",
-                        nullable: true),
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_app_logs_correlation_id' AND object_id = OBJECT_ID(N'app_logs'))
+                    EXEC(N'CREATE INDEX [IX_app_logs_correlation_id] ON [app_logs] ([correlation_id])');
 
-                    ip_address = table.Column<string>(
-                        type: "varchar(45)",
-                        unicode: false,
-                        maxLength: 45,
-                        nullable: true),
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_app_logs_created_at' AND object_id = OBJECT_ID(N'app_logs'))
+                    EXEC(N'CREATE INDEX [IX_app_logs_created_at] ON [app_logs] ([created_at])');
 
-                    created_at = table.Column<DateTime>(
-                        type: "datetime2",
-                        nullable: false,
-                        defaultValueSql: "GETDATE()")
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_system_logs", x => x.id);
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_app_logs_level_created_at' AND object_id = OBJECT_ID(N'app_logs'))
+                    EXEC(N'CREATE INDEX [IX_app_logs_level_created_at] ON [app_logs] ([level], [created_at])');
 
-                    // Nếu ModelSnapshot không có ForeignKey thì không thêm ở đây.
-                });
-
-            // 2. Tạo index cho system_logs
-            migrationBuilder.CreateIndex(
-                name: "IX_system_logs_user_id",
-                table: "system_logs",
-                column: "user_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_system_logs_action_created_at",
-                table: "system_logs",
-                columns: new[] { "action", "created_at" });
-
-            // 3. Tạo bảng app_logs
-            migrationBuilder.CreateTable(
-                name: "app_logs",
-                columns: table => new
-                {
-                    id = table.Column<int>(
-                        type: "int",
-                        nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-
-                    source = table.Column<string>(
-                        type: "varchar(200)",
-                        unicode: false,
-                        maxLength: 200,
-                        nullable: true),
-
-                    module = table.Column<string>(
-                        type: "nvarchar(60)",
-                        maxLength: 60,
-                        nullable: true),
-
-                    message = table.Column<string>(
-                        type: "nvarchar(1000)",
-                        maxLength: 1000,
-                        nullable: true),
-
-                    correlation_id = table.Column<string>(
-                        type: "varchar(100)",
-                        unicode: false,
-                        maxLength: 100,
-                        nullable: true),
-
-                    request_path = table.Column<string>(
-                        type: "nvarchar(300)",
-                        maxLength: 300,
-                        nullable: true),
-
-                    level = table.Column<string>(
-                        type: "nvarchar(450)",
-                        nullable: true),
-
-                    created_at = table.Column<DateTime>(
-                        type: "datetime2",
-                        nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_app_logs", x => x.id);
-                });
-
-            // 4. Tạo index cho app_logs
-            migrationBuilder.CreateIndex(
-                name: "IX_app_logs_correlation_id",
-                table: "app_logs",
-                column: "correlation_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_app_logs_created_at",
-                table: "app_logs",
-                column: "created_at");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_app_logs_level_created_at",
-                table: "app_logs",
-                columns: new[] { "level", "created_at" });
+                IF OBJECT_ID(N'[system_settings]', N'U') IS NULL
+                    EXEC(N'CREATE TABLE [system_settings] (
+                        [id] int NOT NULL,
+                        [app_name] nvarchar(60) NOT NULL,
+                        [description] nvarchar(300) NOT NULL,
+                        [registration_open] bit NOT NULL,
+                        [min_password_length] int NOT NULL,
+                        [system_notifications_enabled] bit NOT NULL,
+                        [announcement_text] nvarchar(300) NULL,
+                        [maintenance_notice_enabled] bit NOT NULL,
+                        [maintenance_mode] bit NOT NULL,
+                        [maintenance_message] nvarchar(500) NULL,
+                        [maintenance_start_at] datetime2 NULL,
+                        [maintenance_end_at] datetime2 NULL,
+                        [updated_at] datetime2 NULL,
+                        [updated_by_user_id] int NULL,
+                        CONSTRAINT [PK_system_settings] PRIMARY KEY ([id])
+                    )');
+                """);
         }
 
 
         /// <inheritdoc />
-        
-        
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "app_logs");
-
-            migrationBuilder.DropTable(
-                name: "system_logs");
+            // Giữ an toàn: không xóa system_logs/app_logs do các migration gốc quản lý.
         }
 
     }

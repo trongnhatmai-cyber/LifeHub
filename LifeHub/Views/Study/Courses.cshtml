@@ -7,12 +7,12 @@
 
     string Score(decimal? v) => v.HasValue ? v.Value.ToString("0.0") : "—";
     // Dữ liệu cho modal xem chi tiết (study.js mục 9): JSON gắn vào data-detail.
-    string D(string title, (string, string)[] rows, (string, string)[] links = null) =>
+    string D(string title, (string, string)[] rows, (string, string?)[]? links = null) =>
         System.Text.Json.JsonSerializer.Serialize(new
         {
             title,
             rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
-            links = (links ?? Array.Empty<(string, string)>()).Select(l => new[] { l.Item1, l.Item2 })
+            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 ?? string.Empty })
         });
 
 }
@@ -53,10 +53,16 @@
         </div>
     </section>
 
-    <div class="study-chips" role="group" aria-label="Lọc môn học">
-        <a asp-action="Courses" asp-route-status="current" asp-route-semesterId="@Model.SemesterId" class="study-chip @(Model.Status == "current" ? "active" : "")">Đang học</a>
-        <a asp-action="Courses" asp-route-status="completed" asp-route-semesterId="@Model.SemesterId" class="study-chip @(Model.Status == "completed" ? "active" : "")">Đã hoàn thành</a>
-        <a asp-action="Courses" asp-route-status="all" asp-route-semesterId="@Model.SemesterId" class="study-chip @(Model.Status == "all" ? "active" : "")">Tất cả</a>
+    <div class="study-filter-bar">
+        <div class="study-chips" role="group" aria-label="Lọc môn học">
+            <a asp-action="Courses" asp-route-status="current" asp-route-semesterId="@Model.SemesterId" class="study-chip @(Model.Status == "current" ? "active" : "")">Đang học</a>
+            <a asp-action="Courses" asp-route-status="completed" asp-route-semesterId="@Model.SemesterId" class="study-chip @(Model.Status == "completed" ? "active" : "")">Đã hoàn thành</a>
+            <a asp-action="Courses" asp-route-status="all" asp-route-semesterId="@Model.SemesterId" class="study-chip @(Model.Status == "all" ? "active" : "")">Tất cả</a>
+        </div>
+        <div class="view-toggle" data-target="#courseGrid" role="group" aria-label="Kiểu hiển thị">
+            <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+            <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+        </div>
     </div>
 
     @if (Model.SemesterId.HasValue)
@@ -64,7 +70,7 @@
         <p class="study-count">Đang lọc theo học kỳ <strong>@Model.SemesterFilterName</strong>. <a asp-action="Courses" asp-route-status="@Model.Status">Xóa lọc</a></p>
     }
 
-    <div class="course-grid">
+    <div class="course-grid" id="courseGrid">
         @foreach (var r in Model.Rows)
         {
             var c = r.Course;
@@ -75,7 +81,7 @@
                 ("Lịch học", $"{r.ScheduleSummary}"), ("Bài đã nộp", $"{r.SubmittedCount}/{r.AssignmentCount} bài"),
                 ("Tiến độ bài tập", $"{c.AssignmentProgressPercent}%"),
                 ("Điểm hiện tại", Score(c.CurrentScore)), ("Điểm mục tiêu", Score(c.TargetScore))
-            }, new[] { ("Xem bài tập của môn", Url.Action("Assignments", new { courseId = c.Id })) });
+            });
             <article class="course-card" style="--course-color:@c.Color" data-detail="@detail">
                 <div class="course-card-top">
                     <span class="summary-badge">@c.Code</span>
@@ -99,7 +105,7 @@
                             data-title="Chỉnh sửa môn học" data-id="@c.Id" data-code="@c.Code" data-name="@c.Name" data-credits="@c.Credits"
                             data-instructor="@c.Instructor" data-room="@c.Room" data-targetscore="@(c.TargetScore?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
                             data-color="@c.Color" data-status="@c.Status" data-semesterid="@c.SemesterId">Sửa</button>
-                    <button type="button" class="study-btn small" data-open="deleteModal" data-mode="delete" data-id="@c.Id" data-name="@c.Name">Xóa</button>
+                    <button type="button" class="study-btn small" data-open="courseModal" data-mode="delete" data-title="Xóa môn học" data-id="@c.Id" data-name="@c.Name">Xóa</button>
                 </div>
             </article>
         }
@@ -110,25 +116,8 @@
         <div class="study-empty">Không có môn học nào trong mục này.</div>
     }
 
-    <partial name="_CourseModal" model="Model.Semesters" />
-
-    <div class="study-modal" id="semesterPickModal" role="dialog" aria-modal="true" aria-labelledby="semesterPickTitle" hidden>
-        <div class="study-modal-box">
-            <div class="study-modal-head">
-                <h3 id="semesterPickTitle">Đổi học kỳ</h3>
-                <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <div class="study-chips">
-                <a asp-action="Courses" asp-route-status="all" class="study-chip @(Model.SemesterId == null ? "active" : "")">Tất cả học kỳ</a>
-                @foreach (var sem in Model.Semesters)
-                {
-                    <a asp-action="Courses" asp-route-semesterId="@sem.Id" class="study-chip @(Model.SemesterId == sem.Id ? "active" : "")">@sem.Name</a>
-                }
-            </div>
-        </div>
-    </div>
-
-    <partial name="_StudyDeleteModal" model='"DeleteCourse"' />
+    @* Modal riêng cho menu con Môn học (Thêm/Sửa, Xóa, Đổi học kỳ) *@
+    @await Html.PartialAsync("_CourseModal", Model.Semesters, new ViewDataDictionary(ViewData) { ["SemesterId"] = Model.SemesterId })
 </div>
 
 @section Scripts {

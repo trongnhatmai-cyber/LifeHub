@@ -1,0 +1,52 @@
+@* =====================================================================
+   MODAL CHI TIẾT PHÂN TÍCH THÓI QUEN (Dùng cho Habit/HabitStreak và Habit/HabitStatistics)
+   Số liệu chuỗi duy trì & tỷ lệ do hệ thống tự tổng hợp từ dữ liệu check-in nên chỉ xem chi tiết.
+   ===================================================================== *@
+<div class="habit-modal" id="habitAnalyticsModal" role="dialog" aria-modal="true" aria-labelledby="habitAnalyticsTitle" hidden>
+    <div class="habit-modal-backdrop" data-close></div>
+
+    <div class="habit-modal-box">
+        <header class="habit-modal-head">
+            <div>
+                <span class="habit-label">HABIT ANALYTICS · SYSTEM SUMMARY</span>
+                <h2 id="habitAnalyticsTitle" data-modal-title>Chi tiết chỉ số thói quen</h2>
+            </div>
+            <button type="button" class="habit-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section data-habit-section="detail">
+            <div class="detail-banner" data-banner>
+                <strong data-text="title">—</strong>
+                <span class="summary-badge" data-text="badge">—</span>
+            </div>
+
+            <div class="habit-detail-information">
+                <div class="habit-detail-field">
+                    <span>Tần suất / Kỳ</span>
+                    <strong data-text="freqlabel">—</strong>
+                </div>
+                <div class="habit-detail-field">
+                    <span>Mức hoàn thành</span>
+                    <strong data-text="completionlabel">—</strong>
+                </div>
+                <div class="habit-detail-field">
+                    <span>Streak hiện tại</span>
+                    <strong data-text="currentstreak">—</strong>
+                </div>
+                <div class="habit-detail-field">
+                    <span>Streak dài nhất</span>
+                    <strong data-text="longeststreak">—</strong>
+                </div>
+                <div class="habit-detail-field full">
+                    <span>Ghi chú hệ thống</span>
+                    <strong data-text="note">Dữ liệu được hệ thống tự động tính từ lịch sử check-in thực tế.</strong>
+                </div>
+            </div>
+
+            <footer class="habit-modal-foot">
+                <a class="habit-btn" asp-controller="Habit" asp-action="HabitList">Quản lý thói quen</a>
+                <button type="button" class="habit-btn primary" data-close>Đóng</button>
+            </footer>
+        </section>
+    </div>
+</div>

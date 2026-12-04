@@ -1,0 +1,239 @@
+@model string
+@using LifeHub.Models.ViewModels.FinanceModules
+@* =====================================================================
+   MODAL GIAO DỊCH THỐNG NHẤT (Dùng cho Finance/Index và Finance/Transaction)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #transactionModal với 4 chế độ bên trong:
+     - detail : Xem chi tiết giao dịch (từ đây bấm Sửa hoặc Xóa)
+     - create : Thêm giao dịch mới (Transaction/Create — hỗ trợ Chi tiêu / Thu nhập / Chuyển tiền)
+     - edit   : Chỉnh sửa giao dịch (Transaction/Edit — chỉ Thu nhập / Chi tiêu)
+     - delete : Xác nhận xóa giao dịch (Transaction/Delete)
+   Model truyền vào: "overview" (từ trang Tổng quan) hoặc "list" (từ trang Giao dịch).
+   ===================================================================== *@
+<div class="finance-modal" id="transactionModal" role="dialog" aria-modal="true" aria-labelledby="transactionModalTitle" hidden>
+    <div class="finance-modal-backdrop" data-close></div>
+
+    <div class="finance-modal-box">
+        @* Phần đầu hộp thoại *@
+        <header class="finance-modal-head">
+            <div>
+                <span class="finance-label">FINANCE MANAGEMENT · TRANSACTION</span>
+                <h2 id="transactionModalTitle" data-modal-title>Chi tiết giao dịch</h2>
+            </div>
+            <button type="button" class="finance-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* =================================================================
+           CHẾ ĐỘ 1: XEM CHI TIẾT GIAO DỊCH
+           ================================================================= *@
+        <section data-fin-section="detail" hidden>
+            <div class="detail-banner" data-banner>
+                <strong data-text="name">—</strong>
+                <span class="summary-badge" data-text="typelabel">—</span>
+            </div>
+
+            <div class="finance-detail-information">
+                <div class="finance-detail-field">
+                    <span>Số tiền</span>
+                    <strong data-text="amountlabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Ngày giao dịch</span>
+                    <strong data-text="datelabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Danh mục</span>
+                    <strong data-text="categoryname">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Ví giao dịch</span>
+                    <strong data-text="walletname">—</strong>
+                </div>
+            </div>
+
+            <p class="finance-note" data-if-transfer hidden>
+                Giao dịch chuyển tiền giữa các ví chỉ xem chi tiết hoặc xóa, không chỉnh sửa trực tiếp.
+            </p>
+            <p class="finance-note" data-if-readonly hidden>
+                Bạn đang xem nhanh từ Tổng quan. Mở trang Giao dịch để chỉnh sửa hoặc xóa giao dịch này.
+            </p>
+
+            <footer class="finance-modal-foot">
+                <button type="button" class="finance-btn danger-outline" data-delete-detail data-if-deletable hidden>Xóa</button>
+                <button type="button" class="finance-btn" data-close>Đóng</button>
+                <button type="button" class="finance-btn primary" data-edit-detail data-if-editable hidden>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* =================================================================
+           CHẾ ĐỘ 2: TẠO GIAO DỊCH MỚI (Transaction/Create)
+           ================================================================= *@
+        <section data-fin-section="create" hidden>
+            <form asp-controller="Transaction" asp-action="Create" method="post" data-tx-form data-validate="transaction" novalidate>
+                <input type="hidden" name="ReturnTo" value="@Model" />
+                <div class="finance-form-grid">
+                    <div class="field full">
+                        <label for="tcNote">Nội dung giao dịch</label>
+                        <input id="tcNote" name="Note" maxlength="255" placeholder="Ví dụ: Ăn trưa, Tiền lương..." />
+                    </div>
+                    <div class="field">
+                        <label for="tcType">Loại giao dịch <span class="required">*</span></label>
+                        <select id="tcType" name="TransactionType" required>
+                            <option value="Expense">Chi tiêu</option>
+                            <option value="Income">Thu nhập</option>
+                            <option value="Transfer">Chuyển tiền</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="tcAmount">Số tiền (₫) <span class="required">*</span></label>
+                        <input id="tcAmount" name="Amount" type="number" min="1" step="1" inputmode="numeric" placeholder="Ví dụ: 50000" required />
+                    </div>
+                    <div class="field">
+                        <label for="tcWallet">Ví giao dịch <span class="required">*</span></label>
+                        <select id="tcWallet" name="WalletId" required>
+                            <option value="">Chọn ví</option>
+                            @if (ViewBag.Wallets != null)
+                            {
+                                foreach (var w in ViewBag.Wallets)
+                                {
+                                    <option value="@w.Id" data-balance="@FinanceFormat.Plain((decimal)w.Balance)">@w.Name</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="field" data-show-for="transfer">
+                        <label for="tcToWallet">Ví nhận tiền <span class="required">*</span></label>
+                        <select id="tcToWallet" name="ToWalletId" required>
+                            <option value="">Chọn ví nhận</option>
+                            @if (ViewBag.Wallets != null)
+                            {
+                                foreach (var w in ViewBag.Wallets)
+                                {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="field" data-show-for="income expense">
+                        <label for="tcCategory">Danh mục</label>
+                        <select id="tcCategory" name="CategoryId">
+                            <option value="">Không phân loại</option>
+                            @if (ViewBag.Categories != null)
+                            {
+                                foreach (var c in ViewBag.Categories)
+                                {
+                                    <option value="@c.Id" data-type="@c.Type">@c.Name</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="field" data-show-for="expense">
+                        <label for="tcGoal">Mục tiêu tiết kiệm</label>
+                        <select id="tcGoal" name="SavingsGoalId">
+                            <option value="">Không liên kết</option>
+                            @if (ViewBag.SavingsGoals != null)
+                            {
+                                foreach (var g in ViewBag.SavingsGoals)
+                                {
+                                    <option value="@g.Id">@g.Name</option>
+                                }
+                            }
+                        </select>
+                        <small>Chọn mục tiêu nếu khoản chi này là tiền nạp vào mục tiêu đó.</small>
+                    </div>
+                    <div class="field full">
+                        <label for="tcDate">Ngày giao dịch <span class="required">*</span></label>
+                        <input id="tcDate" name="TransactionDate" type="date" data-default="today" required />
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-close>Hủy</button>
+                    <button type="submit" class="finance-btn primary">Lưu giao dịch</button>
+                </footer>
+            </form>
+        </section>
+
+        @* =================================================================
+           CHẾ ĐỘ 3: CHỈNH SỬA GIAO DỊCH (Transaction/Edit)
+           ================================================================= *@
+        <section data-fin-section="edit" hidden>
+            <form asp-controller="Transaction" asp-action="Edit" method="post" data-tx-form novalidate>
+                <input type="hidden" name="ReturnTo" value="@Model" />
+                <input type="hidden" name="Id" disabled />
+                <div class="finance-form-grid">
+                    <div class="field full">
+                        <label for="teName">Tên giao dịch <span class="required">*</span></label>
+                        <input id="teName" name="Name" maxlength="200" required />
+                    </div>
+                    <div class="field">
+                        <label for="teType">Loại giao dịch <span class="required">*</span></label>
+                        <select id="teType" name="Type" required>
+                            <option value="expense">Chi tiêu</option>
+                            <option value="income">Thu nhập</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="teAmount">Số tiền (₫) <span class="required">*</span></label>
+                        <input id="teAmount" name="Amount" type="number" min="1000" step="1" inputmode="numeric" required />
+                    </div>
+                    <div class="field">
+                        <label for="teWallet">Ví giao dịch <span class="required">*</span></label>
+                        <select id="teWallet" name="WalletId" required>
+                            <option value="">Chọn ví</option>
+                            @if (ViewBag.Wallets != null)
+                            {
+                                foreach (var w in ViewBag.Wallets)
+                                {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="teCategory">Danh mục</label>
+                        <select id="teCategory" name="CategoryId">
+                            <option value="">Không phân loại</option>
+                            @if (ViewBag.Categories != null)
+                            {
+                                foreach (var c in ViewBag.Categories)
+                                {
+                                    <option value="@c.Id" data-type="@c.Type">@c.Name</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="field full">
+                        <label for="teDate">Ngày giao dịch <span class="required">*</span></label>
+                        <input id="teDate" name="Date" type="date" required />
+                    </div>
+                </div>
+                <p class="finance-note">Số dư ví và tiến độ mục tiêu tiết kiệm được cân đối lại tự động khi lưu.</p>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="finance-btn primary">Lưu thay đổi</button>
+                </footer>
+            </form>
+        </section>
+
+        @* =================================================================
+           CHẾ ĐỘ 4: XÁC NHẬN XÓA GIAO DỊCH (Transaction/Delete)
+           ================================================================= *@
+        <section data-fin-section="delete" hidden>
+            <div class="finance-delete-content">
+                <span class="finance-delete-icon">!</span>
+                <h3>Xóa giao dịch?</h3>
+                <p>Bạn có chắc chắn muốn xóa giao dịch <strong data-text="name">—</strong>?</p>
+                <p data-text="note">Số dư ví (và mục tiêu tiết kiệm nếu có) sẽ được cân đối lại.</p>
+            </div>
+            <form asp-controller="Transaction" asp-action="Delete" method="post">
+                <input type="hidden" name="Id" />
+                <input type="hidden" name="ReturnTo" value="@Model" />
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="finance-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

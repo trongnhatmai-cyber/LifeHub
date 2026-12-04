@@ -1,38 +1,130 @@
 @model List<LifeHub.Models.ViewModels.StudyManagement.StudySemesterItem>
+@* =====================================================================
+   MODAL MÔN HỌC (Dùng cho menu con Môn học & Trang Tổng quan Study)
+   Chuẩn phân hệ Work: gồm form Thêm / Sửa, xác nhận Xóa và hộp chọn Đổi học kỳ.
+   ===================================================================== *@
+@{
+    var activeSemesterId = ViewData["SemesterId"] as int?;
+}
 
-@* Hộp thoại thêm/sửa môn học dùng chung cho trang Tổng quan và trang Môn học. Model là danh sách học kỳ cho ô chọn.
-   Tên input trùng thuộc tính của CreateCourseInput/UpdateCourseInput. *@
 <div class="study-modal" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle" hidden>
+    <div class="study-modal-backdrop" data-close></div>
+
     <div class="study-modal-box">
-        <div class="study-modal-head">
-            <h3 id="courseModalTitle" data-modal-title>Thêm môn học</h3>
+        @* Phần đầu hộp thoại môn học *@
+        <header class="study-modal-head">
+            <div>
+                <span class="study-label">STUDY MANAGEMENT · COURSE</span>
+                <h2 id="courseModalTitle" data-modal-title>Thêm môn học</h2>
+            </div>
             <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
-        </div>
-        <form asp-controller="Study" asp-action="CreateCourse" method="post">
-            <input type="hidden" name="Id" disabled />
-            <div class="study-form-grid">
-                <div class="field"><label for="cCode">Mã môn</label><input id="cCode" name="Code" maxlength="20" required placeholder="VD: IT301" /></div>
-                <div class="field"><label for="cCredits">Số tín chỉ</label><input id="cCredits" name="Credits" type="number" min="1" max="10" value="3" required /></div>
-                <div class="field full"><label for="cName">Tên môn học</label><input id="cName" name="Name" maxlength="150" required placeholder="VD: Lập trình Web ASP.NET" /></div>
-                <div class="field"><label for="cInstructor">Giảng viên</label><input id="cInstructor" name="Instructor" /></div>
-                <div class="field"><label for="cRoom">Phòng học</label><input id="cRoom" name="Room" /></div>
-                <div class="field"><label for="cTarget">Điểm mục tiêu (thang 10)</label><input id="cTarget" name="TargetScore" type="number" min="0" max="10" step="0.1" /></div>
-                <div class="field"><label for="cColor">Màu hiển thị</label><input id="cColor" name="Color" type="color" value="#2563eb" /></div>
-                <div class="field full">
-                    <label for="cSemester">Học kỳ</label>
-                    <select id="cSemester" name="SemesterId">
-                        @foreach (var sem in Model) { <option value="@sem.Id" selected="@sem.IsCurrent">@sem.Name</option> }
-                    </select>
+        </header>
+
+        @* Chế độ Form: Thêm mới hoặc Chỉnh sửa môn học *@
+        <section data-study-section="form">
+            <form asp-controller="Study" asp-action="CreateCourse" method="post" novalidate>
+                <input type="hidden" name="Id" disabled />
+
+                <div class="study-form-grid">
+                    <div class="field">
+                        <label for="cCode">Mã môn <span class="required">*</span></label>
+                        <input id="cCode" name="Code" maxlength="20" required placeholder="VD: IT301" />
+                    </div>
+                    <div class="field">
+                        <label for="cCredits">Số tín chỉ <span class="required">*</span></label>
+                        <input id="cCredits" name="Credits" type="number" min="1" max="10" value="3" required />
+                    </div>
+                    <div class="field full">
+                        <label for="cName">Tên môn học <span class="required">*</span></label>
+                        <input id="cName" name="Name" maxlength="150" required placeholder="VD: Lập trình Web ASP.NET" />
+                    </div>
+                    <div class="field">
+                        <label for="cInstructor">Giảng viên</label>
+                        <input id="cInstructor" name="Instructor" placeholder="Tên giảng viên" />
+                    </div>
+                    <div class="field">
+                        <label for="cRoom">Phòng học</label>
+                        <input id="cRoom" name="Room" placeholder="VD: P.302 - Nhà A1" />
+                    </div>
+                    <div class="field">
+                        <label for="cTarget">Điểm mục tiêu (thang 10)</label>
+                        <input id="cTarget" name="TargetScore" type="number" min="0" max="10" step="0.1" placeholder="VD: 8.5" />
+                    </div>
+                    <div class="field">
+                        <label for="cColor">Màu hiển thị</label>
+                        <input id="cColor" name="Color" type="color" value="#2563eb" />
+                    </div>
+                    <div class="field full">
+                        <label for="cSemester">Học kỳ</label>
+                        <select id="cSemester" name="SemesterId">
+                            @foreach (var sem in Model)
+                            {
+                                <option value="@sem.Id" selected="@sem.IsCurrent">@sem.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field full">
+                        <label for="cStatus">Trạng thái</label>
+                        <select id="cStatus" name="Status">
+                            <option value="Đang học">Đang học</option>
+                            <option value="Đã hoàn thành">Đã hoàn thành</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="field full">
-                    <label for="cStatus">Trạng thái</label>
-                    <select id="cStatus" name="Status"><option value="Đang học">Đang học</option><option value="Đã hoàn thành">Đã hoàn thành</option></select>
-                </div>
+
+                <p class="form-error" role="alert" hidden></p>
+
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn primary">Lưu môn học</button>
+                </footer>
+            </form>
+        </section>
+
+        @* Chế độ Xóa: Xác nhận xóa môn học *@
+        <section data-study-section="delete" hidden>
+            <div class="study-delete-content">
+                <span class="study-delete-icon">!</span>
+                <h3>Xóa môn học?</h3>
+                <p>Bạn có chắc chắn muốn xóa môn <strong data-text="name"></strong>?</p>
+                <p>Nếu môn học đang có bài tập, lịch học hoặc tài liệu gắn kèm, hệ thống sẽ không cho phép xóa.</p>
             </div>
-            <div class="study-modal-foot">
-                <button type="button" class="study-btn" data-close>Hủy</button>
-                <button type="submit" class="study-btn primary">Lưu môn học</button>
+
+            <form asp-controller="Study" asp-action="DeleteCourse" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>
+
+@* Hộp thoại lọc nhanh theo học kỳ trên trang Môn học *@
+<div class="study-modal" id="semesterPickModal" role="dialog" aria-modal="true" aria-labelledby="semesterPickTitle" hidden>
+    <div class="study-modal-backdrop" data-close></div>
+
+    <div class="study-modal-box">
+        <header class="study-modal-head">
+            <div>
+                <span class="study-label">FILTER BY SEMESTER</span>
+                <h2 id="semesterPickTitle">Đổi học kỳ hiển thị</h2>
             </div>
-        </form>
+            <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section>
+            <div class="study-chips">
+                <a asp-controller="Study" asp-action="Courses" asp-route-status="all" class="study-chip @(activeSemesterId == null ? "active" : "")">Tất cả học kỳ</a>
+                @foreach (var sem in Model)
+                {
+                    <a asp-controller="Study" asp-action="Courses" asp-route-semesterId="@sem.Id" class="study-chip @(activeSemesterId == sem.Id ? "active" : "")">@sem.Name</a>
+                }
+            </div>
+            <footer class="study-modal-foot">
+                <button type="button" class="study-btn" data-close>Đóng</button>
+            </footer>
+        </section>
     </div>
 </div>

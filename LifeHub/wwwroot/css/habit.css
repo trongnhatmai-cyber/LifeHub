@@ -29,7 +29,11 @@
     --habit-muted: #5b5f93;
     --habit-accent: #4f46e5;
     --habit-accent-dark: #4338ca;
+    --habit-accent-rgb: 79, 70, 229;
     --habit-on-accent: #ffffff;
+    --habit-danger: #dc2626;
+    --habit-danger-bg: #fef2f2;
+    --habit-overlay: rgba(15, 23, 42, .56);
     --habit-shadow: 0 6px 20px rgba(79, 70, 229, .06);
     /* Heatmap 5 cấp indigo (0 = chưa có) */
     --habit-l0: #eef2ff; --habit-l1: #c7d2fe; --habit-l2: #a5b4fc; --habit-l3: #6366f1; --habit-l4: #4338ca;
@@ -50,7 +54,11 @@ html[data-theme="dark"] .habit-page {
     --habit-muted: #aeb4dc;
     --habit-accent: #a5b4fc;
     --habit-accent-dark: #818cf8;
+    --habit-accent-rgb: 165, 180, 252;
     --habit-on-accent: #14153a;
+    --habit-danger: #f87171;
+    --habit-danger-bg: rgba(239, 68, 68, .16);
+    --habit-overlay: rgba(2, 6, 23, .72);
     --habit-shadow: 0 8px 28px rgba(0, 0, 0, .4);
     --habit-l0: #1b1d3a; --habit-l1: #2e3270; --habit-l2: #4549a8; --habit-l3: #6d74e6; --habit-l4: #a5b4fc;
 }
@@ -172,29 +180,195 @@ html[data-theme="dark"] .habit-page .st-overdue   { color: #f87171; }
 html[data-theme="dark"] .habit-page .st-upcoming  { color: #fbbf24; }
 .habit-page .habit-tag { display: inline-block; padding: 3px 9px; border-radius: 20px; background: var(--habit-card-strong); color: var(--habit-muted); font-size: var(--fs-detail-label); font-weight: 700; }
 
-/* 13. MODAL VÀ FORM */
+/* =====================================================================
+   13. MODAL VÀ FORM (CHUẨN PHÂN HỆ WORK - BẢNG MÀU INDIGO)
+   - .habit-modal: lớp phủ toàn màn hình (fixed), chứa .habit-modal-backdrop và .habit-modal-box.
+   - .habit-modal-box: hộp thoại chính bo góc 24px, cuộn dọc khi vượt màn hình.
+   - .habit-detail-information + .habit-detail-field: lưới 2 cột xem chi tiết thói quen / check-in / streak.
+   - .habit-form-grid + .field: lưới nhập liệu 2 cột, input/select cao 48px bo 14px nền pastel.
+   - .habit-delete-content: khối xác nhận xóa có biểu tượng cảnh báo đỏ.
+   ===================================================================== */
 body.habit-modal-open { overflow: hidden; }
-.habit-page .habit-modal { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 10, 15, .55); backdrop-filter: blur(3px); }
-.habit-page .habit-modal-box { width: 100%; max-width: 560px; max-height: calc(100vh - 40px); overflow-y: auto; padding: 24px; border: 1px solid var(--habit-border); border-radius: 18px; background: var(--habit-bg); box-shadow: 0 24px 60px rgba(0, 0, 0, .25); }
-.habit-page .habit-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.habit-page .habit-modal-head h3 { margin: 0; font-size: var(--fs-modal-title); font-weight: 800; }
-.habit-page .habit-modal-close { width: 32px; height: 32px; border: 0; border-radius: 10px; background: var(--habit-card); color: var(--habit-muted); font-size: var(--fs-2xl); line-height: 1; cursor: pointer; }
-.habit-page .habit-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.habit-page .habit-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.habit-page .habit-modal[hidden] { display: none; }
+.habit-page .habit-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--habit-overlay);
+    backdrop-filter: blur(4px);
+}
+.habit-page .habit-modal-box {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 580px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 28px;
+    border: 1px solid var(--habit-border);
+    border-radius: 24px;
+    background: var(--habit-bg);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .28);
+}
+.habit-page .habit-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.habit-page .habit-modal-head .habit-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--habit-accent);
+}
+.habit-page .habit-modal-head h2,
+.habit-page .habit-modal-head h3 { margin: 0; font-size: var(--fs-modal-title); font-weight: 800; color: var(--habit-text); }
+.habit-page .habit-modal-close {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 1px solid var(--habit-border);
+    border-radius: 12px;
+    background: var(--habit-card);
+    color: var(--habit-muted);
+    font-size: var(--fs-2xl);
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.habit-page .habit-modal-close:hover {
+    background: var(--habit-card-strong);
+    border-color: var(--habit-accent);
+    color: var(--habit-accent-dark);
+}
+
+/* Lưới xem chi tiết thói quen / check-in / thống kê */
+.habit-page .detail-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border-left: 4px solid var(--ev-color, var(--habit-accent));
+    border-radius: 12px;
+    background: var(--habit-card);
+}
+.habit-page .detail-banner strong { font-size: var(--fs-card-title); color: var(--habit-text); }
+.habit-page .habit-detail-information {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.habit-page .habit-detail-field {
+    padding: 12px 14px;
+    border: 1px solid var(--habit-border);
+    border-radius: 14px;
+    background: var(--habit-card);
+}
+.habit-page .habit-detail-field.full { grid-column: 1 / -1; }
+.habit-page .habit-detail-field span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--habit-muted);
+    font-size: var(--fs-detail-label);
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.habit-page .habit-detail-field strong {
+    display: block;
+    font-size: var(--fs-detail-value);
+    font-weight: 700;
+    color: var(--habit-text);
+    overflow-wrap: anywhere;
+}
+.habit-page .inline-form { display: inline-flex; margin: 0; }
+
+/* Chân modal và biến thể nút xóa nguy hiểm */
+.habit-page .habit-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.habit-page .habit-modal-foot .habit-btn { min-height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 700; }
+.habit-page .habit-btn.danger-outline {
+    margin-right: auto;
+    background: var(--habit-danger-bg);
+    border-color: rgba(220, 38, 38, .28);
+    color: var(--habit-danger);
+}
+.habit-page .habit-btn.danger-outline:hover { background: var(--habit-danger); border-color: var(--habit-danger); color: #fff; }
+.habit-page .habit-delete-content {
+    padding: 20px;
+    border: 1px solid rgba(220, 38, 38, .25);
+    border-radius: 18px;
+    background: var(--habit-danger-bg);
+    text-align: center;
+}
+.habit-page .habit-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, .15);
+    color: var(--habit-danger);
+    font-size: 22px;
+    font-weight: 900;
+}
+.habit-page .habit-delete-content h3 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: var(--habit-text); }
+.habit-page .habit-delete-content p { margin: 4px 0 0; font-size: var(--fs-base); color: var(--habit-muted); }
+
+/* Form nhập liệu chuẩn Work */
 .habit-page .habit-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .habit-page .habit-form-grid .full { grid-column: 1 / -1; }
 .habit-page .field label { display: block; margin-bottom: 6px; font-size: var(--fs-field-label); font-weight: 700; color: var(--habit-muted); }
+.habit-page .field label .required { color: var(--habit-danger); font-weight: 800; }
 .habit-page .field input, .habit-page .field select, .habit-page .field textarea {
-    width: 100%; padding: 0 12px; border: 1px solid var(--habit-border); border-radius: 10px;
-    background: var(--habit-card); color: var(--habit-text); font-size: var(--fs-field-input);
+    width: 100%;
+    padding: 0 14px;
+    border: 1px solid var(--habit-border);
+    border-radius: 14px;
+    background: var(--habit-card);
+    color: var(--habit-text);
+    font-size: var(--fs-field-input);
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
-.habit-page .field input, .habit-page .field select { height: 40px; }
-.habit-page .field textarea { padding: 10px 12px; min-height: 84px; resize: vertical; line-height: 1.5; }
-.habit-page .field input:focus, .habit-page .field select:focus, .habit-page .field textarea:focus { outline: 2px solid var(--habit-accent); outline-offset: 1px; }
+.habit-page .field input, .habit-page .field select { height: 48px; }
+.habit-page .field textarea { padding: 12px 14px; min-height: 92px; resize: vertical; line-height: 1.5; }
+.habit-page .field input[type="color"] { padding: 4px; cursor: pointer; }
+.habit-page .field input:focus, .habit-page .field select:focus, .habit-page .field textarea:focus {
+    outline: none;
+    border-color: var(--habit-accent);
+    box-shadow: 0 0 0 3px rgba(var(--habit-accent-rgb), .18);
+    background: var(--habit-bg);
+}
 .habit-page .field small { display: block; margin-top: 4px; font-size: var(--fs-detail-label); color: var(--habit-muted); }
-.habit-page .field.required > label::after { content: " *"; color: #dc2626; }
-.habit-page .field.invalid input, .habit-page .field.invalid select, .habit-page .field.invalid textarea { border-color: #dc2626; }
-.habit-page .form-error { margin: 12px 0 0; padding: 9px 11px; border-radius: 9px; background: rgba(220, 38, 38, .12); color: #dc2626; font-size: var(--fs-meta); font-weight: 600; }
-html[data-theme="dark"] .habit-page .form-error { color: #f87171; }
+.habit-page .field.invalid input, .habit-page .field.invalid select, .habit-page .field.invalid textarea, .habit-page .field .is-invalid {
+    border-color: var(--habit-danger) !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+.habit-page .form-error {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border: 1px solid rgba(220, 38, 38, .28);
+    border-radius: 12px;
+    background: var(--habit-danger-bg);
+    color: var(--habit-danger);
+    font-size: var(--fs-meta);
+    font-weight: 600;
+}
 
 /* 14. TOAST (TempData SuccessMessage / ErrorMessage). habit.js tự ẩn sau vài giây. */
 .habit-page .habit-toast-stack { position: fixed; right: 24px; bottom: 24px; z-index: 1300; display: grid; gap: 8px; max-width: 340px; }
@@ -222,7 +396,14 @@ html[data-theme="dark"] .habit-page .due-hint.overdue { color: #f87171; }
 .habit-page .check-row {
     display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 10px;
     border: 1px solid var(--habit-border); border-left: 4px solid var(--habit-color, var(--habit-accent)); border-radius: 12px; background: var(--habit-card);
+    transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
+.habit-page .check-row.is-clickable-card,
+.habit-page .habit-row.is-clickable-card { cursor: pointer; transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.habit-page .check-row.is-clickable-card:hover,
+.habit-page .habit-row.is-clickable-card:hover { border-color: var(--habit-accent); transform: translateY(-1px); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .08); }
+.habit-page .check-row.is-clickable-card:focus-visible,
+.habit-page .habit-row.is-clickable-card:focus-visible { outline: 2px solid var(--habit-accent); outline-offset: 2px; }
 .habit-page .check-row:last-child { margin-bottom: 0; }
 .habit-page .check-row.is-done { opacity: .86; }
 .habit-page .check-row.is-done .check-title { text-decoration: line-through; text-decoration-color: var(--habit-muted); }
@@ -242,8 +423,27 @@ html[data-theme="dark"] .habit-page .check-btn.done { color: #4ade80; }
 .habit-page .streak-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 20px; background: var(--habit-card-strong); color: var(--habit-accent-dark); font-size: var(--fs-detail-label); font-weight: 800; white-space: nowrap; }
 html[data-theme="dark"] .habit-page .streak-chip { color: var(--habit-accent); }
 
+/* Thanh chuyển Lưới / Danh sách và danh sách thói quen */
+.habit-page .habit-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.habit-page .view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--habit-border); border-radius: 10px; background: var(--habit-card); }
+.habit-page .view-toggle button { height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--habit-muted); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; transition: all .18s ease; }
+.habit-page .view-toggle button.active { background: var(--habit-bg); color: var(--habit-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+
 .habit-page .habit-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.habit-page .habit-item { display: flex; flex-direction: column; min-width: 0; padding: 18px; border: 1px solid var(--habit-border); border-left: 4px solid var(--habit-color, var(--habit-accent)); border-radius: 16px; background: var(--habit-bg); box-shadow: var(--habit-shadow); }
+.habit-page .habit-list.is-list { grid-template-columns: 1fr; gap: 10px; }
+.habit-page .habit-item { display: flex; flex-direction: column; min-width: 0; padding: 18px; border: 1px solid var(--habit-border); border-left: 4px solid var(--habit-color, var(--habit-accent)); border-radius: 16px; background: var(--habit-bg); box-shadow: var(--habit-shadow); transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+.habit-page .habit-item.is-clickable-card { cursor: pointer; }
+.habit-page .habit-item.is-clickable-card:hover { border-color: var(--habit-accent); transform: translateY(-2px); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, .08); }
+.habit-page .habit-item.is-clickable-card:focus-visible { outline: 2px solid var(--habit-accent); outline-offset: 2px; }
+.habit-page .habit-list.is-list .habit-item { display: grid; grid-template-columns: minmax(220px, 1.3fr) minmax(240px, 1fr); align-items: center; gap: 10px 20px; padding: 14px 18px; }
+.habit-page .habit-list.is-list .habit-item-top,
+.habit-page .habit-list.is-list h3,
+.habit-page .habit-list.is-list .habit-meta { grid-column: 1; margin: 2px 0; }
+.habit-page .habit-list.is-list .habit-stats { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+@media (max-width: 900px) {
+    .habit-page .habit-list.is-list .habit-item { grid-template-columns: 1fr; }
+    .habit-page .habit-list.is-list .habit-stats { grid-column: 1; grid-row: auto; }
+}
 .habit-page .habit-item.is-paused { opacity: .8; }
 .habit-page .habit-item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .habit-page .habit-item h3 { margin: 10px 0 8px; font-size: var(--fs-card-title); font-weight: 800; overflow-wrap: anywhere; }
@@ -310,7 +510,8 @@ html[data-theme="dark"] .habit-page .streak-chip { color: var(--habit-accent); }
 @media (max-width: 640px) {
     .habit-page .habit-summary { grid-template-columns: 1fr; }
     .habit-page .habit-heading { flex-direction: column; align-items: flex-start; }
-    .habit-page .habit-form-grid { grid-template-columns: 1fr; }
+    .habit-page .habit-form-grid,
+    .habit-page .habit-detail-information { grid-template-columns: 1fr; }
     .habit-page .habit-row { flex-direction: column; align-items: stretch; }
     .habit-page .habit-row-side { width: 100%; }
     .habit-page .habit-toolbar select { flex: 1 1 100%; }

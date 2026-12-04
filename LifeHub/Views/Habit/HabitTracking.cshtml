@@ -62,7 +62,6 @@
         <div class="section-heading"><div><h3>Danh sách ngày @Model.Date.ToString("dd/MM")</h3><p>Chưa làm xếp trước</p></div></div>
         @foreach (var h in Model.Items) { <partial name="_HabitCheckRow" model="h" view-data="ViewData" /> }
         @if (!Model.Items.Any()) { <div class="habit-empty">Không có thói quen nào đang bật ở ngày này.<br /><a class="habit-btn small" asp-action="HabitList">Quản lý thói quen</a></div> }
-        <p class="habit-note">Check-in hiện là bản mô phỏng giao diện, chưa lưu dữ liệu.</p>
     </section>
 
     <section class="habit-card">
@@ -81,7 +80,7 @@
         <p class="habit-note">Chưa hiển thị giờ check-in vì HabitLog hiện chỉ lưu ngày (CheckDate).</p>
     </section>
 
-    <partial name="_HabitModals" model="Model.Goals" />
+    <partial name="_HabitTrackingModal" />
 </div>
 
 @section Scripts {

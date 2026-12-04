@@ -48,8 +48,10 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 
-// Authentication - xác thực bằng Cookie
-builder.Services
+// Authentication - xác thực bằng Cookie (chỉ bật Google OAuth khi đã cấu hình đủ ClientId và ClientSecret)
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+var authBuilder = builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -103,34 +105,39 @@ builder.Services
                 );
             }
         };
-    })
-    .AddCookie(GoogleExternalCookieScheme, options =>
-    {
-        options.Cookie.Name = "LifeHub.GoogleExternal";
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-        options.Cookie.SameSite = SameSiteMode.Lax;
-        options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
-    })
-    .AddGoogle("Google", options =>
-    {
-        options.SignInScheme = GoogleExternalCookieScheme;
-        options.ClientId = builder.Configuration["Authentication:Google:ClientId"]!;
-        options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]!;
-        options.CallbackPath = "/signin-google";
-        options.SaveTokens = false;
-        // Google UserInfo variants expose this as either email_verified (OIDC)
-        // or verified_email (OAuth v2).
-        options.ClaimActions.MapJsonKey("email_verified", "email_verified");
-        options.ClaimActions.MapJsonKey("email_verified", "verified_email");
-        options.ClaimActions.MapJsonKey("google_picture", "picture");
-        options.Events.OnRemoteFailure = context =>
-        {
-            context.HandleResponse();
-            context.Response.Redirect("/Auth/GoogleFailure");
-            return Task.CompletedTask;
-        };
     });
+
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    authBuilder
+        .AddCookie(GoogleExternalCookieScheme, options =>
+        {
+            options.Cookie.Name = "LifeHub.GoogleExternal";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+        })
+        .AddGoogle("Google", options =>
+        {
+            options.SignInScheme = GoogleExternalCookieScheme;
+            options.ClientId = googleClientId;
+            options.ClientSecret = googleClientSecret;
+            options.CallbackPath = "/signin-google";
+            options.SaveTokens = false;
+            // Google UserInfo variants expose this as either email_verified (OIDC)
+            // or verified_email (OAuth v2).
+            options.ClaimActions.MapJsonKey("email_verified", "email_verified");
+            options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+            options.ClaimActions.MapJsonKey("google_picture", "picture");
+            options.Events.OnRemoteFailure = context =>
+            {
+                context.HandleResponse();
+                context.Response.Redirect("/Auth/GoogleFailure");
+                return Task.CompletedTask;
+            };
+        });
+}
 
 // Authorization - phân quyền
 builder.Services.AddAuthorization(options =>

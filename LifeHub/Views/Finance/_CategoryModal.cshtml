@@ -1,0 +1,149 @@
+@using System.Globalization
+@using LifeHub.Models.ViewModels.FinanceManagement
+@* =====================================================================
+   MODAL DANH MỤC & NGÂN SÁCH THỐNG NHẤT (Dùng cho Finance/Category.cshtml)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #categoryModal với 4 chế độ bên trong:
+     - detail : Xem chi tiết danh mục (có Sửa hạn mức, Chỉnh sửa, Xóa tùy quyền)
+     - form   : Tạo mới / Chỉnh sửa danh mục (Category/Create, Category/Edit)
+     - budget : Thiết lập ngân sách tháng (Category/SetBudget)
+     - delete : Xác nhận xóa danh mục (Category/Delete)
+   ===================================================================== *@
+@{
+    var expenseCategories = ViewBag.ExpenseCategories as IEnumerable<CategoryViewModel> ?? Enumerable.Empty<CategoryViewModel>();
+    string Num(decimal value) => value.ToString("0", CultureInfo.InvariantCulture);
+}
+<div class="finance-modal" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle" hidden>
+    <div class="finance-modal-backdrop" data-close></div>
+
+    <div class="finance-modal-box">
+        <header class="finance-modal-head">
+            <div>
+                <span class="finance-label">FINANCE MANAGEMENT · CATEGORY</span>
+                <h2 id="categoryModalTitle" data-modal-title>Chi tiết danh mục</h2>
+            </div>
+            <button type="button" class="finance-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT DANH MỤC ---------- *@
+        <section data-fin-section="detail" hidden>
+            <div class="detail-banner" data-banner>
+                <strong data-text="name">—</strong>
+                <span class="summary-badge" data-text="typelabel">—</span>
+            </div>
+
+            <div class="finance-detail-information">
+                <div class="finance-detail-field">
+                    <span>Đã sử dụng tháng này</span>
+                    <strong data-text="spentlabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Hạn mức tháng</span>
+                    <strong data-text="limitlabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Tiến độ ngân sách</span>
+                    <strong data-text="percentlabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Phân loại hệ thống</span>
+                    <strong data-text="systemlabel">—</strong>
+                </div>
+            </div>
+
+            <p class="finance-note" data-if-default hidden>
+                Đây là danh mục mặc định của hệ thống nên chỉ xem chi tiết hoặc đặt ngân sách tháng, không sửa/xóa tên danh mục.
+            </p>
+
+            <footer class="finance-modal-foot">
+                <button type="button" class="finance-btn danger-outline" data-delete-detail data-if-editable hidden>Xóa</button>
+                <button type="button" class="finance-btn" data-budget-detail data-if-expense hidden>Đặt ngân sách</button>
+                <button type="button" class="finance-btn" data-close>Đóng</button>
+                <button type="button" class="finance-btn primary" data-edit-detail data-if-editable hidden>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: THÊM / SỬA DANH MỤC ---------- *@
+        <section data-fin-section="form" hidden>
+            <form asp-controller="Category" asp-action="Create" method="post" novalidate>
+                <input type="hidden" name="Id" disabled />
+                <input type="hidden" name="Icon" />
+                <input type="hidden" name="ParentId" />
+                <div class="finance-form-grid">
+                    <div class="field full">
+                        <label for="catName">Tên danh mục <span class="required">*</span></label>
+                        <input id="catName" name="Name" maxlength="100" placeholder="Ví dụ: Ăn uống" required />
+                    </div>
+                    <div class="field">
+                        <label for="catType">Loại danh mục <span class="required">*</span></label>
+                        <select id="catType" name="Type" required>
+                            <option value="Expense">Chi tiêu</option>
+                            <option value="Income">Thu nhập</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="catColor">Màu danh mục</label>
+                        <input id="catColor" name="Color" type="color" value="#e98ba5" />
+                    </div>
+                    <div class="field full" data-show-for="expense">
+                        <label for="catLimit">Hạn mức tháng (₫) — tùy chọn</label>
+                        <input id="catLimit" name="MonthlyLimit" type="number" min="0" step="1" inputmode="numeric" placeholder="Nhập hạn mức ngay hoặc bỏ trống" />
+                        <small>Có thể đặt ngân sách ngay khi tạo danh mục chi tiêu, hoặc bỏ trống để đặt sau.</small>
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-close>Hủy</button>
+                    <button type="submit" class="finance-btn primary">Lưu danh mục</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 3: ĐẶT / SỬA NGÂN SÁCH (Category/SetBudget) ---------- *@
+        <section data-fin-section="budget" hidden>
+            <form asp-controller="Category" asp-action="SetBudget" method="post" novalidate>
+                <div class="finance-form-grid">
+                    <div class="field full">
+                        <label for="budgetCategory">Danh mục chi tiêu <span class="required">*</span></label>
+                        <select id="budgetCategory" name="Id" required>
+                            <option value="">-- Chọn danh mục chi tiêu --</option>
+                            @foreach (var c in expenseCategories)
+                            {
+                                decimal cl = c.MonthlyLimit ?? c.Limit;
+                                decimal cs = c.SpentThisMonth > 0 ? c.SpentThisMonth : c.Spent;
+                                <option value="@c.Id" data-limit="@Num(cl)" data-spent="@Num(cs)">@c.Name@(cl > 0 ? $" (đang đặt {cl.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} ₫)" : "")</option>
+                            }
+                        </select>
+                        <small id="budgetSpentHint">Chọn một danh mục chi tiêu hiện có để đặt hoặc sửa hạn mức tháng.</small>
+                    </div>
+                    <div class="field full">
+                        <label for="budgetLimit">Hạn mức mỗi tháng (₫) <span class="required">*</span></label>
+                        <input id="budgetLimit" name="MonthlyLimit" type="number" min="0" step="1" inputmode="numeric" placeholder="Ví dụ: 3000000" required />
+                        <small>Nhập 0 để bỏ hạn mức của danh mục này.</small>
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-close>Hủy</button>
+                    <button type="submit" class="finance-btn primary">Lưu ngân sách</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 4: XÁC NHẬN XÓA DANH MỤC (Category/Delete) ---------- *@
+        <section data-fin-section="delete" hidden>
+            <div class="finance-delete-content">
+                <span class="finance-delete-icon">!</span>
+                <h3>Xóa danh mục?</h3>
+                <p>Bạn có chắc chắn muốn xóa danh mục <strong data-text="name">—</strong>?</p>
+                <p data-text="note">Các giao dịch thuộc danh mục này sẽ chuyển thành Chưa phân loại.</p>
+            </div>
+            <form asp-controller="Category" asp-action="Delete" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="finance-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

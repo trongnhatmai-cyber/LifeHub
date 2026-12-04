@@ -331,6 +331,152 @@ namespace LifeHub.Controllers
             });
         }
 
+        // ================================================================== POST: Tạo / Sửa / Hoàn thành / Xóa sự kiện cá nhân
+        private IActionResult BackToCaller(string fallbackAction)
+        {
+            var referer = Request.Headers.Referer.ToString();
+            if (Uri.TryCreate(referer, UriKind.Absolute, out var uri) && string.Equals(uri.Host, Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+                return LocalRedirect(uri.PathAndQuery);
+            return RedirectToAction(fallbackAction);
+        }
+
+        private static string NormalizeEventTypeKey(string? raw) => (raw ?? "").Trim().ToLowerInvariant() switch
+        {
+            "họp" or "meeting" => "meeting",
+            "học tập" or "study" => "study",
+            "công việc" or "work" => "work",
+            "dự án" or "project" => "project",
+            "sinh hoạt" or "life" => "life",
+            "khác" or "other" => "other",
+            _ => "personal"
+        };
+
+        private static string DisplayEventType(string? raw, string fallback) => (raw ?? "").Trim().ToLowerInvariant() switch
+        {
+            "meeting" or "họp" => "Họp",
+            "study" or "học tập" => "Học tập",
+            "work" or "công việc" => "Công việc",
+            "project" or "dự án" => "Dự án",
+            "life" or "sinh hoạt" => "Sinh hoạt",
+            "personal" or "cá nhân" => "Cá nhân",
+            "other" or "khác" => "Khác",
+            "" => fallback,
+            _ => raw!.Trim()
+        };
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveEvent(
+            int? id,
+            string? title,
+            string? eventType,
+            string? color,
+            DateOnly? startDate,
+            TimeOnly? startTime,
+            TimeOnly? endTime,
+            string? recurrence,
+            string? location,
+            string? description)
+        {
+            var uid = User.GetUserId();
+            var trimmedTitle = title?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(trimmedTitle) || trimmedTitle.Length > 200)
+            {
+                TempData["ErrorMessage"] = "Tên sự kiện phải từ 1 đến 200 ký tự.";
+                return BackToCaller(nameof(Events));
+            }
+            if (!startDate.HasValue || !startTime.HasValue || !endTime.HasValue || endTime.Value <= startTime.Value)
+            {
+                TempData["ErrorMessage"] = "Vui lòng chọn ngày, giờ bắt đầu và giờ kết thúc sau giờ bắt đầu.";
+                return BackToCaller(nameof(Events));
+            }
+
+            var safeColor = color is { Length: 7 } c && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit) ? c : "#0d9488";
+            var rec = string.IsNullOrWhiteSpace(recurrence) || recurrence == "none" ? null : recurrence.Trim().ToLowerInvariant();
+            if (rec != null && rec.Length > 100) rec = rec[..100];
+            var loc = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
+            if (loc != null && loc.Length > 150) loc = loc[..150];
+            var desc = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+            var typeKey = NormalizeEventTypeKey(eventType);
+
+            if (!id.HasValue || id.Value <= 0)
+            {
+                _context.Events.Add(new Event
+                {
+                    UserId = uid,
+                    Title = trimmedTitle,
+                    EventType = typeKey,
+                    Color = safeColor,
+                    StartTime = startDate.Value.ToDateTime(startTime.Value),
+                    EndTime = startDate.Value,
+                    IsAllDay = false,
+                    RecurrenceRule = rec,
+                    Location = loc,
+                    Description = desc,
+                    CreatedAt = DateTime.Now
+                });
+                await _context.SaveChangesAsync();
+                TempData["SuccessMessage"] = $"Đã tạo sự kiện \"{trimmedTitle}\".";
+                return BackToCaller(nameof(Events));
+            }
+
+            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id.Value && e.UserId == uid && string.IsNullOrEmpty(e.SourceType));
+            if (ev == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cá nhân cần chỉnh sửa.";
+                return BackToCaller(nameof(Events));
+            }
+
+            ev.Title = trimmedTitle;
+            ev.EventType = typeKey;
+            ev.Color = safeColor;
+            ev.StartTime = startDate.Value.ToDateTime(startTime.Value);
+            ev.EndTime = startDate.Value;
+            ev.RecurrenceRule = rec;
+            ev.Location = loc;
+            ev.Description = desc;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"Đã cập nhật sự kiện \"{trimmedTitle}\".";
+            return BackToCaller(nameof(Events));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteEvent(int id)
+        {
+            var uid = User.GetUserId();
+            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid && string.IsNullOrEmpty(e.SourceType));
+            if (ev == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cá nhân cần xóa.";
+                return BackToCaller(nameof(Events));
+            }
+            _context.Events.Remove(ev);
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Đã xóa sự kiện.";
+            return BackToCaller(nameof(Events));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> CompleteEvent(int id)
+        {
+            var uid = User.GetUserId();
+            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid && string.IsNullOrEmpty(e.SourceType));
+            if (ev == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cá nhân.";
+                return BackToCaller(nameof(Events));
+            }
+            var now = DateTime.Now;
+            if (ResolveEnd(ev) > now)
+            {
+                ev.StartTime = now.AddHours(-2);
+                ev.EndTime = DateOnly.FromDateTime(ev.StartTime);
+                ev.IsAllDay = false;
+                await _context.SaveChangesAsync();
+            }
+            TempData["SuccessMessage"] = $"Đã đánh dấu hoàn thành sự kiện \"{ev.Title}\".";
+            return BackToCaller(nameof(Events));
+        }
+
         // ================================================================== Hàm hỗ trợ
 
         private async Task<List<TimeEventItem>> LoadEventsAsync(int uid, DateTime? rangeFrom, DateTime? rangeTo)
@@ -388,7 +534,7 @@ namespace LifeHub.Controllers
                 Title = e.Title,
                 Source = src,
                 SourceLabel = info.Label,
-                TypeLabel = string.IsNullOrWhiteSpace(e.EventType) ? info.Label : e.EventType,
+                TypeLabel = DisplayEventType(e.EventType, info.Label),
                 Color = editable && e.Color is { Length: 7 } c && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit) ? c : info.Color,
                 Start = e.StartTime,
                 End = end,

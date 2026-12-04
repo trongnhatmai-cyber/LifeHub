@@ -86,13 +86,13 @@ public class AuthController : Controller
             model.FullName.Trim(),
             _authService.HashPasswordForPendingRegistration(model.Email, model.FullName, model.Password));
         HttpContext.Session.SetString(PendingGoogleRegistrationKey, JsonSerializer.Serialize(pending));
-        return ChallengeGoogle();
+        return await ChallengeGoogleAsync();
     }
 
     [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult ExternalLogin(string? returnUrl = null) => ChallengeGoogle(returnUrl);
+    public Task<IActionResult> ExternalLogin(string? returnUrl = null) => ChallengeGoogleAsync(returnUrl);
 
     [AllowAnonymous]
     [HttpPost]
@@ -108,7 +108,7 @@ public class AuthController : Controller
             return RedirectToAction(nameof(Register));
         }
 
-        return ChallengeGoogle();
+        return await ChallengeGoogleAsync();
     }
 
     [AllowAnonymous]
@@ -272,8 +272,17 @@ public class AuthController : Controller
         return View();
     }
 
-    private IActionResult ChallengeGoogle(string? returnUrl = null)
+    private async Task<IActionResult> ChallengeGoogleAsync(string? returnUrl = null)
     {
+        var schemes = HttpContext.RequestServices.GetRequiredService<IAuthenticationSchemeProvider>();
+        if (await schemes.GetSchemeAsync("Google") == null)
+        {
+            var isPendingSignup = HttpContext.Session.GetString(PendingGoogleRegistrationKey) != null;
+            HttpContext.Session.Remove(PendingGoogleRegistrationKey);
+            TempData["ErrorMessage"] = "Xác thực Google chưa được cấu hình (thiếu Authentication:Google:ClientId hoặc ClientSecret).";
+            return RedirectToAction(isPendingSignup ? nameof(Register) : nameof(Login));
+        }
+
         var callbackUrl = Url.Action(nameof(GoogleCallback), "Auth", new { returnUrl })!;
         var properties = new AuthenticationProperties { RedirectUri = callbackUrl };
         return Challenge(properties, "Google");

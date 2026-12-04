@@ -1,23 +1,2 @@
 @model string
-@* Hộp thoại xác nhận xóa dùng chung. Model = tên action POST (VD: DeleteNote, DeleteCategory, DeleteDocument).
-   Nút mở truyền data-id, data-name; riêng danh mục truyền thêm data-count để hiện cảnh báo. *@
-<div class="know-modal" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" hidden>
-    <div class="know-modal-box">
-        <div class="know-modal-head">
-            <h3 id="deleteModalTitle" data-modal-title>Xác nhận xóa</h3>
-            <button type="button" class="know-modal-close" data-close aria-label="Đóng">&times;</button>
-        </div>
-        <p class="know-note">Bạn có chắc muốn xóa <strong data-text="name"></strong>? Thao tác này không thể hoàn tác.</p>
-        <p class="know-warn" data-warn hidden>
-            Danh mục này đang chứa <strong data-text="count">0</strong> ghi chú (tính cả danh mục con).
-            Các ghi chú sẽ không bị xóa mà chuyển về “Chưa phân loại”.
-        </p>
-        <form asp-action="@Model" method="post" data-simulate>
-            <input type="hidden" name="Id" disabled />
-            <div class="know-modal-foot">
-                <button type="button" class="know-btn" data-close>Hủy</button>
-                <button type="submit" class="know-btn danger">Xóa</button>
-            </div>
-        </form>
-    </div>
-</div>
+@* Xác nhận xóa đã được tích hợp trực tiếp vào chế độ delete bên trong _NoteModal.cshtml, _CategoryModal.cshtml và _DocumentModal.cshtml. *@

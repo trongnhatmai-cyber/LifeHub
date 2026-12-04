@@ -94,13 +94,19 @@
                             <button type="submit" class="row-btn">Cập nhật</button>
                         </form>
                         <span class="row-actions">
-                            <button type="button" class="row-btn" data-open="krModal" data-mode="edit" data-title="Chỉnh sửa Key Result"
-                                    data-action="@Url.Action("UpdateKeyResult", "Goal")" data-id="@k.Id" data-goalid="@k.GoalId"
+                            <button type="button" class="row-btn" data-open="krModal" data-mode="detail"
+                                    data-editaction="@Url.Action("UpdateKeyResult", "Goal")"
+                                    data-deleteaction="@Url.Action("DeleteKeyResult", "Goal")"
+                                    data-id="@k.Id" data-name="@k.Title" data-goalid="@k.GoalId" data-goaltitle="@g.Title"
+                                    data-krtitle="@k.Title"
                                     data-targetvalue="@k.Target.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
-                                    data-currentvalue="@k.Current.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" data-unit="@k.Unit"
-                                    data-krtitle="@k.Title">Sửa</button>
-                            <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete"
-                                    data-action="@Url.Action("DeleteKeyResult", "Goal")" data-id="@k.Id" data-name="@k.Title">Xóa</button>
+                                    data-currentvalue="@k.Current.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-unit="@k.Unit"
+                                    data-currentlabel="@k.Current.ToString("0.##") @(string.IsNullOrWhiteSpace(k.Unit) ? "" : k.Unit)"
+                                    data-targetlabel="@k.Target.ToString("0.##") @(string.IsNullOrWhiteSpace(k.Unit) ? "" : k.Unit)"
+                                    data-unitlabel="@(string.IsNullOrWhiteSpace(k.Unit) ? "Không có" : k.Unit)"
+                                    data-percentlabel="@k.PercentExact.ToString("0.#")%"
+                                    data-statuslabel="@(k.IsCompleted ? "Hoàn thành" : "Đang thực hiện")">Chi tiết</button>
                         </span>
                     </div>
                 </article>
@@ -119,7 +125,7 @@
 
     <p class="goal-note">Key Result đạt hoặc vượt giá trị đích được xem là hoàn thành.</p>
 
-    <partial name="_GoalModals" model="Model.Goals" />
+    <partial name="_KeyResultModal" model="Model.Goals" />
 </div>
 
 @section Scripts {

@@ -28,7 +28,7 @@
         <div class="summary-card"><div class="summary-top"><span>Tổng sự kiện</span><span class="summary-badge">TOTAL</span></div><h2>@Model.Total</h2><p>Tất cả sự kiện</p></div>
         <div class="summary-card"><div class="summary-top"><span>Sắp diễn ra</span><span class="summary-badge">UPCOMING</span></div><h2>@Model.Upcoming</h2><p>Chưa bắt đầu</p></div>
         <div class="summary-card"><div class="summary-top"><span>Đã diễn ra</span><span class="summary-badge">DONE</span></div><h2>@Model.Done</h2><p>Đã kết thúc</p></div>
-        <div class="summary-card"><div class="summary-top"><span>Đã hủy</span><span class="summary-badge">CANCELLED</span></div><h2>@Model.Cancelled</h2><p>Hệ thống chưa lưu trạng thái hủy</p></div>
+        <div class="summary-card"><div class="summary-top"><span>Đã hủy</span><span class="summary-badge">CANCELLED</span></div><h2>@Model.Cancelled</h2><p>Sự kiện đã hủy bỏ</p></div>
     </section>
 
     <section class="time-card">
@@ -86,7 +86,10 @@
                                     @if (e.Editable)
                                     {
                                         <button type="button" class="row-btn" @Html.Raw(e.Attrs("eventFormModal", "edit", "Chỉnh sửa sự kiện"))>Sửa</button>
-                                        <button type="button" class="row-btn" data-simulate-action>Hoàn thành</button>
+                                        <form asp-controller="Time" asp-action="CompleteEvent" method="post" class="inline-form">
+                                            <input type="hidden" name="id" value="@e.Id" />
+                                            <button type="submit" class="row-btn">Hoàn thành</button>
+                                        </form>
                                     }
                                     <button type="button" class="row-btn" @Html.Raw(e.Attrs("eventFormModal", "duplicate", "Nhân bản sự kiện"))>Nhân bản</button>
                                     @if (e.Editable)
@@ -107,9 +110,8 @@
         <p class="time-note">Deadline của Công việc và lịch học của Học tập hiển thị tại đây để tiện theo dõi, nhưng được chỉnh sửa ở phân hệ gốc.</p>
     </section>
 
-    <partial name="_EventFormModal" />
-    <partial name="_EventDetailModal" />
-    <partial name="_EventDeleteModal" />
+    @* Modal sự kiện thống nhất (Xem chi tiết / Thêm-Sửa / Xóa) *@
+    <partial name="_EventModal" />
 </div>
 
 @section Scripts {

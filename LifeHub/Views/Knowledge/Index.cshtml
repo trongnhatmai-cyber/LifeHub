@@ -73,13 +73,26 @@
                     <div class="note-rows">
                         @foreach (var n in Model.RecentNotes)
                         {
-                            <a class="note-row" asp-action="Editor" asp-route-id="@n.Id">
+                            <div class="note-row is-clickable-card"
+                                 role="button" tabindex="0"
+                                 aria-label="Xem chi tiết ghi chú @n.Title"
+                                 data-open="noteModal" data-mode="detail"
+                                 data-id="@n.Id" data-name="@n.Title"
+                                 data-categorylabel="@n.CategoryName"
+                                 data-pinlabel="@(n.IsPinned ? "Đã ghim" : "Ghi chú thường")"
+                                 data-updatedlabel="@KnowledgeFormat.Updated(n.UpdatedAt)"
+                                 data-tagslabel="@(n.Tags.Count > 0 ? string.Join(", ", n.Tags.Select(t => "#" + t)) : "Không có thẻ")"
+                                 data-excerpt="@(string.IsNullOrWhiteSpace(n.Excerpt) ? "Chưa có nội dung." : n.Excerpt)"
+                                 data-editorurl="@Url.Action("Editor", "Knowledge", new { id = n.Id })">
                                 <span>
                                     <b>@n.Title</b>
                                     <small>@n.CategoryName@(n.Tags.Count > 0 ? " · " + string.Join(" ", n.Tags.Select(t => "#" + t)) : "")</small>
                                 </span>
-                                <time datetime="@n.UpdatedAt.ToString("yyyy-MM-dd")">@KnowledgeFormat.Ago(n.UpdatedAt)</time>
-                            </a>
+                                <span class="row-actions">
+                                    <time datetime="@n.UpdatedAt.ToString("yyyy-MM-dd")">@KnowledgeFormat.Ago(n.UpdatedAt)</time>
+                                    <a class="row-btn" asp-action="Editor" asp-route-id="@n.Id">Sửa</a>
+                                </span>
+                            </div>
                         }
                     </div>
                 }
@@ -88,6 +101,7 @@
             <section class="know-card">
                 <div class="section-heading">
                     <div><h3>Ghi chú đã ghim</h3><p>Những ghi chú bạn muốn giữ trong tầm mắt</p></div>
+                    <a class="section-link" asp-action="Notes">Xem tất cả →</a>
                 </div>
                 @if (Model.PinnedNotes.Count == 0)
                 {
@@ -118,7 +132,15 @@
                     <div class="doc-rows">
                         @foreach (var d in Model.RecentDocuments)
                         {
-                            <div class="doc-row">
+                            <div class="doc-row is-clickable-card"
+                                 role="button" tabindex="0"
+                                 aria-label="Xem chi tiết tài liệu @d.FileName"
+                                 data-open="documentModal" data-mode="detail" data-deletable="true"
+                                 data-id="@d.Id" data-name="@d.FileName" data-badge="@d.Badge"
+                                 data-kindlabel="@d.KindLabel" data-sizelabel="@d.SizeLabel"
+                                 data-uploadedlabel="@d.UploadedAt.ToString("dd/MM/yyyy")"
+                                 data-linkedto="@(d.LinkedTo ?? "Thư viện kiến thức")"
+                                 data-downloadurl="@Url.Action("Download", "Knowledge", new { id = d.Id })">
                                 <div class="doc-head">
                                     <span class="file-badge ft-@d.Kind" aria-hidden="true">@d.Badge</span>
                                     <div class="doc-title">
@@ -126,7 +148,9 @@
                                         <small>@d.SizeLabel · @d.UploadedAt.ToString("dd/MM/yyyy")</small>
                                     </div>
                                 </div>
-                                <a class="know-btn small" asp-action="Download" asp-route-id="@d.Id">Tải xuống</a>
+                                <div class="row-actions">
+                                    <a class="know-btn small primary" asp-action="Download" asp-route-id="@d.Id">Tải xuống</a>
+                                </div>
                             </div>
                         }
                     </div>
@@ -182,7 +206,8 @@
         </div>
     </div>
 
-    <partial name="_KnowledgeUploadModal" model="Model.GoogleDriveConnected" />
+    <partial name="_DocumentModal" model="Model.GoogleDriveConnected" />
+    <partial name="_NoteModal" />
 </div>
 
 @section Scripts {

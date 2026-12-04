@@ -48,7 +48,10 @@
         <section class="habit-card">
             <div class="section-heading">
                 <div><h3>Hôm nay của bạn</h3><p>Chưa thực hiện xếp trước, theo giờ nhắc</p></div>
-                <span class="summary-badge">@Model.DoneToday / @Model.ActiveCount</span>
+                <div class="heading-actions">
+                    <span class="summary-badge">@Model.DoneToday / @Model.ActiveCount</span>
+                    <a class="habit-btn small" asp-action="HabitTracking">Theo dõi chi tiết →</a>
+                </div>
             </div>
             @foreach (var h in Model.Today) { <partial name="_HabitCheckRow" model="h" /> }
             @if (!Model.Today.Any()) { <div class="habit-empty">Chưa có thói quen nào đang bật. Bấm "+ Tạo thói quen" để bắt đầu.</div> }
@@ -56,10 +59,28 @@
 
         <div class="habit-stack">
             <section class="habit-card">
-                <div class="section-heading"><div><h3>Streak tốt nhất</h3><p>Chuỗi đang duy trì dài nhất</p></div></div>
+                <div class="section-heading">
+                    <div><h3>Streak tốt nhất</h3><p>Chuỗi đang duy trì dài nhất</p></div>
+                    <a class="habit-btn small" asp-action="HabitStreak">Xem chuỗi →</a>
+                </div>
                 @foreach (var h in Model.TopStreaks)
                 {
-                    <div class="habit-row" style="--habit-color:@h.Color">
+                    <div class="habit-row is-clickable-card"
+                         style="--habit-color:@h.Color"
+                         role="button" tabindex="0"
+                         aria-label="Xem chi tiết thói quen @h.Title"
+                         data-open="habitModal" data-mode="detail" data-editable="true"
+                         data-id="@h.Id" data-name="@h.Title" data-habittitle="@h.Title"
+                         data-frequency="@h.Frequency" data-targetperperiod="@h.TargetPerPeriod"
+                         data-targetlabel="@h.TargetLabel"
+                         data-remindertime="@h.ReminderTime"
+                         data-reminderlabel="@(string.IsNullOrEmpty(h.ReminderTime) ? "Không đặt" : h.ReminderTime)"
+                         data-colorcode="@h.Color" data-color="@h.Color"
+                         data-goalid="@h.GoalId" data-goaltitle="@(string.IsNullOrEmpty(h.GoalTitle) ? "Không liên kết" : h.GoalTitle)"
+                         data-active="@(h.Active ? "true" : "false")"
+                         data-statuslabel="@h.StatusLabel"
+                         data-streaklabel="@h.CurrentStreak ngày (kỷ lục @h.LongestStreak ngày)"
+                         data-periodlabel="@h.PeriodDone/@h.TargetPerPeriod lần trong @h.PeriodUnit">
                         <div class="habit-row-info"><span class="habit-row-title"><i class="habit-dot"></i>@h.Title</span><div class="habit-meta">Dài nhất @h.LongestStreak ngày</div></div>
                         <span class="streak-chip">🔥 @h.CurrentStreak ngày</span>
                     </div>
@@ -71,7 +92,22 @@
                 <div class="section-heading"><div><h3>Đang cần được quan tâm</h3><p>Có chuỗi đang chạy, hôm nay chưa check-in</p></div></div>
                 @foreach (var h in Model.Attention)
                 {
-                    <div class="habit-row" style="--habit-color:@h.Color">
+                    <div class="habit-row is-clickable-card"
+                         style="--habit-color:@h.Color"
+                         role="button" tabindex="0"
+                         aria-label="Xem chi tiết thói quen @h.Title"
+                         data-open="habitModal" data-mode="detail" data-editable="true"
+                         data-id="@h.Id" data-name="@h.Title" data-habittitle="@h.Title"
+                         data-frequency="@h.Frequency" data-targetperperiod="@h.TargetPerPeriod"
+                         data-targetlabel="@h.TargetLabel"
+                         data-remindertime="@h.ReminderTime"
+                         data-reminderlabel="@(string.IsNullOrEmpty(h.ReminderTime) ? "Không đặt" : h.ReminderTime)"
+                         data-colorcode="@h.Color" data-color="@h.Color"
+                         data-goalid="@h.GoalId" data-goaltitle="@(string.IsNullOrEmpty(h.GoalTitle) ? "Không liên kết" : h.GoalTitle)"
+                         data-active="@(h.Active ? "true" : "false")"
+                         data-statuslabel="@h.StatusLabel"
+                         data-streaklabel="@h.CurrentStreak ngày (kỷ lục @h.LongestStreak ngày)"
+                         data-periodlabel="@h.PeriodDone/@h.TargetPerPeriod lần trong @h.PeriodUnit">
                         <div class="habit-row-info"><span class="habit-row-title"><i class="habit-dot"></i>@h.Title</span><div class="habit-meta">Đang giữ chuỗi @h.CurrentStreak ngày</div></div>
                         <span class="status st-upcoming">Chưa check-in</span>
                     </div>
@@ -82,14 +118,17 @@
     </div>
 
     <section class="habit-card" style="margin-bottom:20px">
-        <div class="section-heading"><div><h3>Heatmap 30 ngày</h3><p>Màu đậm hơn = nhiều thói quen có check-in hơn. Ô viền đứt = chưa có thói quen ở ngày đó.</p></div></div>
+        <div class="section-heading">
+            <div><h3>Heatmap 30 ngày</h3><p>Màu đậm hơn = nhiều thói quen có check-in hơn. Ô viền đứt = chưa có thói quen ở ngày đó.</p></div>
+            <a class="habit-btn small" asp-action="HabitStatistics">Thống kê đầy đủ →</a>
+        </div>
         <div class="heat-grid" role="img" aria-label="Heatmap hoàn thành 30 ngày gần nhất">
             @foreach (var c in Model.Heatmap) { <div class="heat-cell l@(c.Level) @(c.Total == 0 ? "none" : "") @(c.IsToday ? "today" : "")" title="@c.Tip"></div> }
         </div>
         <div class="heat-legend"><span>Ít</span><i style="background:var(--habit-l0)"></i><i style="background:var(--habit-l1)"></i><i style="background:var(--habit-l2)"></i><i style="background:var(--habit-l3)"></i><i style="background:var(--habit-l4)"></i><span>Nhiều</span></div>
     </section>
 
-    <partial name="_HabitModals" model="noGoals" />
+    <partial name="_HabitModal" model="noGoals" />
 </div>
 
 @section Scripts {

@@ -316,6 +316,7 @@ html[data-theme="dark"] .task-page {
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
 }
 .task-page .task-card:hover {
+    border-color: var(--task-accent);
     transform: translateY(-2px);
     box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.07);
 }

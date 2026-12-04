@@ -1,0 +1,116 @@
+@* =====================================================================
+   MODAL GIẤC NGỦ THỐNG NHẤT (Dùng cho Lifestyle/Sleep.cshtml)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #sleepModal với 3 chế độ bên trong:
+     - detail : Xem chi tiết bản ghi giấc ngủ (kèm Chỉnh sửa, Xóa)
+     - form   : Ghi nhận / Chỉnh sửa giấc ngủ
+     - delete : Xác nhận xóa bản ghi giấc ngủ
+   ===================================================================== *@
+<div class="life-modal" id="sleepModal" role="dialog" aria-modal="true" aria-labelledby="sleepModalTitle" hidden>
+    <div class="life-modal-backdrop" data-close></div>
+
+    <div class="life-modal-box">
+        <header class="life-modal-head">
+            <div>
+                <span class="life-label">LIFESTYLE · SLEEP</span>
+                <h2 id="sleepModalTitle" data-modal-title>Chi tiết giấc ngủ</h2>
+            </div>
+            <button type="button" class="life-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT GIẤC NGỦ ---------- *@
+        <section data-life-section="detail" hidden>
+            <div class="detail-banner">
+                <strong data-text="datelabel">—</strong>
+                <span class="summary-badge" data-text="duration">—</span>
+            </div>
+
+            <div class="life-detail-information">
+                <div class="life-detail-field">
+                    <span>Giờ đi ngủ</span>
+                    <strong data-text="bed">—</strong>
+                </div>
+                <div class="life-detail-field">
+                    <span>Giờ thức dậy</span>
+                    <strong data-text="wake">—</strong>
+                </div>
+                <div class="life-detail-field">
+                    <span>Tổng thời lượng</span>
+                    <strong data-text="duration">—</strong>
+                </div>
+                <div class="life-detail-field">
+                    <span>Chất lượng tự đánh giá</span>
+                    <strong data-text="quality">—</strong>
+                </div>
+                <div class="life-detail-field full">
+                    <span>Ghi chú</span>
+                    <strong data-text="notes">—</strong>
+                </div>
+            </div>
+
+            <footer class="life-modal-foot">
+                <button type="button" class="life-btn danger-outline" data-delete-detail>Xóa</button>
+                <button type="button" class="life-btn" data-close>Đóng</button>
+                <button type="button" class="life-btn primary" data-edit-detail>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: GHI NHẬN / SỬA GIẤC NGỦ ---------- *@
+        <section data-life-section="form" hidden>
+            <form asp-controller="Lifestyle" asp-action="SaveSleep" method="post" data-validate="sleep" novalidate>
+                <input type="hidden" name="Id" disabled />
+                <div class="life-form-grid">
+                    <div class="field full">
+                        <label for="sSleepDate">Ngày ngủ <span class="required">*</span></label>
+                        <input id="sSleepDate" name="SleepDate" type="date" required />
+                        <small>Tính theo ngày bắt đầu đi ngủ.</small>
+                    </div>
+                    <div class="field">
+                        <label for="sBed">Giờ đi ngủ <span class="required">*</span></label>
+                        <input id="sBed" name="BedTime" type="time" required />
+                    </div>
+                    <div class="field">
+                        <label for="sWake">Giờ thức dậy <span class="required">*</span></label>
+                        <input id="sWake" name="WakeTime" type="time" required />
+                    </div>
+                    <div class="field full">
+                        <label for="sQuality">Chất lượng tự đánh giá</label>
+                        <select id="sQuality" name="SleepQuality">
+                            <option value="">Chưa đánh giá</option>
+                            <option value="1">1 – Rất tệ</option>
+                            <option value="2">2 – Tệ</option>
+                            <option value="3">3 – Bình thường</option>
+                            <option value="4">4 – Tốt</option>
+                            <option value="5">5 – Rất tốt</option>
+                        </select>
+                    </div>
+                    <div class="field full">
+                        <label for="sNotes">Ghi chú</label>
+                        <textarea id="sNotes" name="Notes" maxlength="255" placeholder="Ví dụ: ngủ muộn vì làm bài tập"></textarea>
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="life-modal-foot">
+                    <button type="button" class="life-btn" data-close>Hủy</button>
+                    <button type="submit" class="life-btn primary">Lưu giấc ngủ</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 3: XÁC NHẬN XÓA GIẤC NGỦ ---------- *@
+        <section data-life-section="delete" hidden>
+            <div class="life-delete-content">
+                <span class="life-delete-icon">!</span>
+                <h3>Xóa bản ghi giấc ngủ?</h3>
+                <p>Bạn có chắc chắn muốn xóa <strong data-text="name">—</strong>?</p>
+                <p>Thao tác này không thể hoàn tác.</p>
+            </div>
+            <form asp-controller="Lifestyle" asp-action="DeleteSleep" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="life-modal-foot">
+                    <button type="button" class="life-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="life-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

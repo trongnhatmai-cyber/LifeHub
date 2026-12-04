@@ -1,0 +1,95 @@
+@model List<LifeHub.Models.ViewModels.StudyManagement.StudyCourseItem>
+@* =====================================================================
+   MODAL TÀI LIỆU HỌC TẬP (Dùng riêng cho menu con Tài liệu - Study/Documents.cshtml)
+   Chuẩn phân hệ Work: gồm form Thêm tài liệu và xác nhận Xóa tài liệu trong cùng hộp thoại.
+   ===================================================================== *@
+<div class="study-modal" id="documentModal" role="dialog" aria-modal="true" aria-labelledby="documentModalTitle" hidden>
+    <div class="study-modal-backdrop" data-close></div>
+
+    <div class="study-modal-box wide">
+        <header class="study-modal-head">
+            <div>
+                <span class="study-label">STUDY MANAGEMENT · DOCUMENTS</span>
+                <h2 id="documentModalTitle" data-modal-title>Thêm tài liệu</h2>
+            </div>
+            <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* Chế độ Form: Thêm mới tài liệu gắn với môn học *@
+        <section data-study-section="form">
+            <form asp-controller="Study" asp-action="CreateDocument" method="post" enctype="multipart/form-data" novalidate>
+                <div class="study-form-grid">
+                    <div class="field full">
+                        <label for="dTitle">Tên tài liệu <span class="required">*</span></label>
+                        <input id="dTitle" name="Title" maxlength="200" required placeholder="VD: Slide chương 1 - Nhập môn" />
+                    </div>
+                    <div class="field">
+                        <label for="dCourse">Môn học <span class="required">*</span></label>
+                        <select id="dCourse" name="CourseId" required>
+                            <option value="" disabled selected>Chọn môn học</option>
+                            @foreach (var c in Model)
+                            {
+                                <option value="@c.Id">@c.Code - @c.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="dKind">Loại tài liệu <span class="required">*</span></label>
+                        <select id="dKind" name="Kind" required>
+                            <option value="pdf">PDF</option>
+                            <option value="slide">Slide</option>
+                            <option value="link">Liên kết</option>
+                            <option value="video">Video</option>
+                            <option value="note">Ghi chú</option>
+                        </select>
+                    </div>
+                    <div class="field full">
+                        <label for="dFile">Tệp từ máy tính</label>
+                        <input id="dFile" name="File" type="file" data-max-mb="20"
+                               accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp4" />
+                        <small>PDF, Word, PowerPoint, Excel, ảnh, văn bản hoặc MP4 · tối đa 20 MB.</small>
+                    </div>
+                    <div class="field full">
+                        <label id="dContentLabel">Nội dung (soạn như một tệp Word)</label>
+                        <partial name="_StudyEditor" model='"d"' />
+                        <small>Không bắt buộc. Có thể đọc lại trong web hoặc tải về dạng .doc.</small>
+                    </div>
+                    <div class="field full">
+                        <label for="dUrl">Hoặc đường dẫn trực tuyến</label>
+                        <input id="dUrl" name="Url" maxlength="500" placeholder="https://..." />
+                        <small>Cần ít nhất một trong ba: tệp, nội dung hoặc đường dẫn.</small>
+                    </div>
+                    <div class="field full">
+                        <label for="dNote">Ghi chú ngắn</label>
+                        <input id="dNote" name="Note" maxlength="255" placeholder="Ghi chú nội dung chính..." />
+                    </div>
+                </div>
+
+                <p class="form-error" role="alert" hidden></p>
+
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn primary">Thêm tài liệu</button>
+                </footer>
+            </form>
+        </section>
+
+        @* Chế độ Xóa: Xác nhận xóa tài liệu *@
+        <section data-study-section="delete" hidden>
+            <div class="study-delete-content">
+                <span class="study-delete-icon">!</span>
+                <h3>Xóa tài liệu?</h3>
+                <p>Bạn có chắc chắn muốn xóa tài liệu <strong data-text="name"></strong>?</p>
+                <p>Tệp hoặc nội dung tài liệu sẽ bị gỡ khỏi môn học này.</p>
+            </div>
+
+            <form asp-controller="Study" asp-action="DeleteDocument" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

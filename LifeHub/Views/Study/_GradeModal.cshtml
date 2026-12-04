@@ -1,0 +1,35 @@
+@* =====================================================================
+   MODAL ĐIỂM SỐ (Dùng riêng cho menu con Điểm số - Study/Grades.cshtml)
+   Cho phép đặt/chỉnh sửa điểm mục tiêu cho môn học. Bảng điểm chi tiết từng môn là dữ liệu hệ thống tổng hợp (chỉ xem).
+   ===================================================================== *@
+<div class="study-modal" id="targetModal" role="dialog" aria-modal="true" aria-labelledby="targetModalTitle" hidden>
+    <div class="study-modal-backdrop" data-close></div>
+
+    <div class="study-modal-box">
+        <header class="study-modal-head">
+            <div>
+                <span class="study-label">STUDY MANAGEMENT · GRADES</span>
+                <h2 id="targetModalTitle" data-modal-title>Đặt điểm mục tiêu</h2>
+            </div>
+            <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section>
+            <p class="study-note">Môn học: <strong data-text="name"></strong></p>
+            <form asp-controller="Study" asp-action="SetTargetScore" method="post" novalidate>
+                <input type="hidden" name="CourseId" />
+                <div class="study-form-grid">
+                    <div class="field full">
+                        <label for="tScore">Điểm mục tiêu (thang 10) <span class="required">*</span></label>
+                        <input id="tScore" name="TargetScore" type="number" min="0" max="10" step="0.1" required placeholder="VD: 8.5" />
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn primary">Lưu mục tiêu</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

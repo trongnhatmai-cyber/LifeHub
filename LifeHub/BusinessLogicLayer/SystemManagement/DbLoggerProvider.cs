@@ -75,8 +75,8 @@ public sealed class DbLoggerProvider : ILoggerProvider
                         LogLevel.Warning => AppLogLevel.Warning,
                         _ => AppLogLevel.Information
                     },
-                    Source = Cut(_category, 200),
-                    Module = Cut(_module, 60),
+                    Source = Cut(_category, 200) ?? string.Empty,
+                    Module = Cut(_module, 60) ?? string.Empty,
                     Message = LogSanitizer.Clean(message, 1000),
                     CorrelationId = Cut(Activity.Current?.Id ?? http?.TraceIdentifier, 100),
                     RequestPath = http == null ? null : LogSanitizer.Clean(http.Request.Path.Value, 300),

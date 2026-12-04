@@ -3,12 +3,12 @@
 @{
     Layout = "_Layout";
     // Dữ liệu cho modal xem chi tiết (study.js mục 9): JSON gắn vào data-detail.
-    string D(string title, (string, string)[] rows, (string, string)[] links = null) =>
+    string D(string title, (string, string)[] rows, (string, string?)[]? links = null) =>
         System.Text.Json.JsonSerializer.Serialize(new
         {
             title,
             rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
-            links = (links ?? Array.Empty<(string, string)>()).Select(l => new[] { l.Item1, l.Item2 })
+            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 ?? string.Empty })
         });
 
     ViewData["Title"] = "Thời khóa biểu";
@@ -102,7 +102,7 @@
                                 <div class="row-actions">
                                     <button type="button" class="row-btn" data-open="slotModal" data-mode="edit" data-action="@Url.Action("UpdateScheduleSlot")" data-title="Chỉnh sửa buổi học"
                                             data-id="@s.Id" data-courseid="@s.CourseId" data-day="@((int)s.Day)" data-start="@s.Start" data-end="@s.End" data-room="@s.Room">Sửa</button>
-                                    <button type="button" class="row-btn" data-open="deleteModal" data-mode="delete" data-id="@s.Id" data-name="buổi học @s.CourseCode (@s.DayLabel @s.Start)">Xóa</button>
+                                    <button type="button" class="row-btn" data-open="slotModal" data-mode="delete" data-title="Xóa buổi học" data-id="@s.Id" data-name="buổi học @s.CourseCode (@s.DayLabel @s.Start)">Xóa</button>
                                 </div>
                             </td>
                         </tr>
@@ -113,43 +113,8 @@
         @if (!Model.Slots.Any()) { <div class="study-empty">Chưa có buổi học nào.</div> }
     </section>
 
-    <div class="study-modal" id="slotModal" role="dialog" aria-modal="true" aria-labelledby="slotModalTitle" hidden>
-        <div class="study-modal-box">
-            <div class="study-modal-head">
-                <h3 id="slotModalTitle" data-modal-title>Thêm buổi học</h3>
-                <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <form asp-action="CreateScheduleSlot" method="post" data-validate="slot">
-                <input type="hidden" name="Id" disabled />
-                <div class="study-form-grid">
-                    <div class="field full">
-                        <label for="sCourse">Môn học</label>
-                        <select id="sCourse" name="CourseId" required>
-                            <option value="" disabled selected>Chọn môn học</option>
-                            @foreach (var c in Model.Courses) { <option value="@c.Id">@c.Code - @c.Name</option> }
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="sDay">Thứ</label>
-                        <select id="sDay" name="Day" required>
-                            <option value="1">Thứ Hai</option><option value="2">Thứ Ba</option><option value="3">Thứ Tư</option>
-                            <option value="4">Thứ Năm</option><option value="5">Thứ Sáu</option><option value="6">Thứ Bảy</option><option value="0">Chủ nhật</option>
-                        </select>
-                    </div>
-                    <div class="field"><label for="sRoom">Phòng học</label><input id="sRoom" name="Room" /></div>
-                    <div class="field"><label for="sStart">Bắt đầu</label><input id="sStart" name="Start" type="time" value="07:00" required /></div>
-                    <div class="field"><label for="sEnd">Kết thúc</label><input id="sEnd" name="End" type="time" value="09:00" required /></div>
-                </div>
-                <p class="form-error" role="alert" hidden></p>
-                <div class="study-modal-foot">
-                    <button type="button" class="study-btn" data-close>Hủy</button>
-                    <button type="submit" class="study-btn primary">Lưu buổi học</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <partial name="_StudyDeleteModal" model='"DeleteScheduleSlot"' />
+    @* Modal riêng cho menu con Thời khóa biểu *@
+    <partial name="_ScheduleModal" model="Model.Courses" />
 </div>
 
 @section Scripts {

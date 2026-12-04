@@ -49,6 +49,7 @@
         <section class="goal-card">
             <div class="section-heading">
                 <div><h3>Gần hạn hoặc cần chú ý</h3><p>Sắp xếp theo ngày mục tiêu gần nhất</p></div>
+                <a class="goal-btn small" asp-action="GoalList">Xem tất cả →</a>
             </div>
             @foreach (var g in Model.Attention) { <partial name="_GoalRow" model="g" /> }
             @if (!Model.Attention.Any())
@@ -60,6 +61,7 @@
         <section class="goal-card">
             <div class="section-heading">
                 <div><h3>Tiến độ tổng quan</h3><p>Trung bình tiến độ các mục tiêu</p></div>
+                <a class="goal-btn small" asp-action="GoalProgress">Chi tiết →</a>
             </div>
             <div class="big-number"><strong>@Model.AverageProgress%</strong><span>trung bình @Model.Total mục tiêu</span></div>
             <div class="bar"><i style="width:@Model.AverageProgress%"></i></div>
@@ -83,6 +85,7 @@
         <section class="goal-card">
             <div class="section-heading">
                 <div><h3>Mục tiêu mới tạo</h3><p>Mục tiêu chưa có ngày cập nhật nên xếp theo thời điểm tạo</p></div>
+                <a class="goal-btn small" asp-action="GoalList">Danh sách →</a>
             </div>
             @foreach (var g in Model.Recent) { <partial name="_GoalRow" model="g" /> }
             @if (!Model.Recent.Any()) { <div class="goal-empty">Chưa có mục tiêu nào.</div> }
@@ -95,7 +98,7 @@
             </div>
             @foreach (var k in Model.TopKeyResults)
             {
-                <div class="goal-row">
+                <a class="goal-row is-clickable-card" asp-action="KeyResult" asp-route-goalId="@k.GoalId" style="color:inherit;text-decoration:none">
                     <div class="goal-row-info">
                         <span class="goal-row-title">@k.Title</span>
                         <div class="goal-meta">@k.Current.ToString("0.##") / @k.Target.ToString("0.##") @k.Unit</div>
@@ -104,13 +107,13 @@
                         <div class="goal-row-side-top"><span>Tiến độ</span><strong>@k.Percent%</strong></div>
                         <div class="bar"><i style="width:@k.Percent%"></i></div>
                     </div>
-                </div>
+                </a>
             }
             @if (!Model.TopKeyResults.Any()) { <div class="goal-empty">Chưa có Key Result nào đang thực hiện.</div> }
         </section>
     </div>
 
-    <partial name="_GoalModals" model="noGoals" />
+    <partial name="_GoalModal" />
 </div>
 
 @section Scripts {

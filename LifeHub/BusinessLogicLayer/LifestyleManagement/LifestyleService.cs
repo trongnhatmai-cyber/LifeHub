@@ -251,4 +251,133 @@ public sealed class LifestyleService
         };
         return stats;
     }
+
+    // =====================================================================
+    // THAO TÁC CRUD GIẤC NGỦ VÀ HOẠT ĐỘNG THỂ CHẤT (bảng lifestyle_logs)
+    // =====================================================================
+    public async Task<string?> SaveSleepAsync(
+        int userId,
+        int? id,
+        DateOnly sleepDate,
+        TimeOnly bedTime,
+        TimeOnly wakeTime,
+        int? sleepQuality,
+        string? notes)
+    {
+        var mins = (wakeTime.ToTimeSpan() - bedTime.ToTimeSpan()).TotalMinutes;
+        if (mins <= 0) mins += 1440;
+        if (mins is < 15 or > 1440)
+            return "Thời lượng giấc ngủ không hợp lệ (kiểm tra giờ đi ngủ và giờ thức dậy).";
+
+        if (sleepQuality.HasValue && sleepQuality.Value is < 1 or > 5)
+            return "Chất lượng giấc ngủ phải từ 1 đến 5.";
+
+        var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (cleanNotes != null && cleanNotes.Length > 255) cleanNotes = cleanNotes[..255];
+
+        LifestyleLog? log = null;
+        if (id.HasValue && id.Value > 0)
+        {
+            log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.Id == id.Value && l.UserId == userId);
+            if (log == null) return "Không tìm thấy bản ghi giấc ngủ cần sửa.";
+        }
+        else
+        {
+            log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.UserId == userId && l.LogDate == sleepDate);
+        }
+
+        if (log == null)
+        {
+            log = new LifestyleLog { UserId = userId, LogDate = sleepDate };
+            _context.LifestyleLogs.Add(log);
+        }
+
+        log.LogDate = sleepDate;
+        log.BedTime = bedTime;
+        log.WakeTime = wakeTime;
+        log.SleepHours = Math.Round((decimal)mins / 60m, 2);
+        log.SleepQuality = sleepQuality;
+        if (cleanNotes != null || id.HasValue) log.Notes = cleanNotes;
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> DeleteSleepAsync(int userId, int id)
+    {
+        var log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.Id == id && l.UserId == userId);
+        if (log == null) return "Không tìm thấy bản ghi giấc ngủ cần xóa.";
+
+        log.SleepHours = null;
+        log.BedTime = null;
+        log.WakeTime = null;
+        log.SleepQuality = null;
+
+        bool hasOtherData = log.PhysicalActivityMinutes.HasValue || log.WaterMl.HasValue || log.WeightKg.HasValue || log.MoodRate.HasValue || !string.IsNullOrWhiteSpace(log.ActivityType);
+        if (!hasOtherData) _context.LifestyleLogs.Remove(log);
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> SaveActivityAsync(
+        int userId,
+        int? id,
+        string? name,
+        string? category,
+        DateOnly activityDate,
+        int durationMin,
+        string? notes)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return "Vui lòng nhập tên hoạt động.";
+        if (trimmed.Length > 100)
+            return "Tên hoạt động không được vượt quá 100 ký tự.";
+        if (durationMin is < 1 or > 1440)
+            return "Thời lượng hoạt động phải từ 1 đến 1440 phút.";
+
+        var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (cleanNotes != null && cleanNotes.Length > 255) cleanNotes = cleanNotes[..255];
+
+        LifestyleLog? log = null;
+        if (id.HasValue && id.Value > 0)
+        {
+            log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.Id == id.Value && l.UserId == userId);
+            if (log == null) return "Không tìm thấy bản ghi hoạt động cần sửa.";
+        }
+        else
+        {
+            log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.UserId == userId && l.LogDate == activityDate && !l.PhysicalActivityMinutes.HasValue);
+        }
+
+        if (log == null)
+        {
+            log = new LifestyleLog { UserId = userId, LogDate = activityDate };
+            _context.LifestyleLogs.Add(log);
+        }
+
+        log.LogDate = activityDate;
+        log.ActivityType = trimmed;
+        log.PhysicalActivityMinutes = durationMin;
+        log.Notes = cleanNotes;
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> DeleteActivityAsync(int userId, int id)
+    {
+        var log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.Id == id && l.UserId == userId);
+        if (log == null) return "Không tìm thấy hoạt động cần xóa.";
+
+        log.PhysicalActivityMinutes = null;
+        log.ActivityType = null;
+
+        bool hasOtherData = log.SleepHours.HasValue || log.BedTime.HasValue || log.WakeTime.HasValue || log.WaterMl.HasValue || log.WeightKg.HasValue || log.MoodRate.HasValue;
+        if (!hasOtherData) _context.LifestyleLogs.Remove(log);
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
 }

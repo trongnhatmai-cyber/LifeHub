@@ -1,6 +1,15 @@
 @model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeDocCard
-@* Thẻ tài liệu (lưới) / dòng tài liệu (khi .doc-grid có .is-list). *@
-<article class="doc-card">
+@* Thẻ tài liệu (lưới) / dòng tài liệu (khi .doc-grid có .is-list). Nhấp vào thẻ để xem chi tiết. *@
+<article class="doc-card is-clickable-card"
+         role="button"
+         tabindex="0"
+         aria-label="Xem chi tiết tài liệu @Model.FileName"
+         data-open="documentModal" data-mode="detail" data-deletable="true"
+         data-id="@Model.Id" data-name="@Model.FileName" data-badge="@Model.Badge"
+         data-kindlabel="@Model.KindLabel" data-sizelabel="@Model.SizeLabel"
+         data-uploadedlabel="@Model.UploadedAt.ToString("dd/MM/yyyy")"
+         data-linkedto="@(Model.LinkedTo ?? "Tài liệu cá nhân")"
+         data-downloadurl="@Url.Action("Download", "Knowledge", new { id = Model.Id })">
     <div class="doc-head">
         <span class="file-badge ft-@Model.Kind" aria-hidden="true">@Model.Badge</span>
         <div class="doc-title">
@@ -13,8 +22,8 @@
         <span>@Model.UploadedAt.ToString("dd/MM/yyyy")</span>
     </div>
     <div class="doc-actions">
-        <button type="button" class="know-btn small" data-toast="Xem trước sẽ dùng được khi tài liệu được lấy từ Google Drive.">Xem</button>
-        <a class="know-btn small" asp-action="Download" asp-route-id="@Model.Id">Tải xuống</a>
-        <button type="button" class="know-btn small ghost" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.FileName" data-title="Xóa tài liệu">Xóa</button>
+        <a class="know-btn small primary" asp-action="Download" asp-route-id="@Model.Id">Tải xuống</a>
+        <button type="button" class="know-btn small danger" data-open="documentModal" data-mode="delete"
+                data-title="Xóa tài liệu" data-id="@Model.Id" data-name="@Model.FileName">Xóa</button>
     </div>
 </article>

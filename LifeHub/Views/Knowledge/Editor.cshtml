@@ -18,9 +18,8 @@
         Description = "Viết nội dung, chọn danh mục và gắn thẻ để dễ tìm lại.",
         Active = "notes", Actions = "editor" }' />
 
-    @* Tạo mới gửi thật tới CreateNote (tên ô theo Bind Prefix = NoteInput). Sửa gửi tới SaveNote (chưa có back-end).
-       Bỏ data-simulate khi action đã sẵn sàng. *@
-    <form asp-action="@(Model.IsNew ? "CreateNote" : "SaveNote")" method="post" data-simulate>
+    @* Tạo mới gửi tới CreateNote, chỉnh sửa gửi tới SaveNote (cùng prefix NoteInput và Tags). *@
+    <form asp-action="@(Model.IsNew ? "CreateNote" : "SaveNote")" method="post" novalidate>
         @if (!Model.IsNew)
         {
             <input type="hidden" name="NoteInput.Id" value="@Model.Id" />
@@ -66,7 +65,7 @@
                     <a asp-action="Notes" class="know-btn">Hủy</a>
                     @if (!Model.IsNew)
                     {
-                        <button type="button" class="know-btn ghost" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Title" data-title="Xóa ghi chú">Xóa ghi chú</button>
+                        <button type="button" class="know-btn ghost" data-open="noteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Title" data-title="Xóa ghi chú">Xóa ghi chú</button>
                     }
                 </div>
 
@@ -108,7 +107,7 @@
 
     @if (!Model.IsNew)
     {
-        <partial name="_KnowledgeDeleteModal" model='"DeleteNote"' />
+        <partial name="_NoteModal" />
     }
 </div>
 

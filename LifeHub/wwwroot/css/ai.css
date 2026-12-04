@@ -892,119 +892,130 @@ html[data-theme="dark"] .ai-page .ai-context-row strong {
 }
 
 /* =====================================================================
-   9. HỘP THOẠI (MODAL) & TOAST THÔNG BÁO
+   9. HỘP THOẠI (MODAL) & TOAST THÔNG BÁO (CHUẨN PHÂN HỆ WORK - SKY BLUE)
+   - .ai-modal: lớp phủ cố định kèm nền mờ backdrop-filter.
+   - .ai-modal-box: hộp thoại bo góc 24px, bóng đổ sâu.
+   - .ai-delete-content: khối cảnh báo xóa biểu tượng đỏ.
+   - .field: ô nhập 48px bo góc 14px nền pastel, nhãn * đỏ khi bắt buộc.
    ===================================================================== */
 .ai-page .ai-modal {
     position: fixed;
     inset: 0;
-    z-index: 60;
-    display: grid;
-    place-items: center;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 20px;
+}
+.ai-page .ai-modal[hidden] { display: none; }
+.ai-page .ai-modal-backdrop {
+    position: absolute;
+    inset: 0;
     background: var(--ai-overlay);
     backdrop-filter: blur(4px);
 }
-
 .ai-page .ai-modal-box {
+    position: relative;
+    z-index: 1;
     width: 100%;
-    max-width: 480px;
-    padding: 24px;
-    border-radius: 20px;
+    max-width: 520px;
+    padding: 28px;
+    border-radius: 24px;
     border: 1px solid var(--ai-border);
     background: var(--ai-bg);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, .2);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .24);
 }
-
 .ai-page .ai-modal-head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 18px;
 }
-
+.ai-page .ai-modal-head .ai-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--ai-accent);
+}
 .ai-page .ai-modal-head h3 {
     margin: 0;
     font-size: var(--fs-modal-title);
     font-weight: 800;
     color: var(--ai-text);
 }
-
 .ai-page .ai-modal-close {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     border: 1px solid var(--ai-border);
-    border-radius: 9px;
+    border-radius: 12px;
     background: var(--ai-card);
     color: var(--ai-muted);
     font-size: var(--fs-2xl);
     line-height: 1;
     cursor: pointer;
 }
-
-.ai-page .ai-form-grid {
-    display: grid;
-    gap: 14px;
+.ai-page .ai-delete-content {
+    padding: 20px;
+    border: 1px solid rgba(220, 38, 38, .25);
+    border-radius: 18px;
+    background: var(--ai-danger-bg);
+    text-align: center;
 }
-
-.ai-page .field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+.ai-page .ai-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, .15);
+    color: var(--ai-danger);
+    font-size: 22px;
+    font-weight: 900;
 }
+.ai-page .ai-delete-content h3 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: var(--ai-text); }
+.ai-page .ai-delete-content p { margin: 4px 0 0; font-size: var(--fs-base); color: var(--ai-muted); }
 
-.ai-page .field label {
-    font-size: var(--fs-field-label);
-    font-weight: 700;
-    color: var(--ai-text);
-}
-
+.ai-page .ai-form-grid { display: grid; gap: 14px; }
+.ai-page .field { display: flex; flex-direction: column; gap: 6px; }
+.ai-page .field label { font-size: var(--fs-field-label); font-weight: 700; color: var(--ai-text); }
+.ai-page .field label .required { color: var(--ai-danger); font-weight: 800; }
 .ai-page .field input,
 .ai-page .field textarea {
     width: 100%;
-    padding: 10px 13px;
+    padding: 12px 14px;
     border: 1px solid var(--ai-border);
-    border-radius: 11px;
+    border-radius: 14px;
     background: var(--ai-card);
     color: var(--ai-body-text);
     font-size: var(--fs-field-input);
     outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
-
 .ai-page .field input:focus,
 .ai-page .field textarea:focus {
     border-color: var(--ai-accent);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, .18);
     background: var(--ai-bg);
 }
-
-.ai-page .field-hint {
-    font-size: var(--fs-xs);
-    color: var(--ai-muted);
-}
-
-.ai-page .ai-note {
-    font-size: var(--fs-md);
-    line-height: 1.6;
-    color: var(--ai-body-text);
-    margin-bottom: 18px;
-}
-
+.ai-page .field .is-invalid { border-color: var(--ai-danger) !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .12); }
+.ai-page .field-hint { font-size: var(--fs-xs); color: var(--ai-muted); }
+.ai-page .ai-note { font-size: var(--fs-md); line-height: 1.6; color: var(--ai-body-text); margin-bottom: 18px; }
 .ai-page .form-error {
     margin: 12px 0 0;
-    padding: 9px 12px;
-    border-radius: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
     background: var(--ai-danger-bg);
     color: var(--ai-danger);
     font-size: var(--fs-sm);
     font-weight: 600;
 }
-
-.ai-page .ai-modal-foot {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 20px;
-}
+.ai-page .ai-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.ai-page .ai-modal-foot .ai-btn { min-height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 700; }
 
 /* Toast thông báo góc màn hình */
 .ai-page .ai-toast-stack {

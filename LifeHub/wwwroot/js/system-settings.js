@@ -101,6 +101,18 @@
         });
     });
 
+    /* ---------- Kiểm tra hợp lệ chuẩn LifeHub cho toàn bộ form Cài đặt ---------- */
+    if (window.LifeHub && typeof window.LifeHub.markRequiredLabels === "function") {
+        window.LifeHub.markRequiredLabels(page);
+    }
+    page.querySelectorAll("form.settings-form").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+            if (window.LifeHub && typeof window.LifeHub.validateForm === "function" && !window.LifeHub.validateForm(form)) {
+                e.preventDefault();
+            }
+        });
+    });
+
     /* ---------- Bảo mật: kiểm tra nhanh trước khi gửi (server vẫn kiểm tra lại) ---------- */
     var pwForm = document.getElementById("passwordForm");
     if (pwForm) {
@@ -115,6 +127,7 @@
                 e.preventDefault();
                 errBox.textContent = msg;
                 errBox.hidden = false;
+                if (window.LifeHub && window.LifeHub.toast) window.LifeHub.toast(msg, "error");
             }
         });
     }
@@ -135,6 +148,7 @@
                 e.preventDefault();
                 fbError.textContent = msg;
                 fbError.hidden = false;
+                if (window.LifeHub && window.LifeHub.toast) window.LifeHub.toast(msg, "error");
             }
         });
     }
