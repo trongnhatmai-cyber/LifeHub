@@ -42,7 +42,31 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
             AutoReplenishment = true
         }));
+    // Hạn chế gọi AI theo tài khoản đăng nhập để một người không thể spam
+    // và không ảnh hưởng người dùng khác dùng chung IP.
+    options.AddPolicy("ai-requests", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? context.Connection.RemoteIpAddress?.ToString()
+            ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, _) =>
+    {
+        if (context.HttpContext.Request.Path.StartsWithSegments("/AI"))
+        {
+            context.HttpContext.Response.Redirect("/AI?tooManyRequests=true");
+            return;
+        }
+
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await context.HttpContext.Response.WriteAsync("Bạn thao tác quá nhanh. Vui lòng thử lại sau.");
+    };
 });
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -153,7 +177,11 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddMemoryCache();                 // SystemSettingsService cần IMemoryCache
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();                  // GoogleDriveService cần IHttpClientFactory
-builder.Services.AddHttpClient<IAiChatService, AiChatService>();  // AiChatService nhận HttpClient
+builder.Services.AddHttpClient<IAiChatService, AiChatService>(client =>
+{
+    // Model local có thể cần lâu hơn 100 giây để khởi động và sinh câu trả lời.
+    client.Timeout = TimeSpan.FromMinutes(5);
+});  // AiChatService nhận HttpClient
 builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
 builder.Services.AddSingleton<AppLogQueue>();
 builder.Services.AddSingleton<ILoggerProvider, DbLoggerProvider>();
@@ -205,6 +233,7 @@ app.MapControllerRoute(
 
 // Tài khoản Admin mặc định: có sẵn mỗi lần dotnet run (Development), không cần tham số.
 await DefaultAccountSeeder.EnsureAsync(app.Services, app.Configuration, app.Environment, app.Logger);
+await LifestylePlanSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 
 // Dữ liệu mẫu cho khu vực Admin: CHỈ chạy ở môi trường Development và khi có tham số
 // --MockData:Mode=seed | reset | remove  (xem AdminMockDataSeeder).

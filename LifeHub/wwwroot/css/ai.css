@@ -546,6 +546,11 @@ html[data-theme="dark"] .ai-page .ai-context-row strong {
     align-items: center;
     gap: 12px;
     min-width: 0;
+    flex: 1 1 auto;
+}
+
+.ai-page .ai-chat-head-info > div:last-child {
+    min-width: 0;
 }
 
 .ai-page .ai-avatar-badge {
@@ -567,6 +572,7 @@ html[data-theme="dark"] .ai-page .ai-context-row strong {
     font-size: var(--fs-lead);
     font-weight: 800;
     color: var(--ai-text);
+    overflow-wrap: anywhere;
 }
 
 .ai-page .ai-chat-head p {
@@ -725,8 +731,26 @@ html[data-theme="dark"] .ai-page .ai-context-row strong {
     color: var(--ai-body-text);
     font-size: var(--fs-md);
     line-height: 1.62;
-    white-space: pre-line;
+    white-space: normal;
     overflow-wrap: anywhere;
+}
+
+.ai-page .ai-msg-bubble p,
+.ai-page .ai-msg-bubble ul,
+.ai-page .ai-msg-bubble ol,
+.ai-page .ai-msg-bubble pre,
+.ai-page .ai-msg-bubble blockquote,
+.ai-page .ai-msg-bubble h1,
+.ai-page .ai-msg-bubble h2,
+.ai-page .ai-msg-bubble h3,
+.ai-page .ai-msg-bubble h4 {
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.ai-page .ai-msg-bubble ul,
+.ai-page .ai-msg-bubble ol {
+    padding-left: 20px;
 }
 
 .ai-page .ai-msg-bubble p:last-child,
@@ -765,6 +789,7 @@ html[data-theme="dark"] .ai-page .ai-context-row strong {
     background: var(--ai-accent);
     border-color: var(--ai-accent);
     color: var(--ai-on-accent);
+    white-space: pre-line;
 }
 
 .ai-page .ai-thinking-bubble {

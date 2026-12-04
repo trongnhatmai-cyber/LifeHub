@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (f) f.classList.remove("invalid");
     });
 
-    const RESERVED = new Set(["open", "mode", "action", "title", "editable"]);
+    const RESERVED = new Set(["open", "mode", "action", "title", "editable", "activities"]);
 
     function fillDetail(modal, trigger) {
         lastTrigger = trigger;
@@ -216,7 +216,27 @@ document.addEventListener("DOMContentLoaded", () => {
                 box = document.createElement("p");
                 box.className = "form-error";
                 box.setAttribute("role", "alert");
-                box.hidden = true;
+                if (form.dataset.validate === "plan") {
+                const s = (form.querySelector('[name="StartDate"]') || {}).value;
+                const en = (form.querySelector('[name="EndDate"]') || {}).value;
+                if (s && en && en < s) {
+                    e.preventDefault();
+                    box.textContent = "Ngày kết thúc không được trước ngày bắt đầu.";
+                    box.hidden = false;
+                    return;
+                }
+            }
+            if (form.dataset.validate === "apply") {
+                const f = (form.querySelector('[name="FromDate"]') || {}).value;
+                const t = (form.querySelector('[name="ToDate"]') || {}).value;
+                if (f && t && t < f) {
+                    e.preventDefault();
+                    box.textContent = "Đến ngày không được trước Từ ngày.";
+                    box.hidden = false;
+                    return;
+                }
+            }
+            box.hidden = true;
                 form.insertBefore(box, form.querySelector(".life-modal-foot"));
             }
             if (window.LifeHub && typeof window.LifeHub.validateForm === "function") {
@@ -231,6 +251,26 @@ document.addEventListener("DOMContentLoaded", () => {
                 box.textContent = "Vui lòng kiểm tra lại thông tin bắt buộc.";
                 box.hidden = false;
                 return;
+            }
+            if (form.dataset.validate === "plan") {
+                const s = (form.querySelector('[name="StartDate"]') || {}).value;
+                const en = (form.querySelector('[name="EndDate"]') || {}).value;
+                if (s && en && en < s) {
+                    e.preventDefault();
+                    box.textContent = "Ngày kết thúc không được trước ngày bắt đầu.";
+                    box.hidden = false;
+                    return;
+                }
+            }
+            if (form.dataset.validate === "apply") {
+                const f = (form.querySelector('[name="FromDate"]') || {}).value;
+                const t = (form.querySelector('[name="ToDate"]') || {}).value;
+                if (f && t && t < f) {
+                    e.preventDefault();
+                    box.textContent = "Đến ngày không được trước Từ ngày.";
+                    box.hidden = false;
+                    return;
+                }
             }
             box.hidden = true;
         }
@@ -256,18 +296,43 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (rm) rm.hidden = list.children.length === 1;
             });
         }
-        function addRow() {
+        function addRow(item) {
             if (!tpl || !list) return;
             const html = tpl.innerHTML.replace(/__i__/g, String(list.children.length));
             list.insertAdjacentHTML("beforeend", html);
+            const row = list.lastElementChild;
+            if (row && item) {
+                const idInput = row.querySelector('input[name$=".Id"]');
+                const nameInput = row.querySelector('input[name$=".Name"]');
+                const timeInput = row.querySelector('input[name$=".Time"]');
+                const durInput = row.querySelector('input[name$=".DurationMin"]');
+                const remSelect = row.querySelector('select[name$=".ReminderMin"]');
+                if (idInput) idInput.value = String(item.id || 0);
+                if (nameInput) nameInput.value = item.name || "";
+                if (timeInput) timeInput.value = item.time || "";
+                if (durInput) durInput.value = String(item.durationMin ?? 15);
+                if (remSelect) remSelect.value = String(item.reminderMin ?? 0);
+                if (Array.isArray(item.days)) {
+                    const daySet = new Set(item.days.map(Number));
+                    row.querySelectorAll('input[type="checkbox"][name$=".Days"]').forEach(cb => {
+                        cb.checked = daySet.has(Number(cb.value));
+                    });
+                }
+            }
             renumber();
-            const last = list.lastElementChild && list.lastElementChild.querySelector("input");
-            if (last && list.children.length > 1) last.focus();
+            if (!item && row && list.children.length > 1) {
+                const first = row.querySelector('input:not([type="hidden"])');
+                if (first) first.focus();
+            }
         }
-        function resetRows() {
+        function resetRows(items) {
             if (!list) return;
             list.innerHTML = "";
-            addRow();
+            if (Array.isArray(items) && items.length > 0) {
+                items.forEach(item => addRow(item));
+            } else {
+                addRow();
+            }
         }
 
         planModal.addEventListener("click", e => {
@@ -277,7 +342,16 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         document.addEventListener("click", e => {
             const opener = e.target.closest("[data-open]");
-            if (opener && opener.dataset.open === "planModal" && opener.dataset.mode !== "apply") resetRows();
+            if (!opener || opener.dataset.open !== "planModal") return;
+            if (opener.dataset.mode === "apply" || opener.dataset.mode === "delete") return;
+            if (opener.dataset.mode === "edit" && opener.dataset.activities) {
+                try {
+                    const parsed = JSON.parse(opener.dataset.activities);
+                    resetRows(parsed);
+                    return;
+                } catch { /* fallback to default row */ }
+            }
+            resetRows();
         });
     }
 

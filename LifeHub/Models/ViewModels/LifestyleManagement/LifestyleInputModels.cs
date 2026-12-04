@@ -37,6 +37,7 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
 
     public class SavePlanActivityInput
     {
+        public int Id { get; set; }
         [Required, StringLength(100)] public string Name { get; set; } = "";
         [Required] public TimeOnly Time { get; set; }
         [Range(0, 600)] public int DurationMin { get; set; }

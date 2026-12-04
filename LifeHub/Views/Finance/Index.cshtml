@@ -12,7 +12,14 @@
 
     var expenseCategories = Model.Categories?
         .Where(c => string.Equals(c.Type, "Expense", StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(c => c.Spent)
+        .ThenByDescending(c => c.Limit)
+        .ThenBy(c => c.Name)
         .ToList() ?? new List<LifeHub.Models.ViewModels.FinanceManagement.FinanceCategoryViewModel>();
+    var activeExpenseCategories = expenseCategories
+        .Where(c => c.Spent > 0 || c.Limit > 0)
+        .ToList();
+    var uncategorizedExpense = Math.Max(0m, Model.TotalExpense - expenseCategories.Sum(c => c.Spent));
 
     var monthlyBudget = Model.MonthlyBudgetDetails;
     var hasBudget = monthlyBudget != null && (monthlyBudget.Limit > 0 || monthlyBudget.CategoryBudgets.Any());
@@ -42,6 +49,7 @@
             <select class="finance-select" id="monthFilter" aria-label="Chọn tháng xem lịch sử giao dịch">
                 <option value="all">Tất cả giao dịch</option>
             </select>
+            <a asp-controller="Wallet" asp-action="Index" class="finance-btn">Ví &amp; tài khoản</a>
             <button type="button" class="finance-btn primary" data-open="transactionModal" data-mode="create" data-title="Thêm giao dịch">+ Thêm giao dịch</button>
         </div>
     </header>
@@ -146,12 +154,16 @@
                 <h2>@FinanceFormat.Money(Model.TotalExpense)</h2>
             </div>
 
-            @if (expenseCategories.Any())
+            @if (activeExpenseCategories.Any() || uncategorizedExpense > 0)
             {
                 <div class="category-list">
-                    @foreach (var cat in expenseCategories)
+                    @foreach (var cat in activeExpenseCategories)
                     {
-                        double pct = cat.Limit > 0 ? Math.Min(100, Math.Round((double)(cat.Spent / cat.Limit * 100m))) : 0;
+                        double pct = cat.Limit > 0
+                            ? Math.Min(100, Math.Round((double)(cat.Spent / cat.Limit * 100m)))
+                            : Model.TotalExpense > 0
+                                ? Math.Min(100, Math.Round((double)(cat.Spent / Model.TotalExpense * 100m)))
+                                : 0;
                         <div class="category-item">
                             <div class="category-info">
                                 <span>@cat.Name</span>
@@ -159,22 +171,36 @@
                                 {
                                     <strong>@FinanceFormat.Money(cat.Spent) / @FinanceFormat.Money(cat.Limit) (@W(pct)%)</strong>
                                 }
+                                else if (Model.TotalExpense > 0)
+                                {
+                                    <strong>@FinanceFormat.Money(cat.Spent) (@W(pct)%)</strong>
+                                }
                                 else
                                 {
                                     <strong>@FinanceFormat.Money(cat.Spent)</strong>
                                 }
                             </div>
-                            @if (cat.Limit > 0)
-                            {
-                                <div class="progress-track"><i class="@Bar(pct)" style="width:@W(pct)%"></i></div>
-                            }
+                            <div class="progress-track"><i class="@(cat.Limit > 0 ? Bar(pct) : "")" style="width:@W(pct)%"></i></div>
+                        </div>
+                    }
+                    @if (uncategorizedExpense > 0)
+                    {
+                        double pct = Model.TotalExpense > 0
+                            ? Math.Min(100, Math.Round((double)(uncategorizedExpense / Model.TotalExpense * 100m)))
+                            : 0;
+                        <div class="category-item">
+                            <div class="category-info">
+                                <span>Chưa phân loại</span>
+                                <strong>@FinanceFormat.Money(uncategorizedExpense) (@W(pct)%)</strong>
+                            </div>
+                            <div class="progress-track"><i style="width:@W(pct)%"></i></div>
                         </div>
                     }
                 </div>
             }
             else
             {
-                <div class="finance-empty">Chưa có dữ liệu chi tiêu.</div>
+                <div class="finance-empty">Chưa có dữ liệu chi tiêu trong tháng này.</div>
             }
         </div>
     </div>
@@ -260,12 +286,13 @@
     <!-- LỊCH SỬ GIAO DỊCH (lọc nhanh phía trình duyệt trên các hàng Razor đã render sẵn) -->
     <section class="finance-card finance-block">
         <div class="section-heading">
-            <div><h3>Lịch sử giao dịch</h3><p>Giao dịch trong tháng hiện tại</p></div>
+            <div><h3>Lịch sử giao dịch</h3><p>Các giao dịch trong 6 tháng gần đây</p></div>
             <div class="heading-actions">
                 <select class="finance-select" id="transactionFilter" aria-label="Lọc loại giao dịch">
                     <option value="all" selected>Tất cả giao dịch</option>
                     <option value="income">Khoản thu</option>
                     <option value="expense">Khoản chi</option>
+                    <option value="transfer">Chuyển tiền</option>
                 </select>
                 <a asp-controller="Transaction" asp-action="Index" class="finance-btn">Xem tất cả</a>
                 <button type="button" class="finance-btn primary" data-open="transactionModal" data-mode="create" data-title="Thêm giao dịch">+ Thêm giao dịch</button>
@@ -304,7 +331,7 @@
                                     <button type="button" class="row-btn" data-open="transactionModal" data-mode="detail"
                                             data-name="@t.Name" data-typelabel="@typeLabel" data-amountlabel="@amountLabel"
                                             data-datelabel="@t.Date.ToString("dd/MM/yyyy")" data-categoryname="@t.Category"
-                                            data-walletname="Theo chi tiết giao dịch" data-editable="false" data-deletable="false"
+                                            data-walletname="@(string.IsNullOrWhiteSpace(t.WalletName) ? "Không xác định" : t.WalletName)" data-editable="false" data-deletable="false"
                                             data-readonly="true" data-transfer="@(kind == "transfer" ? "true" : "false")">Xem</button>
                                 </td>
                             </tr>

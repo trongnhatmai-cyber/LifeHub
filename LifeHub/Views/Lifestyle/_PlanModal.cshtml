@@ -91,11 +91,29 @@
                 </footer>
             </form>
         </section>
+
+        @* ---------- CHẾ ĐỘ 3: XÁC NHẬN XÓA KẾ HOẠCH ---------- *@
+        <section data-life-section="delete" hidden>
+            <div class="life-delete-content">
+                <span class="life-delete-icon">!</span>
+                <h3>Xóa kế hoạch sinh hoạt?</h3>
+                <p>Bạn có chắc chắn muốn xóa kế hoạch <strong data-text="name">—</strong>?</p>
+                <p>Toàn bộ hoạt động, lịch sử check-in và các mục lịch đã tạo từ kế hoạch này sẽ bị xóa.</p>
+            </div>
+            <form asp-controller="Lifestyle" asp-action="DeletePlan" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="life-modal-foot">
+                    <button type="button" class="life-btn" data-close>Hủy</button>
+                    <button type="submit" class="life-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
     </div>
 </div>
 
 <template data-row-template>
     <div class="act-edit-row" data-row>
+        <input type="hidden" name="Activities[__i__].Id" value="0" />
         <div class="field"><label for="pa-name-__i__">Tên hoạt động <span class="required">*</span></label><input id="pa-name-__i__" name="Activities[__i__].Name" maxlength="100" required placeholder="Ví dụ: Thức dậy" /></div>
         <div class="field"><label for="pa-time-__i__">Giờ dự kiến <span class="required">*</span></label><input id="pa-time-__i__" name="Activities[__i__].Time" type="time" required /></div>
         <div class="field"><label for="pa-dur-__i__">Thời lượng (phút)</label><input id="pa-dur-__i__" name="Activities[__i__].DurationMin" type="number" min="0" max="600" value="15" /></div>

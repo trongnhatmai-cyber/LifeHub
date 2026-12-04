@@ -1,5 +1,6 @@
 using LifeHub.BusinessLogicLayer.LifestyleManagement;
 using LifeHub.Extensions;
+using LifeHub.Models.ViewModels.LifestyleManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -47,7 +48,7 @@ public sealed class LifestyleController : Controller
     public async Task<IActionResult> Plan(int? id)
     {
         Page("Kế hoạch sinh hoạt", "LifestylePlan");
-        return View(await _lifestyleService.GetPlanPageAsync(id));
+        return View(await _lifestyleService.GetPlanPageAsync(User.GetUserId(), id, Today));
     }
 
     private IActionResult BackToCaller(string fallbackAction)
@@ -84,9 +85,9 @@ public sealed class LifestyleController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveActivity(int? id, string? name, string? category, DateOnly activityDate, int durationMin, string? notes)
+    public async Task<IActionResult> SaveActivity(int? id, string? name, string? category, DateOnly activityDate, int durationMin, string? notes, int? planActivityId)
     {
-        var error = await _lifestyleService.SaveActivityAsync(User.GetUserId(), id, name, category, activityDate, durationMin, notes);
+        var error = await _lifestyleService.SaveActivityAsync(User.GetUserId(), id, name, category, activityDate, durationMin, notes, planActivityId);
         if (error == null)
             TempData["SuccessMessage"] = id is > 0 ? "Đã cập nhật hoạt động thể chất." : "Đã ghi nhận hoạt động thể chất.";
         else
@@ -108,25 +109,76 @@ public sealed class LifestyleController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult SavePlan()
+    public async Task<IActionResult> SavePlan(SavePlanInput input)
     {
-        TempData["ErrorMessage"] = "Cơ sở dữ liệu hiện tại chưa có bảng lưu Kế hoạch sinh hoạt.";
+        var (planId, error) = await _lifestyleService.SavePlanAsync(User.GetUserId(), input);
+        if (error != null)
+        {
+            TempData["ErrorMessage"] = error;
+            return input.Id > 0
+                ? RedirectToAction(nameof(Plan), new { id = input.Id })
+                : RedirectToAction(nameof(Plan));
+        }
+
+        TempData["SuccessMessage"] = input.Id > 0
+            ? "Đã cập nhật kế hoạch sinh hoạt."
+            : "Đã tạo kế hoạch sinh hoạt mới.";
+        return RedirectToAction(nameof(Plan), new { id = planId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApplyPlan(ApplyPlanInput input)
+    {
+        var (created, skipped, error) = await _lifestyleService.ApplyPlanAsync(User.GetUserId(), input);
+        if (error != null)
+        {
+            TempData["ErrorMessage"] = error;
+            return RedirectToAction(nameof(Plan), new { id = input.PlanId });
+        }
+
+        TempData["SuccessMessage"] = created > 0
+            ? (skipped > 0
+                ? $"Đã thêm {created} mục lịch vào Lịch cá nhân (bỏ qua {skipped} mục đã tồn tại)."
+                : $"Đã thêm {created} mục lịch vào Lịch cá nhân.")
+            : "Tất cả mục lịch trong khoảng ngày đã chọn đều đã tồn tại (hoặc không khớp ngày thực hiện).";
+        return RedirectToAction(nameof(Plan), new { id = input.PlanId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TogglePlan(int id)
+    {
+        var (isActive, error) = await _lifestyleService.TogglePlanAsync(User.GetUserId(), id);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = isActive ? "Đã tiếp tục áp dụng kế hoạch." : "Đã tạm dừng kế hoạch.";
+        return RedirectToAction(nameof(Plan), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeletePlan(int id)
+    {
+        var error = await _lifestyleService.DeletePlanAsync(User.GetUserId(), id);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = "Đã xóa kế hoạch sinh hoạt.";
         return RedirectToAction(nameof(Plan));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult ApplyPlan()
+    public async Task<IActionResult> TogglePlanActivity(int planActivityId, DateOnly? date)
     {
-        TempData["ErrorMessage"] = "Cơ sở dữ liệu hiện tại chưa có bảng lưu Kế hoạch sinh hoạt.";
-        return RedirectToAction(nameof(Plan));
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public IActionResult TogglePlan()
-    {
-        TempData["ErrorMessage"] = "Cơ sở dữ liệu hiện tại chưa có bảng lưu Kế hoạch sinh hoạt.";
-        return RedirectToAction(nameof(Plan));
+        var targetDate = date ?? Today;
+        var (completed, error) = await _lifestyleService.TogglePlanActivityAsync(User.GetUserId(), planActivityId, targetDate);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = completed ? "Đã đánh dấu hoàn thành hoạt động." : "Đã bỏ đánh dấu hoàn thành hoạt động.";
+        return BackToCaller(nameof(Index));
     }
 }

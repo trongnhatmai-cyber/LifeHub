@@ -624,16 +624,29 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // Trục dọc luôn là bội của 30 triệu (30tr/20tr/10tr/0, 60tr/40tr/20tr/0...).
-            // Chỉ dùng để quy đổi chiều cao cột, không thay đổi dữ liệu gốc.
+            // Chọn mốc trục dọc linh hoạt (chia hết cho 3) để cả khoản chi nhỏ lẫn lớn đều dễ quan sát.
             const peak = Math.max(...data.flatMap(d => [d.income, d.expense]));
-            const maxValue = Math.max(1, Math.ceil(peak / 30000000)) * 30000000;
+            const unit = peak <= 0 ? 30000000
+                : peak <= 300000 ? 30000
+                : peak <= 3000000 ? 300000
+                : peak <= 30000000 ? 3000000
+                : 30000000;
+            const maxValue = peak <= 0 ? 30000000 : Math.max(1, Math.ceil(peak / unit)) * unit;
+            const formatTick = t => {
+                if (t === 0) return "0";
+                if (t >= 1000000) {
+                    const tr = t / 1000000;
+                    return Number.isInteger(tr) ? `${tr}tr` : `${tr.toFixed(1)}tr`;
+                }
+                if (t >= 1000) return `${Math.round(t / 1000)}k`;
+                return `${Math.round(t)}`;
+            };
             const yLabels = $("chartYLabels");
             if (yLabels) {
                 const ticks = [maxValue, maxValue * 2 / 3, maxValue / 3, 0];
                 yLabels.replaceChildren(...ticks.map(t => {
                     const s = document.createElement("span");
-                    s.textContent = t === 0 ? "0" : `${Math.round(t / 1000000)}tr`;
+                    s.textContent = formatTick(t);
                     return s;
                 }));
             }

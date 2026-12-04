@@ -1,5 +1,6 @@
 using LifeHub.DataAccessLayer;
 using LifeHub.Models.LifestyleManagement;
+using LifeHub.Models.TimeManagement;
 using LifeHub.Models.ViewModels.LifestyleManagement;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,9 @@ public sealed class LifestyleService
         var logs = await LoadLogsAsync(userId, day.AddDays(-35), day);
         var sleep = SleepStats(logs, day, await LastSleepFallbackAsync(userId, logs, day));
         var activity = ActivityStats(logs, day);
-        var scheduled = new List<LifePlan>();
+        var (todayPlans, planOptions) = await LoadDayPlansAsync(userId, day, today);
+        var planScheduled = todayPlans.Sum(p => p.Activities.Count);
+        var planDone = todayPlans.Sum(p => p.Activities.Count(a => a.State == "done"));
         return new LifeOverviewViewModel
         {
             Date = day,
@@ -28,14 +31,14 @@ public sealed class LifestyleService
             LastSleepNote = sleep.LastNote,
             ActivityMinutes = activity.TodayMinutes,
             ActivityNote = activity.TodayMinutes > 0 ? "Đã ghi nhận" : "Chưa ghi nhận",
-            PlanDone = 0,
-            PlanScheduled = 0,
-            TodayPlans = scheduled,
+            PlanDone = planDone,
+            PlanScheduled = planScheduled,
+            TodayPlans = todayPlans,
             Sleep = sleep,
             Activity = activity,
             Recent = logs.Where(l => (l.PhysicalActivityMinutes ?? 0) > 0)
                 .OrderByDescending(l => l.LogDate).Take(5).Select(ActivityItem).ToList(),
-            PlanOptions = new List<LifePlanOption>()
+            PlanOptions = planOptions
         };
     }
 
@@ -74,23 +77,510 @@ public sealed class LifestyleService
             Stats = ActivityStats(logs, today),
             TotalInRange = items.Count,
             Items = items,
-            PlanOptions = new List<LifePlanOption>()
+            PlanOptions = await LoadPlanOptionsAsync(userId)
         };
     }
 
-    /// <summary>
-    /// Kế hoạch chưa có bảng/entitiy trong schema hiện tại. Trả trang rỗng để không hiển thị dữ liệu mẫu.
-    /// </summary>
-    public Task<LifePlanPageViewModel> GetPlanPageAsync(int? selectedId) =>
-        Task.FromResult(new LifePlanPageViewModel
+    public async Task<LifePlanPageViewModel> GetPlanPageAsync(int userId, int? selectedId, DateOnly today)
+    {
+        var plans = await _context.LifestylePlans.AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .Include(p => p.Activities)
+            .OrderByDescending(p => p.IsActive)
+            .ThenByDescending(p => p.UpdatedAt ?? p.CreatedAt)
+            .ToListAsync();
+
+        var activityIds = plans.SelectMany(p => p.Activities).Select(a => a.Id).ToArray();
+        var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var historyStart = today.AddDays(-6);
+        var minDate = weekStart < historyStart ? weekStart : historyStart;
+
+        var completedKeys = activityIds.Length == 0
+            ? new HashSet<(int ActivityId, DateOnly Date)>()
+            : (await _context.LifestylePlanLogs.AsNoTracking()
+                .Where(l => l.UserId == userId && l.IsCompleted && activityIds.Contains(l.PlanActivityId) &&
+                            l.CheckDate >= minDate && l.CheckDate <= today)
+                .Select(l => new { l.PlanActivityId, l.CheckDate })
+                .ToListAsync())
+            .Select(l => (l.PlanActivityId, l.CheckDate))
+            .ToHashSet();
+
+        var nowTime = TimeOnly.FromDateTime(DateTime.Now);
+        var viewPlans = plans.Select(plan =>
         {
-            TotalCount = 0,
-            ActiveCount = 0,
-            PausedCount = 0,
-            ActivityCount = 0,
-            Plans = new List<LifePlan>(),
-            Selected = null
-        });
+            var orderedActivities = plan.Activities
+                .OrderBy(a => a.ScheduledTime)
+                .ThenBy(a => a.SortOrder)
+                .ToList();
+
+            var activityVms = orderedActivities.Select(act =>
+            {
+                var days = ParseDays(act.DaysOfWeek);
+                int weekExpected = 0, weekDone = 0;
+                for (var d = weekStart; d <= today; d = d.AddDays(1))
+                {
+                    if (!IsPlanDateInRange(plan, d) || !days.Contains(d.DayOfWeek)) continue;
+                    weekExpected++;
+                    if (completedKeys.Contains((act.Id, d))) weekDone++;
+                }
+
+                var isDoneToday = completedKeys.Contains((act.Id, today));
+                var state = isDoneToday ? "done"
+                    : act.ScheduledTime < nowTime ? "missed" : "pending";
+
+                return new LifePlanActivity
+                {
+                    Id = act.Id,
+                    PlanId = plan.Id,
+                    PlanName = plan.Name,
+                    Name = act.Name,
+                    Time = act.ScheduledTime,
+                    DurationMin = act.DurationMinutes,
+                    Days = days,
+                    ReminderMin = act.ReminderMinutes,
+                    WeekDone = weekDone,
+                    WeekExpected = weekExpected,
+                    State = state
+                };
+            }).ToList();
+
+            var history = new List<LifePlanHistoryDay>(7);
+            for (var i = 0; i < 7; i++)
+            {
+                var d = historyStart.AddDays(i);
+                var scheduledOnDay = IsPlanDateInRange(plan, d)
+                    ? activityVms.Where(a => a.Days.Contains(d.DayOfWeek)).ToList()
+                    : new List<LifePlanActivity>();
+                var doneOnDay = scheduledOnDay.Count(a => completedKeys.Contains((a.Id, d)));
+                history.Add(new LifePlanHistoryDay
+                {
+                    Label = d.ToString("dd/MM"),
+                    Done = doneOnDay,
+                    Total = scheduledOnDay.Count,
+                    IsToday = d == today
+                });
+            }
+
+            return new LifePlan
+            {
+                Id = plan.Id,
+                Name = plan.Name,
+                Description = plan.Description ?? string.Empty,
+                StartDate = plan.StartDate,
+                EndDate = plan.EndDate,
+                Frequency = NormalizeFrequency(plan.Frequency),
+                FrequencyLabel = FrequencyLabel(plan.Frequency),
+                IsActive = plan.IsActive,
+                Activities = activityVms,
+                History = history
+            };
+        }).ToList();
+
+        var selected = (selectedId.HasValue ? viewPlans.FirstOrDefault(p => p.Id == selectedId.Value) : null)
+            ?? viewPlans.FirstOrDefault();
+
+        return new LifePlanPageViewModel
+        {
+            TotalCount = viewPlans.Count,
+            ActiveCount = viewPlans.Count(p => p.IsActive),
+            PausedCount = viewPlans.Count(p => !p.IsActive),
+            ActivityCount = viewPlans.Sum(p => p.Activities.Count),
+            Plans = viewPlans,
+            Selected = selected
+        };
+    }
+
+    public async Task<(int? PlanId, string? Error)> SavePlanAsync(int userId, SavePlanInput input)
+    {
+        var name = input.Name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+            return (null, "Vui lòng nhập tên kế hoạch sinh hoạt.");
+        if (name.Length > 120)
+            return (null, "Tên kế hoạch không được vượt quá 120 ký tự.");
+
+        var description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
+        if (description != null && description.Length > 255)
+            description = description[..255];
+
+        if (input.StartDate == default)
+            return (null, "Vui lòng chọn ngày bắt đầu hợp lệ.");
+        if (input.EndDate.HasValue && input.EndDate.Value < input.StartDate)
+            return (null, "Ngày kết thúc không được trước ngày bắt đầu.");
+
+        var frequency = NormalizeFrequency(input.Frequency);
+        var rawActivities = input.Activities ?? new List<SavePlanActivityInput>();
+        var validActivities = new List<(int Id, string Name, TimeOnly Time, int Duration, string Days, int Reminder)>();
+
+        foreach (var act in rawActivities)
+        {
+            var actName = act.Name?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(actName)) continue;
+            if (actName.Length > 100)
+                return (null, $"Tên hoạt động \"{actName[..30]}...\" không được vượt quá 100 ký tự.");
+            if (act.DurationMin is < 0 or > 600)
+                return (null, $"Thời lượng hoạt động \"{actName}\" phải từ 0 đến 600 phút.");
+            var reminder = act.ReminderMin is 0 or 5 or 10 or 15 or 30 or 60 ? act.ReminderMin : 0;
+            var days = (act.Days ?? new List<int>())
+                .Where(d => d is >= 0 and <= 6)
+                .Distinct()
+                .ToList();
+            if (days.Count == 0)
+                days = new List<int> { 1, 2, 3, 4, 5, 6, 0 };
+            validActivities.Add((act.Id, actName, act.Time, act.DurationMin, string.Join(',', days), reminder));
+        }
+
+        if (validActivities.Count == 0)
+            return (null, "Vui lòng thêm ít nhất một hoạt động cho kế hoạch.");
+
+        LifestylePlan? plan;
+        if (input.Id > 0)
+        {
+            plan = await _context.LifestylePlans
+                .Include(p => p.Activities)
+                .FirstOrDefaultAsync(p => p.Id == input.Id && p.UserId == userId);
+            if (plan == null)
+                return (null, "Không tìm thấy kế hoạch cần chỉnh sửa.");
+
+            plan.Name = name;
+            plan.Description = description;
+            plan.StartDate = input.StartDate;
+            plan.EndDate = input.EndDate;
+            plan.Frequency = frequency;
+            plan.UpdatedAt = DateTime.Now;
+
+            var existingById = plan.Activities.ToDictionary(a => a.Id);
+            var keptIds = new HashSet<int>();
+            var sortIndex = 0;
+            foreach (var act in validActivities)
+            {
+                if (act.Id > 0 && existingById.TryGetValue(act.Id, out var existing))
+                {
+                    existing.Name = act.Name;
+                    existing.ScheduledTime = act.Time;
+                    existing.DurationMinutes = act.Duration;
+                    existing.DaysOfWeek = act.Days;
+                    existing.ReminderMinutes = act.Reminder;
+                    existing.SortOrder = sortIndex++;
+                    keptIds.Add(act.Id);
+                }
+                else
+                {
+                    plan.Activities.Add(new LifestylePlanActivity
+                    {
+                        Name = act.Name,
+                        ScheduledTime = act.Time,
+                        DurationMinutes = act.Duration,
+                        DaysOfWeek = act.Days,
+                        ReminderMinutes = act.Reminder,
+                        SortOrder = sortIndex++
+                    });
+                }
+            }
+
+            var removed = plan.Activities.Where(a => a.Id > 0 && !keptIds.Contains(a.Id)).ToList();
+            if (removed.Count > 0)
+                _context.LifestylePlanActivities.RemoveRange(removed);
+        }
+        else
+        {
+            plan = new LifestylePlan
+            {
+                UserId = userId,
+                Name = name,
+                Description = description,
+                StartDate = input.StartDate,
+                EndDate = input.EndDate,
+                Frequency = frequency,
+                IsActive = true,
+                CreatedAt = DateTime.Now
+            };
+            _context.LifestylePlans.Add(plan);
+
+            var sort = 0;
+            foreach (var act in validActivities)
+            {
+                plan.Activities.Add(new LifestylePlanActivity
+                {
+                    Name = act.Name,
+                    ScheduledTime = act.Time,
+                    DurationMinutes = act.Duration,
+                    DaysOfWeek = act.Days,
+                    ReminderMinutes = act.Reminder,
+                    SortOrder = sort++
+                });
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        return (plan.Id, null);
+    }
+
+    public async Task<(bool IsActive, string? Error)> TogglePlanAsync(int userId, int id)
+    {
+        var plan = await _context.LifestylePlans.FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId);
+        if (plan == null)
+            return (false, "Không tìm thấy kế hoạch sinh hoạt.");
+
+        plan.IsActive = !plan.IsActive;
+        plan.UpdatedAt = DateTime.Now;
+        await _context.SaveChangesAsync();
+        return (plan.IsActive, null);
+    }
+
+    public async Task<string?> DeletePlanAsync(int userId, int id)
+    {
+        var plan = await _context.LifestylePlans
+            .Include(p => p.Activities)
+            .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId);
+        if (plan == null)
+            return "Không tìm thấy kế hoạch sinh hoạt cần xóa.";
+
+        var activityIds = plan.Activities.Select(a => a.Id).ToArray();
+        if (activityIds.Length > 0)
+        {
+            var linkedEvents = await _context.Events
+                .Where(e => e.UserId == userId && e.SourceType == "lifestyle_plan" &&
+                            e.SourceId.HasValue && activityIds.Contains(e.SourceId.Value))
+                .ToListAsync();
+            if (linkedEvents.Count > 0)
+                _context.Events.RemoveRange(linkedEvents);
+        }
+
+        _context.LifestylePlans.Remove(plan);
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<(int Created, int Skipped, string? Error)> ApplyPlanAsync(int userId, ApplyPlanInput input)
+    {
+        if (input.FromDate == default || input.ToDate == default)
+            return (0, 0, "Vui lòng chọn khoảng ngày áp dụng hợp lệ.");
+        if (input.ToDate < input.FromDate)
+            return (0, 0, "Ngày kết thúc không được trước ngày bắt đầu.");
+        if (input.ToDate.DayNumber - input.FromDate.DayNumber > 90)
+            return (0, 0, "Mỗi lần áp dụng tối đa 90 ngày.");
+
+        var plan = await _context.LifestylePlans.AsNoTracking()
+            .Include(p => p.Activities)
+            .FirstOrDefaultAsync(p => p.Id == input.PlanId && p.UserId == userId);
+        if (plan == null)
+            return (0, 0, "Không tìm thấy kế hoạch sinh hoạt.");
+        if (!plan.IsActive)
+            return (0, 0, "Kế hoạch đang tạm dừng. Hãy tiếp tục kế hoạch trước khi áp dụng vào lịch.");
+        if (plan.Activities.Count == 0)
+            return (0, 0, "Kế hoạch chưa có hoạt động nào để áp dụng vào lịch.");
+
+        var activityIds = plan.Activities.Select(a => a.Id).ToArray();
+        var rangeStartDt = input.FromDate.ToDateTime(TimeOnly.MinValue);
+        var rangeEndDt = input.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+
+        var existingKeys = (await _context.Events.AsNoTracking()
+            .Where(e => e.UserId == userId && e.SourceType == "lifestyle_plan" &&
+                        e.SourceId.HasValue && activityIds.Contains(e.SourceId.Value) &&
+                        e.StartTime >= rangeStartDt && e.StartTime < rangeEndDt)
+            .Select(e => new { SourceId = e.SourceId!.Value, e.StartTime })
+            .ToListAsync())
+            .Select(e => (e.SourceId, e.StartTime))
+            .ToHashSet();
+
+        int created = 0, skipped = 0;
+        var now = DateTime.Now;
+
+        for (var d = input.FromDate; d <= input.ToDate; d = d.AddDays(1))
+        {
+            if (!IsPlanDateInRange(plan, d)) continue;
+            foreach (var act in plan.Activities)
+            {
+                var days = ParseDays(act.DaysOfWeek);
+                if (!days.Contains(d.DayOfWeek)) continue;
+
+                var startTime = d.ToDateTime(act.ScheduledTime);
+                if (existingKeys.Contains((act.Id, startTime)))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                _context.Events.Add(new Event
+                {
+                    UserId = userId,
+                    Title = act.Name,
+                    Description = $"Kế hoạch sinh hoạt: {plan.Name}" + (act.DurationMinutes > 0 ? $" ({LifeFmt.Duration(act.DurationMinutes)})" : ""),
+                    EventType = "life",
+                    StartTime = startTime,
+                    EndTime = d,
+                    IsAllDay = false,
+                    Color = "#059669",
+                    SourceType = "lifestyle_plan",
+                    SourceId = act.Id,
+                    CreatedAt = now
+                });
+                existingKeys.Add((act.Id, startTime));
+                created++;
+            }
+        }
+
+        if (created > 0)
+            await _context.SaveChangesAsync();
+
+        return (created, skipped, null);
+    }
+
+    public async Task<(bool Completed, string? Error)> TogglePlanActivityAsync(int userId, int planActivityId, DateOnly date)
+    {
+        var exists = await _context.LifestylePlanActivities.AsNoTracking()
+            .AnyAsync(a => a.Id == planActivityId && a.Plan != null && a.Plan.UserId == userId);
+        if (!exists)
+            return (false, "Không tìm thấy hoạt động trong kế hoạch.");
+
+        var existing = await _context.LifestylePlanLogs
+            .FirstOrDefaultAsync(l => l.PlanActivityId == planActivityId && l.UserId == userId && l.CheckDate == date);
+
+        bool completed;
+        if (existing != null)
+        {
+            _context.LifestylePlanLogs.Remove(existing);
+            completed = false;
+        }
+        else
+        {
+            _context.LifestylePlanLogs.Add(new LifestylePlanLog
+            {
+                PlanActivityId = planActivityId,
+                UserId = userId,
+                CheckDate = date,
+                IsCompleted = true,
+                CompletedAt = DateTime.Now
+            });
+            completed = true;
+        }
+
+        await _context.SaveChangesAsync();
+        return (completed, null);
+    }
+
+    private async Task<(List<LifePlan> TodayPlans, List<LifePlanOption> Options)> LoadDayPlansAsync(
+        int userId, DateOnly day, DateOnly today)
+    {
+        var activePlans = await _context.LifestylePlans.AsNoTracking()
+            .Where(p => p.UserId == userId && p.IsActive)
+            .Include(p => p.Activities)
+            .OrderBy(p => p.Name)
+            .ToListAsync();
+
+        var options = activePlans
+            .SelectMany(p => p.Activities.OrderBy(a => a.ScheduledTime).Select(a => new LifePlanOption
+            {
+                Id = a.Id,
+                Text = $"{p.Name} · {a.ScheduledTime:HH:mm} {a.Name}"
+            }))
+            .ToList();
+
+        var activityIds = activePlans.SelectMany(p => p.Activities).Select(a => a.Id).ToArray();
+        var doneSet = activityIds.Length == 0
+            ? new HashSet<int>()
+            : (await _context.LifestylePlanLogs.AsNoTracking()
+                .Where(l => l.UserId == userId && l.IsCompleted && l.CheckDate == day && activityIds.Contains(l.PlanActivityId))
+                .Select(l => l.PlanActivityId)
+                .ToListAsync())
+            .ToHashSet();
+
+        var nowTime = TimeOnly.FromDateTime(DateTime.Now);
+        var todayPlans = new List<LifePlan>();
+
+        foreach (var plan in activePlans)
+        {
+            if (!IsPlanDateInRange(plan, day)) continue;
+            var dayActivities = plan.Activities
+                .Where(a => ParseDays(a.DaysOfWeek).Contains(day.DayOfWeek))
+                .OrderBy(a => a.ScheduledTime)
+                .ThenBy(a => a.SortOrder)
+                .Select(a =>
+                {
+                    var isDone = doneSet.Contains(a.Id);
+                    var state = isDone ? "done"
+                        : day < today || (day == today && a.ScheduledTime < nowTime) ? "missed" : "pending";
+                    return new LifePlanActivity
+                    {
+                        Id = a.Id,
+                        PlanId = plan.Id,
+                        PlanName = plan.Name,
+                        Name = a.Name,
+                        Time = a.ScheduledTime,
+                        DurationMin = a.DurationMinutes,
+                        Days = ParseDays(a.DaysOfWeek),
+                        ReminderMin = a.ReminderMinutes,
+                        State = state
+                    };
+                })
+                .ToList();
+
+            if (dayActivities.Count == 0) continue;
+
+            todayPlans.Add(new LifePlan
+            {
+                Id = plan.Id,
+                Name = plan.Name,
+                Description = plan.Description ?? string.Empty,
+                StartDate = plan.StartDate,
+                EndDate = plan.EndDate,
+                Frequency = NormalizeFrequency(plan.Frequency),
+                FrequencyLabel = FrequencyLabel(plan.Frequency),
+                IsActive = plan.IsActive,
+                Activities = dayActivities
+            });
+        }
+
+        return (todayPlans, options);
+    }
+
+    private async Task<List<LifePlanOption>> LoadPlanOptionsAsync(int userId)
+    {
+        var activePlans = await _context.LifestylePlans.AsNoTracking()
+            .Where(p => p.UserId == userId && p.IsActive)
+            .Include(p => p.Activities)
+            .OrderBy(p => p.Name)
+            .ToListAsync();
+
+        return activePlans
+            .SelectMany(p => p.Activities.OrderBy(a => a.ScheduledTime).Select(a => new LifePlanOption
+            {
+                Id = a.Id,
+                Text = $"{p.Name} · {a.ScheduledTime:HH:mm} {a.Name}"
+            }))
+            .ToList();
+    }
+
+    private static bool IsPlanDateInRange(LifestylePlan plan, DateOnly date) =>
+        date >= plan.StartDate && (!plan.EndDate.HasValue || date <= plan.EndDate.Value);
+
+    private static string NormalizeFrequency(string? frequency) =>
+        (frequency ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "weekly" => "weekly",
+            "custom" => "custom",
+            _ => "daily"
+        };
+
+    private static string FrequencyLabel(string? frequency) => NormalizeFrequency(frequency) switch
+    {
+        "weekly" => "Hằng tuần",
+        "custom" => "Tùy chỉnh",
+        _ => "Hằng ngày"
+    };
+
+    private static List<DayOfWeek> ParseDays(string? csv)
+    {
+        if (string.IsNullOrWhiteSpace(csv))
+            return Enum.GetValues<DayOfWeek>().ToList();
+        var list = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s, out var v) && v is >= 0 and <= 6 ? (DayOfWeek?)v : null)
+            .Where(d => d.HasValue)
+            .Select(d => d!.Value)
+            .Distinct()
+            .ToList();
+        return list.Count > 0 ? list : Enum.GetValues<DayOfWeek>().ToList();
+    }
 
     private Task<List<LifestyleLog>> LoadLogsAsync(int userId, DateOnly from, DateOnly to) =>
         _context.LifestyleLogs.AsNoTracking()
@@ -327,7 +817,8 @@ public sealed class LifestyleService
         string? category,
         DateOnly activityDate,
         int durationMin,
-        string? notes)
+        string? notes,
+        int? planActivityId = null)
     {
         var trimmed = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmed))
@@ -348,7 +839,7 @@ public sealed class LifestyleService
         }
         else
         {
-            log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.UserId == userId && l.LogDate == activityDate && !l.PhysicalActivityMinutes.HasValue);
+            log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.UserId == userId && l.LogDate == activityDate);
         }
 
         if (log == null)
@@ -361,6 +852,28 @@ public sealed class LifestyleService
         log.ActivityType = trimmed;
         log.PhysicalActivityMinutes = durationMin;
         log.Notes = cleanNotes;
+
+        if (planActivityId.HasValue && planActivityId.Value > 0)
+        {
+            var ownsPlanActivity = await _context.LifestylePlanActivities.AsNoTracking()
+                .AnyAsync(a => a.Id == planActivityId.Value && a.Plan != null && a.Plan.UserId == userId);
+            if (ownsPlanActivity)
+            {
+                var alreadyLogged = await _context.LifestylePlanLogs
+                    .AnyAsync(l => l.PlanActivityId == planActivityId.Value && l.UserId == userId && l.CheckDate == activityDate);
+                if (!alreadyLogged)
+                {
+                    _context.LifestylePlanLogs.Add(new LifestylePlanLog
+                    {
+                        PlanActivityId = planActivityId.Value,
+                        UserId = userId,
+                        CheckDate = activityDate,
+                        IsCompleted = true,
+                        CompletedAt = DateTime.Now
+                    });
+                }
+            }
+        }
 
         await _context.SaveChangesAsync();
         return null;

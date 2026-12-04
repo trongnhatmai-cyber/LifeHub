@@ -241,6 +241,7 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         public string Description { get; set; } = "";
         public DateOnly StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
+        public string Frequency { get; set; } = "daily";
         public string FrequencyLabel { get; set; } = "Hằng ngày";
         public bool IsActive { get; set; } = true;
         public List<LifePlanActivity> Activities { get; set; } = new();
