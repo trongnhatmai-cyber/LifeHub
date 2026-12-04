@@ -72,9 +72,10 @@
                         <button type="button" class="row-btn" data-open="habitModal" data-mode="edit" data-title="Chỉnh sửa thói quen"
                                 data-id="@h.Id" data-habittitle="@h.Title" data-frequency="@h.Frequency" data-targetperperiod="@h.TargetPerPeriod"
                                 data-remindertime="@h.ReminderTime" data-colorcode="@h.Color" data-goalid="@h.GoalId" data-active="@(h.Active ? "true" : "false")">Sửa</button>
-                        <form method="post" data-simulate>
+                        <form asp-controller="Habit" asp-action="SetHabitActive" method="post">
                             <input type="hidden" name="Id" value="@h.Id" />
                             <input type="hidden" name="Active" value="@(h.Active ? "false" : "true")" />
+                            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
                             <button type="submit" class="row-btn">@(h.Active ? "Tạm dừng" : "Bật lại")</button>
                         </form>
                         <a class="row-btn" asp-action="HabitStatistics" title="Xem lịch sử và thống kê">Lịch sử</a>

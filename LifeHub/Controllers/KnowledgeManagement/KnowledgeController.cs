@@ -1,7 +1,6 @@
 using LifeHub.BusinessLogicLayer.KnowledgeManagement;
 using LifeHub.Models.ViewModels.KnowledgeManagement;
 using LifeHub.Extensions;
-using LifeHub.Models.ViewModels.KnowledgeManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -3,12 +3,12 @@
 @{
     Layout = "_Layout";
     // Dữ liệu cho modal xem chi tiết (study.js mục 9): JSON gắn vào data-detail.
-    string D(string title, (string, string)[] rows, (string, string)[] links = null) =>
+    string D(string title, (string, string)[] rows, (string, string?)[]? links = null) =>
         System.Text.Json.JsonSerializer.Serialize(new
         {
             title,
             rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
-            links = (links ?? Array.Empty<(string, string)>()).Select(l => new[] { l.Item1, l.Item2 })
+            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 })
         });
 
     ViewData["Title"] = "Thời khóa biểu";

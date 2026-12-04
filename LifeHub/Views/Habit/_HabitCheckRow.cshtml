@@ -23,11 +23,12 @@
             <button type="button" class="row-btn" data-open="checkinModal" data-mode="create" data-habitid="@Model.Id" data-checkdate="@Model.DateKey"
                     data-countvalue="@(Model.CountOnDate > 0 ? Model.CountOnDate : 1)" data-note="@Model.NoteOnDate" data-name="@Model.Title" data-datelabel="@dateLabel">Ghi chú</button>
         }
-        <form method="post" data-simulate>
+        <form asp-controller="Habit" asp-action="ToggleCheckIn" method="post">
             <input type="hidden" name="HabitId" value="@Model.Id" />
             <input type="hidden" name="CheckDate" value="@Model.DateKey" />
-            <input type="hidden" name="IsCompleted" value="@(Model.DoneOnDate ? "false" : "true")" />
-            <button type="submit" class="check-btn @(Model.DoneOnDate ? "done" : "")" aria-pressed="@(Model.DoneOnDate ? "true" : "false")">@(Model.DoneOnDate ? "✓ Đã check-in" : Model.TargetPerPeriod > 1 && Model.Frequency == "daily" ? "+1" : "Check-in")</button>
+            <input type="hidden" name="IsCompleted" value="@(Model.State == "done" ? "false" : "true")" />
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+            <button type="submit" class="check-btn @(Model.State == "done" ? "done" : "")" aria-pressed="@(Model.State == "done" ? "true" : "false")">@(Model.State == "done" ? "✓ Đã đủ mục tiêu" : Model.CountOnDate > 0 || Model.TargetPerPeriod > 1 && Model.Frequency == "daily" ? "+1" : "Check-in")</button>
         </form>
     </div>
 </article>

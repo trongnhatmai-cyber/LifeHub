@@ -21,6 +21,7 @@
                 <div class="field full">
                     <label for="cSemester">Học kỳ</label>
                     <select id="cSemester" name="SemesterId">
+                        <option value="">Chưa gắn học kỳ</option>
                         @foreach (var sem in Model) { <option value="@sem.Id" selected="@sem.IsCurrent">@sem.Name</option> }
                     </select>
                 </div>

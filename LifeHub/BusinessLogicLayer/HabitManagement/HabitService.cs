@@ -30,7 +30,8 @@ public sealed class HabitService
             TopStreaks = cards.Where(c => c.CurrentStreak > 0).OrderByDescending(c => c.CurrentStreak).Take(4).ToList(),
             Attention = cards.Where(c => c.State != "done" && c.CurrentStreak > 0)
                 .OrderByDescending(c => c.CurrentStreak).Take(4).ToList(),
-            Heatmap = Heatmap(data, today, 30)
+            Heatmap = Heatmap(data, today, 30),
+            Goals = data.GoalOptions
         };
     }
 
@@ -210,6 +211,157 @@ public sealed class HabitService
         public List<HabitGoalOption> GoalOptions { get; init; } = new();
     }
 
+    public async Task<string?> SaveAsync(int userId, SaveHabitInput input)
+    {
+        input.Title = input.Title?.Trim() ?? string.Empty;
+        if (input.Frequency is not (HabitFrequency.Daily or HabitFrequency.Weekly or HabitFrequency.Monthly))
+            return "Vui lòng chọn tần suất hằng ngày, hằng tuần hoặc hằng tháng.";
+        var frequency = HabitFrequency.Normalize(input.Frequency);
+        if (input.Title.Length is < 1 or > 150) return "Vui lòng nhập tên thói quen (tối đa 150 ký tự).";
+        if (input.TargetPerPeriod is < 1 or > 31) return "Mục tiêu mỗi kỳ phải từ 1 đến 31 lần.";
+        if (input.ColorCode is not { Length: 7 } || input.ColorCode[0] != '#' || !input.ColorCode.Skip(1).All(Uri.IsHexDigit))
+            return "Màu hiển thị không hợp lệ.";
+        if (input.GoalId.HasValue && !await _context.Goals.AnyAsync(g => g.Id == input.GoalId && g.UserId == userId))
+            return "Mục tiêu đã chọn không tồn tại hoặc không thuộc tài khoản của bạn.";
+
+        Habit? habit;
+        if (input.Id > 0)
+        {
+            habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == input.Id && h.UserId == userId);
+            if (habit == null) return "Không tìm thấy thói quen cần cập nhật.";
+        }
+        else
+        {
+            habit = new Habit { UserId = userId, CreatedAt = DateTime.Now };
+            _context.Habits.Add(habit);
+        }
+
+        habit.Title = input.Title;
+        habit.Frequency = frequency;
+        habit.TargetPerPeriod = input.TargetPerPeriod;
+        habit.ReminderTime = input.ReminderTime;
+        habit.ColorCode = input.ColorCode;
+        habit.GoalId = input.GoalId;
+        habit.Active = input.Active;
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> SetActiveAsync(int userId, int id, bool active)
+    {
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == id && h.UserId == userId);
+        if (habit == null) return "Không tìm thấy thói quen.";
+        habit.Active = active;
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> DeleteAsync(int userId, int id)
+    {
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == id && h.UserId == userId);
+        if (habit == null) return "Không tìm thấy thói quen.";
+        var logs = await _context.HabitLogs.Where(l => l.HabitId == id).ToListAsync();
+        _context.HabitLogs.RemoveRange(logs);
+        _context.Habits.Remove(habit);
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> ToggleCheckInAsync(int userId, HabitCheckInInput input, DateOnly today)
+    {
+        if (input.CheckDate == default || input.CheckDate > today) return "Không thể check-in cho ngày trong tương lai.";
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == input.HabitId && h.UserId == userId && h.Active);
+        if (habit == null) return "Thói quen không tồn tại, đã tạm dừng hoặc không thuộc tài khoản của bạn.";
+        if (input.CheckDate < DateOnly.FromDateTime(habit.CreatedAt)) return "Ngày check-in phải sau ngày tạo thói quen.";
+
+        var log = await _context.HabitLogs.FirstOrDefaultAsync(l => l.HabitId == habit.Id && l.CheckDate == input.CheckDate);
+        if (!input.IsCompleted)
+        {
+            if (log != null) _context.HabitLogs.Remove(log);
+        }
+        else if (log == null)
+        {
+            _context.HabitLogs.Add(new HabitLog { HabitId = habit.Id, CheckDate = input.CheckDate, IsCompleted = true, CountValue = 1 });
+        }
+        else if (log.CountValue < habit.TargetPerPeriod)
+        {
+            log.IsCompleted = true;
+            log.CountValue++;
+        }
+        else
+        {
+            _context.HabitLogs.Remove(log);
+        }
+
+        await RecalculateStreakAsync(habit);
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> SaveCheckInAsync(int userId, HabitCheckInInput input, DateOnly today)
+    {
+        if (!ModelStateLikeValid(input)) return "Giá trị check-in phải từ 1 đến 1000 và ghi chú tối đa 200 ký tự.";
+        if (input.CheckDate == default || input.CheckDate > today) return "Không thể check-in cho ngày trong tương lai.";
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == input.HabitId && h.UserId == userId && h.Active);
+        if (habit == null) return "Thói quen không tồn tại, đã tạm dừng hoặc không thuộc tài khoản của bạn.";
+        if (input.CheckDate < DateOnly.FromDateTime(habit.CreatedAt)) return "Ngày check-in phải sau ngày tạo thói quen.";
+
+        var log = await _context.HabitLogs.FirstOrDefaultAsync(l => l.HabitId == habit.Id && l.CheckDate == input.CheckDate);
+        if (log == null)
+        {
+            log = new HabitLog { HabitId = habit.Id, CheckDate = input.CheckDate };
+            _context.HabitLogs.Add(log);
+        }
+        log.IsCompleted = true;
+        log.CountValue = input.CountValue;
+        log.Note = input.Note?.Trim();
+        await RecalculateStreakAsync(habit);
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    private async Task RecalculateStreakAsync(Habit habit)
+    {
+        var completed = await _context.HabitLogs.AsNoTracking()
+            .Where(l => l.HabitId == habit.Id && l.IsCompleted)
+            .OrderByDescending(l => l.CheckDate)
+            .ToListAsync();
+        var frequency = HabitFrequency.Normalize(habit.Frequency);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var countByPeriod = completed.GroupBy(l => PeriodKey(l.CheckDate, frequency))
+            .ToDictionary(g => g.Key, g => g.Sum(l => Math.Max(1, l.CountValue)));
+        var period = PeriodKey(today, frequency);
+        var previous = PreviousPeriod(period, frequency);
+        if (!countByPeriod.TryGetValue(period, out var currentDone) || currentDone < habit.TargetPerPeriod)
+            period = previous;
+
+        var streak = 0;
+        while (countByPeriod.TryGetValue(period, out var done) && done >= habit.TargetPerPeriod)
+        {
+            streak++;
+            period = PreviousPeriod(period, frequency);
+        }
+        habit.CurrentStreak = streak;
+        habit.LongestStreak = Math.Max(habit.LongestStreak, streak);
+    }
+
+    private static int PeriodKey(DateOnly date, string frequency) => frequency switch
+    {
+        HabitFrequency.Weekly => date.AddDays(-(((int)date.DayOfWeek + 6) % 7)).DayNumber,
+        HabitFrequency.Monthly => date.Year * 100 + date.Month,
+        _ => date.DayNumber
+    };
+
+    private static int PreviousPeriod(int period, string frequency) => frequency switch
+    {
+        HabitFrequency.Weekly => period - 7,
+        HabitFrequency.Monthly => period % 100 == 1 ? (period / 100 - 1) * 100 + 12 : period - 1,
+        _ => period - 1
+    };
+
+    private static bool ModelStateLikeValid(HabitCheckInInput input) =>
+        input.CountValue is >= 1 and <= 1000 && (input.Note?.Length ?? 0) <= 200;
+
     private async Task<HabitData> LoadAsync(int userId, DateOnly today, int days, bool includePaused)
     {
         var from = today.AddDays(-(days - 1));
@@ -245,9 +397,7 @@ public sealed class HabitService
                                          l.CheckDate >= windowFrom && l.CheckDate <= day)
             .Sum(l => Math.Max(1, l.CountValue));
         var target = Math.Max(1, habit.TargetPerPeriod);
-        var state = key == HabitFrequency.Daily
-            ? period >= target ? "done" : period > 0 ? "partial" : "todo"
-            : log != null ? "done" : period > 0 && period < target ? "partial" : "todo";
+        var state = period >= target ? "done" : period > 0 ? "partial" : "todo";
         return new HabitCardItem
         {
             PeriodDone = period,

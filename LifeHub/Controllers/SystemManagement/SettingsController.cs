@@ -163,6 +163,7 @@ namespace LifeHub.Controllers
                 Email = user.Email,
                 PhoneNumber = user.PhoneNumber,
                 EmailVerified = user.EmailVerified,
+                GoogleLinked = !string.IsNullOrWhiteSpace(user.GoogleSubject),
                 RoleLabel = user.Role == UserRole.Admin ? "Quản trị viên" : "Người dùng",
                 CreatedAt = user.CreatedAt,
                 LastLoginAt = user.LastLoginAt,

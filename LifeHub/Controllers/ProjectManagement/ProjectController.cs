@@ -174,8 +174,36 @@ namespace LifeHub.Controllers
         {var uid=User.GetUserId();if(!CanEdit(projectId,uid))return NotFound();var task=_context.Tasks.FirstOrDefault(t=>t.Id==taskId&&t.ProjectId==projectId);if(task==null)return NotFound();var manager=IsManager(projectId,uid);if(!manager&&(task.AssignedTo.HasValue&&task.AssignedTo!=uid||task.Status=="done"||status=="done"))return Forbid();if(status is not ("todo" or "in_progress" or "review" or "done")||reason?.Length>500)return BadRequest();if(!string.IsNullOrWhiteSpace(reason))_context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment{TaskId=taskId,UserId=uid,Content=reason.Trim(),CreatedAt=DateTime.Now});task.Status=status;task.CompletedAt=status=="done"?DateTime.Now:null;task.UpdatedAt=DateTime.Now;AddActivity(projectId,uid,string.IsNullOrWhiteSpace(reason)?"task_status":"task_rework",$"Đã cập nhật trạng thái nhiệm vụ #{taskId}: {status}","task",taskId);_context.SaveChanges();return RedirectToAction(nameof(Details),"Project",new{id=projectId},openTask.HasValue?$"task-{openTask}":null);}
 
         [HttpPost]
-        public IActionResult AddTaskComment(int projectId,int taskId,string content)
-        {var uid=User.GetUserId();if(!CanEdit(projectId,uid))return NotFound();content=content?.Trim()??"";if(content.Length is <1 or >1000)return BadRequest();var task=_context.Tasks.FirstOrDefault(t=>t.Id==taskId&&t.ProjectId==projectId);if(task==null)return NotFound();_context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment{TaskId=taskId,UserId=uid,Content=content,CreatedAt=DateTime.Now});AddActivity(projectId,uid,"task_comment",$"Đã bình luận trong nhiệm vụ #{taskId}.","task",taskId);_context.SaveChanges();return RedirectToAction(nameof(Details),new{id=projectId});}
+        public IActionResult AddTaskComment(int projectId, int taskId, string? content)
+        {
+            var userId = User.GetUserId();
+            if (!CanEdit(projectId, userId)) return NotFound();
+            var task = _context.Tasks.FirstOrDefault(t => t.Id == taskId && t.ProjectId == projectId);
+            if (task == null) return NotFound();
+
+            content = content?.Trim();
+            if (string.IsNullOrWhiteSpace(content) || content.Length > 500)
+            {
+                if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                    return BadRequest("Bình luận cần có nội dung và không vượt quá 500 ký tự.");
+                TempData["ProjectMessage"] = "Bình luận cần có nội dung và không vượt quá 500 ký tự.";
+                TempData["ProjectMessageType"] = "error";
+                return Redirect($"{Url.Action(nameof(Details), new { id = projectId })}#task-{taskId}");
+            }
+
+            _context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment
+            {
+                TaskId = taskId, UserId = userId, Content = content, CreatedAt = DateTime.Now
+            });
+            AddActivity(projectId, userId, "task_comment", $"Đã bình luận trong nhiệm vụ #{taskId}.", "task", taskId);
+            _context.SaveChanges();
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return Ok(new { message = "Đã thêm bình luận." });
+            TempData["ProjectMessage"] = "Đã thêm bình luận.";
+            TempData["ProjectMessageType"] = "success";
+            return Redirect($"{Url.Action(nameof(Details), new { id = projectId })}#task-{taskId}");
+        }
 
         [HttpPost]
         public IActionResult AssignTask(int projectId, int taskId, int? assigneeId, int? openTask)

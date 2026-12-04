@@ -1,7 +1,7 @@
 /* =====================================================================
    LIFEHUB - HABIT MANAGEMENT  |  wwwroot/js/habit.js
    Chép từ study.js: JS chỉ xử lý tương tác giao diện, KHÔNG tính tiến độ hay đếm dữ liệu (việc của C#).
-   Form thêm / sửa / xóa hiện CHỈ MÔ PHỎNG (data-simulate), chưa có action POST.
+   Các biểu mẫu gửi dữ liệu đến HabitController; JavaScript chỉ hỗ trợ tương tác và kiểm tra nhanh.
 
    QUY ƯỚC HTML
    - Nút mở modal:  data-open="<id modal>" data-mode="create|edit|delete" data-title="Tiêu đề modal"
@@ -97,46 +97,32 @@ document.addEventListener("DOMContentLoaded", () => {
         if (e.key === "Escape") document.querySelectorAll(".habit-modal:not([hidden])").forEach(closeModal);
     });
 
-    // 3. GỬI FORM (MÔ PHỎNG, CHƯA LƯU DỮ LIỆU)
-    // BACK-END: khi có action POST, bỏ data-simulate khỏi form để gửi thật. Khối này không còn tác dụng.
-    function toast(message) {
-        let stack = page.querySelector(".habit-toast-stack");
-        if (!stack) { stack = document.createElement("div"); stack.className = "habit-toast-stack"; page.appendChild(stack); }
-        const el = document.createElement("div");
-        el.className = "habit-toast"; el.setAttribute("role", "status"); el.textContent = message;
-        stack.appendChild(el);
-        setTimeout(() => el.remove(), 3800);
-    }
+    // 3. Kiểm tra nhanh phía trình duyệt; controller vẫn kiểm tra lại trước khi lưu.
     document.addEventListener("submit", e => {
         const form = e.target;
-        if (!form.hasAttribute || !form.hasAttribute("data-simulate")) return;
-        e.preventDefault();
+        if (!form.matches || !form.matches("[data-validate]")) return;
         let box = form.querySelector(".form-error");
         clearInvalid(form);
-        if (form.matches("[data-validate]")) {
-            if (!box) {
-                box = document.createElement("p");
-                box.className = "form-error"; box.setAttribute("role", "alert"); box.hidden = true;
-                form.insertBefore(box, form.querySelector(".habit-modal-foot"));
-            }
-            if (!form.checkValidity()) {
-                const bad = Array.from(form.elements).filter(el => el.willValidate && !el.checkValidity());
-                const names = bad.map(el => {
-                    const field = el.closest(".field");
-                    if (field) field.classList.add("invalid");
-                    const label = field && field.querySelector("label");
-                    return label ? label.textContent.replace("*", "").trim() : el.name;
-                });
-                box.textContent = "Chưa nhập đúng: " + names.join(", ") + ".";
-                box.hidden = false;
-                if (bad[0]) bad[0].focus();
-                return;
-            }
-            box.hidden = true;
+        if (!box) {
+            box = document.createElement("p");
+            box.className = "form-error"; box.setAttribute("role", "alert"); box.hidden = true;
+            form.insertBefore(box, form.querySelector(".habit-modal-foot"));
         }
-        const modal = form.closest(".habit-modal");
-        if (modal) closeModal(modal);
-        toast("Bản mô phỏng giao diện: dữ liệu chưa được lưu.");
+        if (!form.checkValidity()) {
+            e.preventDefault();
+            const invalid = Array.from(form.elements).filter(el => el.willValidate && !el.checkValidity());
+            const names = invalid.map(el => {
+                const field = el.closest(".field");
+                if (field) field.classList.add("invalid");
+                const label = field && field.querySelector("label");
+                return label ? label.textContent.replace("*", "").trim() : el.name;
+            });
+            box.textContent = "Chưa nhập đúng: " + names.join(", ") + ".";
+            box.hidden = false;
+            if (invalid[0]) invalid[0].focus();
+            return;
+        }
+        box.hidden = true;
     });
 
     // 4. FORM LỌC GET tự gửi khi đổi lựa chọn

@@ -89,7 +89,8 @@ public sealed class DbLoggerProvider : ILoggerProvider
             }
         }
 
-        private static string? Cut(string? s, int max) => s == null ? null : s.Length <= max ? s : s[..max];
+        private static string Cut(string? s, int max) =>
+            string.IsNullOrEmpty(s) ? string.Empty : s.Length <= max ? s : s[..max];
     }
 }
 

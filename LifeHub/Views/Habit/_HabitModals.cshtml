@@ -1,7 +1,5 @@
 @model List<LifeHub.Models.ViewModels.HabitManagement.HabitGoalOption>
-@* Hộp thoại dùng chung: thêm/sửa thói quen (#habitModal), ghi chú check-in (#checkinModal), xác nhận xóa (#deleteModal).
-   Model = danh sách mục tiêu để liên kết (có thể rỗng). Phải là con trực tiếp của .habit-page.
-   Form đang mô phỏng (data-simulate). Tên input trùng SaveHabitInput / HabitCheckInInput. *@
+@* Hộp thoại dùng chung: thêm/sửa thói quen, ghi chú check-in và xóa. *@
 
 <div class="habit-modal" id="habitModal" role="dialog" aria-modal="true" aria-labelledby="habitModalTitle" hidden>
     <div class="habit-modal-box">
@@ -9,7 +7,7 @@
             <h3 id="habitModalTitle" data-modal-title>Tạo thói quen</h3>
             <button type="button" class="habit-modal-close" data-close aria-label="Đóng">&times;</button>
         </div>
-        <form method="post" data-simulate data-validate="habit" novalidate>
+        <form asp-controller="Habit" asp-action="SaveHabit" method="post" data-validate="habit" novalidate>
             <input type="hidden" name="Id" disabled />
             <div class="habit-form-grid">
                 <div class="field full"><label for="hTitle">Tên thói quen</label><input id="hTitle" name="Title" maxlength="150" required placeholder="VD: Đọc sách 20 phút" /></div>
@@ -48,7 +46,7 @@
             <button type="button" class="habit-modal-close" data-close aria-label="Đóng">&times;</button>
         </div>
         <p class="habit-note" style="margin:0 0 14px"><strong data-text="name"></strong> · ngày <span data-text="datelabel"></span></p>
-        <form method="post" data-simulate data-validate="checkin" novalidate>
+        <form asp-controller="Habit" asp-action="SaveCheckIn" method="post" data-validate="checkin" novalidate>
             <input type="hidden" name="HabitId" />
             <input type="hidden" name="CheckDate" />
             <div class="habit-form-grid">
@@ -71,7 +69,7 @@
             <button type="button" class="habit-modal-close" data-close aria-label="Đóng">&times;</button>
         </div>
         <p class="habit-note">Bạn có chắc muốn xóa <strong data-text="name"></strong>? Thao tác này không thể hoàn tác.</p>
-        <form method="post" data-simulate>
+        <form asp-controller="Habit" asp-action="DeleteHabit" method="post">
             <input type="hidden" name="Id" />
             <div class="habit-modal-foot">
                 <button type="button" class="habit-btn" data-close>Hủy</button>

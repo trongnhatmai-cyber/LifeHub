@@ -19,6 +19,7 @@ public class AuthController : Controller
 {
     private const string GoogleExternalCookieScheme = "GoogleExternal";
     private const string PendingGoogleRegistrationKey = "PendingGoogleRegistration";
+    private const string PendingGoogleLinkUserKey = "PendingGoogleLinkUserId";
 
     private sealed record PendingGoogleRegistration(string Email, string FullName, string PasswordHash);
 
@@ -77,8 +78,8 @@ public class AuthController : Controller
 
         if (await _authService.EmailExistsAsync(model.Email))
         {
-            ModelState.AddModelError(nameof(model.Email), "Gmail này đã được dùng cho tài khoản LifeHub khác.");
-            return View(model);
+            TempData["ErrorMessage"] = "Gmail này đã có tài khoản LifeHub. Hãy đăng nhập; nếu muốn dùng Google cho tài khoản mật khẩu, hãy xác nhận mật khẩu hiện tại trong Cài đặt > Bảo mật trước khi liên kết.";
+            return RedirectToAction(nameof(Login));
         }
 
         var pending = new PendingGoogleRegistration(
@@ -93,6 +94,37 @@ public class AuthController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public IActionResult ExternalLogin(string? returnUrl = null) => ChallengeGoogle(returnUrl);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LinkGoogle(string currentPassword)
+    {
+        var userId = User.GetUserId();
+        var user = await _authService.GetActiveUserAsync(userId);
+        if (user == null)
+        {
+            TempData["ErrorMessage"] = "Không tìm thấy tài khoản đang đăng nhập.";
+            return RedirectToAction("Security", "Settings");
+        }
+        if (string.IsNullOrWhiteSpace(currentPassword))
+        {
+            TempData["ErrorMessage"] = "Vui lòng nhập mật khẩu LifeHub hiện tại để xác nhận liên kết Google.";
+            return RedirectToAction("Security", "Settings");
+        }
+        if (!string.IsNullOrWhiteSpace(user.GoogleSubject))
+        {
+            TempData["ErrorMessage"] = "Tài khoản LifeHub đã liên kết với Google.";
+            return RedirectToAction("Security", "Settings");
+        }
+        if (!_authService.VerifyPassword(user, currentPassword))
+        {
+            TempData["ErrorMessage"] = "Mật khẩu hiện tại không đúng. Google chưa được liên kết.";
+            return RedirectToAction("Security", "Settings");
+        }
+
+        HttpContext.Session.SetInt32(PendingGoogleLinkUserKey, userId);
+        return ChallengeGoogle();
+    }
 
     [AllowAnonymous]
     [HttpPost]
@@ -117,13 +149,17 @@ public class AuthController : Controller
     {
         var pendingJson = HttpContext.Session.GetString(PendingGoogleRegistrationKey);
         var isPendingSignup = !string.IsNullOrWhiteSpace(pendingJson);
+        var pendingLinkUserId = HttpContext.Session.GetInt32(PendingGoogleLinkUserKey);
+        var isPendingGoogleLink = pendingLinkUserId.HasValue;
         var external = await HttpContext.AuthenticateAsync(GoogleExternalCookieScheme);
         await HttpContext.SignOutAsync(GoogleExternalCookieScheme);
 
         if (!external.Succeeded || external.Principal == null)
         {
             if (isPendingSignup) HttpContext.Session.Remove(PendingGoogleRegistrationKey);
+            if (isPendingGoogleLink) HttpContext.Session.Remove(PendingGoogleLinkUserKey);
             TempData["ErrorMessage"] = "Không nhận được thông tin đăng nhập từ Google. Vui lòng thử lại.";
+            if (isPendingGoogleLink) return RedirectToAction("Security", "Settings");
             return RedirectToAction(isPendingSignup ? nameof(Register) : nameof(Login));
         }
 
@@ -140,12 +176,34 @@ public class AuthController : Controller
             !AuthService.IsGmailAddress(email) || string.IsNullOrWhiteSpace(googleSubject))
         {
             if (isPendingSignup) HttpContext.Session.Remove(PendingGoogleRegistrationKey);
+            if (isPendingGoogleLink) HttpContext.Session.Remove(PendingGoogleLinkUserKey);
             TempData["ErrorMessage"] = "LifeHub chỉ nhận Gmail @gmail.com đã được Google xác minh.";
+            if (isPendingGoogleLink) return RedirectToAction("Security", "Settings");
             return RedirectToAction(isPendingSignup ? nameof(Register) : nameof(Login));
         }
 
         GoogleAccountResult result;
-        if (isPendingSignup)
+        if (isPendingGoogleLink)
+        {
+            HttpContext.Session.Remove(PendingGoogleLinkUserKey);
+            var pendingUserId = pendingLinkUserId.GetValueOrDefault();
+            var hasSignedInUser = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var signedInId);
+            if (!hasSignedInUser || pendingUserId <= 0 || signedInId != pendingUserId)
+            {
+                TempData["ErrorMessage"] = "Phiên xác nhận tài khoản đã hết hạn. Hãy đăng nhập lại rồi thử liên kết Google.";
+                return RedirectToAction(nameof(Login));
+            }
+            result = await _authService.LinkGoogleAccountAsync(pendingUserId, email, googleSubject, avatarUrl);
+            if (result.User == null)
+            {
+                TempData["ErrorMessage"] = result.ErrorMessage ?? "Không thể liên kết Google.";
+                return RedirectToAction("Security", "Settings");
+            }
+            await SignInUserAsync(result.User, persistent: false);
+            TempData["SuccessMessage"] = "Đã liên kết Google với tài khoản LifeHub. Mật khẩu LifeHub của bạn được giữ nguyên.";
+            return RedirectToAction("Security", "Settings");
+        }
+        else if (isPendingSignup)
         {
             PendingGoogleRegistration? pending;
             try { pending = JsonSerializer.Deserialize<PendingGoogleRegistration>(pendingJson!); }
@@ -174,6 +232,7 @@ public class AuthController : Controller
         if (result.User == null)
         {
             TempData["ErrorMessage"] = result.ErrorMessage ?? "Không thể đăng nhập bằng Google.";
+            if (isPendingGoogleLink) return RedirectToAction("Security", "Settings");
             return RedirectToAction(isPendingSignup ? nameof(Register) : nameof(Login));
         }
 
@@ -188,8 +247,11 @@ public class AuthController : Controller
     public IActionResult GoogleFailure()
     {
         var isPendingSignup = HttpContext.Session.GetString(PendingGoogleRegistrationKey) != null;
+        var isPendingGoogleLink = HttpContext.Session.GetInt32(PendingGoogleLinkUserKey).HasValue;
         HttpContext.Session.Remove(PendingGoogleRegistrationKey);
+        HttpContext.Session.Remove(PendingGoogleLinkUserKey);
         TempData["ErrorMessage"] = "Bạn đã hủy hoặc Google chưa thể xác minh tài khoản. Vui lòng thử lại.";
+        if (isPendingGoogleLink) return RedirectToAction("Security", "Settings");
         return RedirectToAction(isPendingSignup ? nameof(Register) : nameof(Login));
     }
 

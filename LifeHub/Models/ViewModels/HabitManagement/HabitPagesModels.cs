@@ -106,6 +106,7 @@ namespace LifeHub.Models.ViewModels.HabitManagement
         public List<HabitCardItem> TopStreaks { get; set; } = new();
         public List<HabitCardItem> Attention { get; set; } = new();   // chuỗi đang có nhưng hôm nay chưa check-in
         public List<HabitDayCell> Heatmap { get; set; } = new();      // 30 ngày gần nhất
+        public List<HabitGoalOption> Goals { get; set; } = new();
     }
 
     // ---------------- 02 List ----------------

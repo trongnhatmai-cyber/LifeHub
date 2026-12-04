@@ -47,6 +47,8 @@ namespace LifeHub.Controllers
                 task.Comments = comments.Where(c => c.TaskId == task.Id).Select(c => c.Item).ToList();
             }
             var projectIds = await _context.ProjectMembers.AsNoTracking().Where(pm => pm.UserId == userId).Select(pm => pm.ProjectId).ToListAsync();
+            projectIds.AddRange(await _context.Projects.AsNoTracking().Where(p => p.CreatedBy == userId).Select(p => p.Id).ToListAsync());
+            projectIds = projectIds.Distinct().ToList();
             var projects = await _context.Projects.AsNoTracking().Where(p => projectIds.Contains(p.Id)).Select(p => new TaskProjectOption {
                 Id=p.Id, Name=p.Name, Members=_context.ProjectMembers.Where(pm => pm.ProjectId == p.Id).Select(pm => new TaskMemberOption {
                     UserId=pm.UserId, Name=_context.Users.Where(u => u.Id == pm.UserId).Select(u => u.FullName).FirstOrDefault() ?? "Thành viên",
@@ -163,12 +165,29 @@ namespace LifeHub.Controllers
             var userId = User.GetUserId();
             input.Title = input.Title?.Trim() ?? string.Empty;
             var isProject = input.TaskType == "project";
-            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Title) || input.Description?.Length > 4000 ||
-                input.Tags?.Length > 500 || input.TaskType is not ("personal" or "project") ||
-                input.EstimatedMinutes is <= 0 || !AllowedStatus(input.Status) || !AllowedPriority(input.Priority) ||
+            if (!ModelState.IsValid)
+            {
+                var invalidFields = ModelState.Where(entry => entry.Value?.Errors.Count > 0)
+                    .Select(entry => entry.Key switch
+                    {
+                        nameof(input.Title) => "tên công việc",
+                        nameof(input.Description) => "mô tả",
+                        nameof(input.Deadline) => "hạn hoàn thành",
+                        nameof(input.EstimatedMinutes) => "thời gian ước tính",
+                        _ => entry.Key
+                    }).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct().ToList();
+                TempData["ErrorMessage"] = invalidFields.Count > 0
+                    ? $"Dữ liệu chưa hợp lệ ở: {string.Join(", ", invalidFields)}. Hãy kiểm tra lại giá trị đã nhập."
+                    : "Dữ liệu công việc chưa hợp lệ. Hãy kiểm tra lại các trường đã nhập.";
+                return RedirectToAction(nameof(Task));
+            }
+
+            if (string.IsNullOrWhiteSpace(input.Title) || input.Description?.Length > 4000 || input.Tags?.Length > 500 ||
+                input.TaskType is not ("personal" or "project") || input.EstimatedMinutes is <= 0 ||
+                !AllowedStatus(input.Status) || !AllowedPriority(input.Priority) ||
                 (isProject && !input.ProjectId.HasValue) || (!isProject && input.ProjectId.HasValue))
             {
-                TempData["ErrorMessage"] = "Thông tin công việc không hợp lệ.";
+                TempData["ErrorMessage"] = "Hãy kiểm tra tên, loại công việc, trạng thái, mức ưu tiên, thời gian ước tính và dự án đã chọn.";
                 return RedirectToAction(nameof(Task));
             }
 

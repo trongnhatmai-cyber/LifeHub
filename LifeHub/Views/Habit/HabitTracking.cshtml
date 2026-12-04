@@ -62,7 +62,6 @@
         <div class="section-heading"><div><h3>Danh sách ngày @Model.Date.ToString("dd/MM")</h3><p>Chưa làm xếp trước</p></div></div>
         @foreach (var h in Model.Items) { <partial name="_HabitCheckRow" model="h" view-data="ViewData" /> }
         @if (!Model.Items.Any()) { <div class="habit-empty">Không có thói quen nào đang bật ở ngày này.<br /><a class="habit-btn small" asp-action="HabitList">Quản lý thói quen</a></div> }
-        <p class="habit-note">Check-in hiện là bản mô phỏng giao diện, chưa lưu dữ liệu.</p>
     </section>
 
     <section class="habit-card">
@@ -72,7 +71,7 @@
             <div class="habit-row" style="--habit-color:@h.Color">
                 <div class="habit-row-info">
                     <span class="habit-row-title"><i class="habit-dot"></i>@h.Title</span>
-                    <div class="habit-meta">Giá trị thực hiện: @(h.CountOnDate + (string.IsNullOrEmpty(h.NoteOnDate) ? "" : " · " + h.NoteOnDate))</div>
+                    <div class="habit-meta">Giá trị thực hiện: @h.CountOnDate@(string.IsNullOrEmpty(h.NoteOnDate) ? "" : " · " + h.NoteOnDate)</div>
                 </div>
                 <span class="status st-graded">Đã ghi nhận</span>
             </div>

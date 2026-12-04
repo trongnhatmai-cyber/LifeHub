@@ -97,6 +97,7 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public string Email { get; set; } = string.Empty;
         public string? PhoneNumber { get; set; }
         public bool EmailVerified { get; set; }
+        public bool GoogleLinked { get; set; }
         public string RoleLabel { get; set; } = "Người dùng";
         public DateTime CreatedAt { get; set; }
         public DateTime? LastLoginAt { get; set; }

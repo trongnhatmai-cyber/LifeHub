@@ -147,6 +147,10 @@ builder.Services.AddMemoryCache();                 // SystemSettingsService cầ
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();                  // GoogleDriveService cần IHttpClientFactory
 builder.Services.AddHttpClient<IAiChatService, AiChatService>();  // AiChatService nhận HttpClient
+builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
+builder.Services.AddSingleton<AppLogQueue>();
+builder.Services.AddSingleton<ILoggerProvider, DbLoggerProvider>();
+builder.Services.AddHostedService<AppLogWriter>();
 
 // Dịch vụ nghiệp vụ
 builder.Services.AddScoped<AuthService>();

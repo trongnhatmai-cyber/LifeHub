@@ -30,11 +30,15 @@ namespace LifeHub.Controllers
         {
             Page("Quản lý học tập", "StudyOverview");
             var userId=User.GetUserId();
+            var semesters = await _context.Semesters.AsNoTracking().Where(s => s.UserId == userId)
+                .OrderByDescending(s => s.IsCurrent).ThenByDescending(s => s.StartDate)
+                .Select(s => new StudySemesterItem { Id = s.Id, Name = s.Name, StartDate = s.StartDate, EndDate = s.EndDate, IsCurrent = s.IsCurrent })
+                .ToListAsync();
             var courses=await _context.Courses.AsNoTracking().Where(c=>c.UserId==userId).ToListAsync();
             var ids=courses.Select(c=>c.Id).ToArray();
             var assignments=await _context.Assignments.AsNoTracking().Where(a=>ids.Contains(a.CourseId)).OrderBy(a=>a.DueDate).ToListAsync();
             var schedules=await _context.CourseSchedules.AsNoTracking().Where(s=>ids.Contains(s.CourseId)).ToListAsync();
-            var model=new StudyViewModel { SemesterName=await _context.Semesters.AsNoTracking().Where(s=>s.UserId==userId&&s.IsCurrent).Select(s=>s.Name).FirstOrDefaultAsync() ?? "",
+            var model=new StudyViewModel { Semesters=semesters, SemesterName=semesters.FirstOrDefault(s => s.IsCurrent)?.Name ?? "",
                 Courses=courses.Select(c=>CourseItem(c,assignments)).ToList(), PendingAssignmentsCount=assignments.Count(a=>!a.IsSubmitted&&a.Score==null),
                 Assignments=assignments.OrderBy(a=>a.DueDate).Take(5).Select(a=>AssignmentItem(a,courses)).ToList(),
                 ActiveCoursesCount=courses.Count(c=>c.Status=="active"), TotalCredits=courses.Where(c=>c.Status=="active").Sum(c=>c.Credits??0) };
@@ -48,7 +52,206 @@ namespace LifeHub.Controllers
         }
 
         // GET /Study/Courses?status=current|completed|all
-        public async Task<IActionResult> Courses(string? status) { Page("Môn học và khóa học", "Course"); var userId=User.GetUserId(); var cs=await _context.Courses.AsNoTracking().Where(c=>c.UserId==userId).ToListAsync(); var ids=cs.Select(c=>c.Id).ToArray(); var ass=await _context.Assignments.AsNoTracking().Where(a=>ids.Contains(a.CourseId)).ToListAsync(); var sem=await _context.Semesters.AsNoTracking().Where(s=>s.UserId==userId).ToDictionaryAsync(s=>s.Id,s=>s.Name); var sch=await _context.CourseSchedules.AsNoTracking().Where(s=>ids.Contains(s.CourseId)).ToListAsync(); var key=(status??"current").ToLowerInvariant(); if(key is not ("current" or "completed" or "all"))key="current"; var filtered=cs.Where(c=>key=="all"||(key=="completed"?c.Status=="completed":c.Status!="completed")).ToList(); return View(new StudyCoursesPageViewModel { Status=key, CurrentCount=cs.Count(c=>c.Status!="completed"), CompletedCount=cs.Count(c=>c.Status=="completed"), CurrentCredits=cs.Where(c=>c.Status!="completed").Sum(c=>c.Credits??0), Rows=filtered.Select(c=>new StudyCourseRow { Course=CourseItem(c,ass), SemesterName=c.SemesterId.HasValue&&sem.TryGetValue(c.SemesterId.Value,out var sn)?sn:"", AssignmentCount=ass.Count(a=>a.CourseId==c.Id), SubmittedCount=ass.Count(a=>a.CourseId==c.Id&&a.IsSubmitted), ScheduleSummary=string.Join(", ",sch.Where(s=>s.CourseId==c.Id).Select(s=>$"{DayLabel((DayOfWeek)s.DayOfWeek)} {s.StartTime:hh\\:mm}")) }).ToList() }); }
+        public async Task<IActionResult> Courses(string? status, int? semesterId)
+        {
+            Page("Môn học và khóa học", "Course");
+            var userId = User.GetUserId();
+            var semesters = await _context.Semesters.AsNoTracking().Where(s => s.UserId == userId)
+                .OrderByDescending(s => s.IsCurrent).ThenByDescending(s => s.StartDate)
+                .Select(s => new StudySemesterItem { Id = s.Id, Name = s.Name, StartDate = s.StartDate, EndDate = s.EndDate, IsCurrent = s.IsCurrent })
+                .ToListAsync();
+            if (semesterId.HasValue && semesters.All(s => s.Id != semesterId.Value)) semesterId = null;
+            var semesterNames = semesters.ToDictionary(s => s.Id, s => s.Name);
+            var courses = await _context.Courses.AsNoTracking().Where(c => c.UserId == userId).ToListAsync();
+            var courseIds = courses.Select(c => c.Id).ToArray();
+            var assignments = await _context.Assignments.AsNoTracking().Where(a => courseIds.Contains(a.CourseId)).ToListAsync();
+            var schedules = await _context.CourseSchedules.AsNoTracking().Where(s => courseIds.Contains(s.CourseId)).ToListAsync();
+            var key = (status ?? "current").ToLowerInvariant();
+            if (key is not ("current" or "completed" or "all")) key = "current";
+            var filtered = courses.Where(c => (key == "all" || (key == "completed" ? c.Status == "completed" : c.Status != "completed"))
+                && (!semesterId.HasValue || c.SemesterId == semesterId)).ToList();
+            var rows = filtered.Select(c => new StudyCourseRow
+            {
+                Course = CourseItem(c, assignments), SemesterId = c.SemesterId,
+                SemesterName = c.SemesterId.HasValue && semesterNames.TryGetValue(c.SemesterId.Value, out var name) ? name : "Chưa gắn học kỳ",
+                AssignmentCount = assignments.Count(a => a.CourseId == c.Id),
+                SubmittedCount = assignments.Count(a => a.CourseId == c.Id && a.IsSubmitted),
+                ScheduleSummary = string.Join(", ", schedules.Where(s => s.CourseId == c.Id).Select(s => $"{DayLabel((DayOfWeek)s.DayOfWeek)} {s.StartTime:hh\\:mm}"))
+            }).ToList();
+            return View(new StudyCoursesPageViewModel
+            {
+                Status = key, SemesterId = semesterId,
+                SemesterFilterName = semesters.FirstOrDefault(s => s.Id == semesterId)?.Name ?? string.Empty,
+                Semesters = semesters, Rows = rows,
+                CurrentCount = courses.Count(c => c.Status != "completed"),
+                CompletedCount = courses.Count(c => c.Status == "completed"),
+                CurrentCredits = courses.Where(c => c.Status != "completed").Sum(c => c.Credits ?? 0),
+                AverageScore = courses.Where(c => c.FinalScore.HasValue).Select(c => c.FinalScore).DefaultIfEmpty().Average()
+            });
+        }
+
+        // GET /Study/Semesters
+        public async Task<IActionResult> Semesters()
+        {
+            Page("Học kỳ", "Semester");
+            var userId = User.GetUserId();
+            var semesters = await _context.Semesters.AsNoTracking()
+                .Where(s => s.UserId == userId)
+                .OrderByDescending(s => s.IsCurrent)
+                .ThenByDescending(s => s.StartDate)
+                .ThenBy(s => s.Name)
+                .ToListAsync();
+            var semesterIds = semesters.Select(s => s.Id).ToArray();
+            var courses = semesterIds.Length == 0
+                ? new List<LifeHub.Models.StudyManagement.Course>()
+                : await _context.Courses.AsNoTracking()
+                    .Where(c => c.UserId == userId && c.SemesterId.HasValue && semesterIds.Contains(c.SemesterId.Value))
+                    .ToListAsync();
+            var courseIds = courses.Select(c => c.Id).ToArray();
+            var assignments = courseIds.Length == 0
+                ? new List<LifeHub.Models.StudyManagement.Assignment>()
+                : await _context.Assignments.AsNoTracking().Where(a => courseIds.Contains(a.CourseId)).ToListAsync();
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var rows = semesters.Select(semester =>
+            {
+                var semesterCourses = courses.Where(c => c.SemesterId == semester.Id).ToList();
+                var gradedCourses = semesterCourses.Select(course =>
+                {
+                    var scored = assignments.Where(a => a.CourseId == course.Id && a.Score.HasValue).ToList();
+                    var weighted = scored.Where(a => a.WeightPercent > 0).ToList();
+                    decimal? assignmentAverage = scored.Count == 0 ? null : weighted.Count > 0
+                        ? weighted.Sum(a => Math.Clamp(a.Score!.Value / Math.Max(a.MaxScore ?? 10m, 0.01m) * 10m, 0m, 10m) * a.WeightPercent) / weighted.Sum(a => a.WeightPercent)
+                        : scored.Average(a => Math.Clamp(a.Score!.Value / Math.Max(a.MaxScore ?? 10m, 0.01m) * 10m, 0m, 10m));
+                    return new { Course = course, Score = course.FinalScore ?? assignmentAverage };
+                }).Where(x => x.Score.HasValue && (x.Course.Credits ?? 0) > 0).ToList();
+
+                var gradedCredits = gradedCourses.Sum(x => x.Course.Credits ?? 0);
+                var gpa4 = gradedCredits == 0 ? (decimal?)null
+                    : gradedCourses.Sum(x => x.Score!.Value / 10m * 4m * (x.Course.Credits ?? 0)) / gradedCredits;
+                var statusKey = semester.IsCurrent ? "current"
+                    : semester.EndDate.HasValue && semester.EndDate.Value < today ? "finished" : "upcoming";
+                var daysLeft = semester.IsCurrent && semester.EndDate.HasValue
+                    ? Math.Max(0, semester.EndDate.Value.DayNumber - today.DayNumber) : (int?)null;
+                var progress = 0;
+                if (semester.StartDate.HasValue && semester.EndDate.HasValue && semester.EndDate > semester.StartDate)
+                {
+                    var totalDays = semester.EndDate.Value.DayNumber - semester.StartDate.Value.DayNumber;
+                    progress = Math.Clamp((today.DayNumber - semester.StartDate.Value.DayNumber) * 100 / totalDays, 0, 100);
+                }
+
+                return new StudySemesterRow
+                {
+                    Semester = new StudySemesterItem
+                    {
+                        Id = semester.Id, Name = semester.Name, StartDate = semester.StartDate,
+                        EndDate = semester.EndDate, IsCurrent = semester.IsCurrent
+                    },
+                    StatusKey = statusKey,
+                    StatusLabel = statusKey switch { "current" => "Đang diễn ra", "finished" => "Đã kết thúc", _ => "Sắp tới" },
+                    CourseCount = semesterCourses.Count,
+                    Credits = semesterCourses.Sum(c => c.Credits ?? 0),
+                    Gpa4 = gpa4,
+                    DaysLeft = daysLeft,
+                    TimeProgressPercent = progress,
+                    Courses = semesterCourses.Select(c => CourseItem(c, assignments)).ToList()
+                };
+            }).ToList();
+
+            var cumulativeCourses = courses.Select(course =>
+            {
+                var scored = assignments.Where(a => a.CourseId == course.Id && a.Score.HasValue).ToList();
+                var weighted = scored.Where(a => a.WeightPercent > 0).ToList();
+                decimal? average = scored.Count == 0 ? null : weighted.Count > 0
+                    ? weighted.Sum(a => Math.Clamp(a.Score!.Value / Math.Max(a.MaxScore ?? 10m, 0.01m) * 10m, 0m, 10m) * a.WeightPercent) / weighted.Sum(a => a.WeightPercent)
+                    : scored.Average(a => Math.Clamp(a.Score!.Value / Math.Max(a.MaxScore ?? 10m, 0.01m) * 10m, 0m, 10m));
+                return new { Credits = course.Credits ?? 0, Score = course.FinalScore ?? average };
+            }).Where(x => x.Score.HasValue && x.Credits > 0).ToList();
+            var cumulativeCredits = cumulativeCourses.Sum(x => x.Credits);
+
+            return View(new StudySemestersPageViewModel
+            {
+                Rows = rows,
+                CumulativeCredits = cumulativeCredits,
+                CumulativeGpa = cumulativeCredits == 0 ? null
+                    : cumulativeCourses.Sum(x => x.Score!.Value / 10m * 4m * x.Credits) / cumulativeCredits
+            });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateSemester(SaveSemesterInput input) => await SaveSemesterAsync(input, create: true);
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateSemester(SaveSemesterInput input) => await SaveSemesterAsync(input, create: false);
+
+        private async Task<IActionResult> SaveSemesterAsync(SaveSemesterInput input, bool create)
+        {
+            var userId = User.GetUserId();
+            input.Name = input.Name?.Trim() ?? string.Empty;
+            if (!ModelState.IsValid || !input.StartDate.HasValue || !input.EndDate.HasValue || input.EndDate < input.StartDate)
+            {
+                TempData["ErrorMessage"] = "Học kỳ chưa hợp lệ. Hãy nhập tên và chọn ngày kết thúc không trước ngày bắt đầu.";
+                return RedirectToAction(nameof(Semesters));
+            }
+
+            if (await _context.Semesters.AnyAsync(s => s.UserId == userId && s.Name == input.Name && (create || s.Id != input.Id)))
+            {
+                TempData["ErrorMessage"] = "Tên học kỳ này đã tồn tại.";
+                return RedirectToAction(nameof(Semesters));
+            }
+
+            LifeHub.Models.StudyManagement.Semester? semester;
+            if (create)
+            {
+                semester = new LifeHub.Models.StudyManagement.Semester { UserId = userId };
+                _context.Semesters.Add(semester);
+            }
+            else
+            {
+                semester = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == input.Id && s.UserId == userId);
+                if (semester == null) return NotFound();
+            }
+
+            semester.Name = input.Name;
+            semester.StartDate = input.StartDate;
+            semester.EndDate = input.EndDate;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = create ? "Đã thêm học kỳ." : "Đã cập nhật học kỳ.";
+            return RedirectToAction(nameof(Semesters));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetCurrentSemester(int id)
+        {
+            var userId = User.GetUserId();
+            var semester = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
+            if (semester == null) return NotFound();
+
+            var currentSemesters = await _context.Semesters.Where(s => s.UserId == userId && s.IsCurrent).ToListAsync();
+            foreach (var current in currentSemesters) current.IsCurrent = current.Id == semester.Id;
+            semester.IsCurrent = true;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Đã đặt học kỳ hiện tại.";
+            return RedirectToAction(nameof(Semesters));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteSemester(int id)
+        {
+            var userId = User.GetUserId();
+            var semester = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
+            if (semester == null) return NotFound();
+            if (await _context.Courses.AnyAsync(c => c.UserId == userId && c.SemesterId == id))
+            {
+                TempData["ErrorMessage"] = "Không thể xóa học kỳ đang có môn học. Hãy chuyển các môn sang học kỳ khác trước.";
+                return RedirectToAction(nameof(Semesters));
+            }
+
+            _context.Semesters.Remove(semester);
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Đã xóa học kỳ.";
+            return RedirectToAction(nameof(Semesters));
+        }
 
         // GET /Study/Schedule
         public async Task<IActionResult> Schedule() { Page("Thời khóa biểu", "Schedule"); var userId=User.GetUserId(); var courses=await _context.Courses.AsNoTracking().Where(c=>c.UserId==userId).ToListAsync(); var ids=courses.Select(c=>c.Id).ToArray(); var slots=await _context.CourseSchedules.AsNoTracking().Where(s=>ids.Contains(s.CourseId)).ToListAsync(); var mapped=slots.Select(s=>new StudyScheduleSlot { Id=s.Id,CourseId=s.CourseId,Day=(DayOfWeek)s.DayOfWeek,Start=s.StartTime.ToString(@"hh\:mm"),End=s.EndTime.ToString(@"hh\:mm"),Room=s.RoomOrLink??"",CourseCode=courses.First(c=>c.Id==s.CourseId).CourseCode,CourseName=courses.First(c=>c.Id==s.CourseId).CourseName,Color=courses.First(c=>c.Id==s.CourseId).Color??"#2563eb" }).ToList(); var days=Enum.GetValues<DayOfWeek>().Select(d=>{var daySlots=mapped.Where(s=>s.Day==d).OrderBy(s=>s.StartMinutes).ToList(); for(int i=0;i<daySlots.Count;i++) for(int j=i+1;j<daySlots.Count;j++) if(daySlots[i].StartMinutes<daySlots[j].EndMinutes&&daySlots[j].StartMinutes<daySlots[i].EndMinutes){daySlots[i].HasConflict=true;daySlots[j].HasConflict=true;} return new StudyTimetableDay {DayName=DayLabel(d),IsToday=d==DateTime.Today.DayOfWeek,Blocks=daySlots.Select(s=>new StudyTimetableBlock { Slot=s,TopPercent=Math.Max(0,(s.StartMinutes-420)/6.6),HeightPercent=Math.Max(1,(s.EndMinutes-s.StartMinutes)/6.6)}).ToList()};}).ToList(); return View(new StudySchedulePageViewModel { Slots=mapped,Days=days,Courses=courses.Select(c=>CourseItem(c,new())).ToList(),TodayCount=mapped.Count(s=>s.Day==DateTime.Today.DayOfWeek),WeeklyHours=mapped.Sum(s=>s.EndMinutes-s.StartMinutes)/60d }); }
@@ -148,7 +351,7 @@ namespace LifeHub.Controllers
             var uid=User.GetUserId(); var courses=await _context.Courses.AsNoTracking().Where(c=>c.UserId==uid).ToListAsync(); var ids=courses.Select(c=>c.Id).ToArray(); var key=(kind??"all").ToLowerInvariant(); var documents=await _context.Documents.AsNoTracking().Where(d=>d.UserId==uid&&d.CourseId.HasValue&&ids.Contains(d.CourseId.Value)).ToListAsync(); var query=documents.AsEnumerable(); if(courseId.HasValue)query=query.Where(d=>d.CourseId==courseId); if(key!="all")query=query.Where(d=>(d.FileType??"").ToLower()==key); if(!string.IsNullOrWhiteSpace(q))query=query.Where(d=>d.FileName.Contains(q.Trim(),StringComparison.OrdinalIgnoreCase)); var items=query.OrderByDescending(d=>d.UploadedAt).Select(d=>new StudyDocumentItem {Id=d.Id,Title=d.FileName,CourseId=d.CourseId!.Value,CourseCode=courses.First(c=>c.Id==d.CourseId).CourseCode,CourseColor=courses.First(c=>c.Id==d.CourseId).Color??"#2563eb",Kind=d.FileType??"pdf",Url=DocumentUrl(d),Source=DocumentSource(d),SizeLabel=d.FileSizeKb.HasValue?$"{d.FileSizeKb} KB":"",Note=DocumentNote(d),AddedAt=d.UploadedAt}).ToList(); return View(new StudyDocumentsPageViewModel {CourseId=courseId,Kind=key,Q=q,Items=items,Courses=courses.Select(c=>CourseItem(c,new())).ToList(),TotalCount=documents.Count});
         }
 
-        private static StudyCourseItem CourseItem(LifeHub.Models.StudyManagement.Course c, List<LifeHub.Models.StudyManagement.Assignment> assignments) => new() { Id=c.Id,Code=c.CourseCode,Name=c.CourseName,Credits=c.Credits??0,Instructor=c.InstructorName??"",Room=c.RoomLocation??"",Color=c.Color??"#2563eb",TargetScore=c.TargetScore,Status=c.Status=="completed"?"Đã hoàn thành":"Đang học",CurrentScore=c.FinalScore,AssignmentProgressPercent=assignments.Count(a=>a.CourseId==c.Id)==0?0:assignments.Count(a=>a.CourseId==c.Id&&a.IsSubmitted)*100/assignments.Count(a=>a.CourseId==c.Id) };
+        private static StudyCourseItem CourseItem(LifeHub.Models.StudyManagement.Course c, List<LifeHub.Models.StudyManagement.Assignment> assignments) => new() { Id=c.Id,SemesterId=c.SemesterId,Code=c.CourseCode,Name=c.CourseName,Credits=c.Credits??0,Instructor=c.InstructorName??"",Room=c.RoomLocation??"",Color=c.Color??"#2563eb",TargetScore=c.TargetScore,Status=c.Status=="completed"?"Đã hoàn thành":"Đang học",CurrentScore=c.FinalScore,AssignmentProgressPercent=assignments.Count(a=>a.CourseId==c.Id)==0?0:assignments.Count(a=>a.CourseId==c.Id&&a.IsSubmitted)*100/assignments.Count(a=>a.CourseId==c.Id) };
         private static StudyAssignmentItem AssignmentItem(LifeHub.Models.StudyManagement.Assignment a,List<LifeHub.Models.StudyManagement.Course> courses)=>new(){Id=a.Id,Title=a.Title,CourseId=a.CourseId,CourseName=courses.FirstOrDefault(c=>c.Id==a.CourseId)?.CourseName??"",CourseCode=courses.FirstOrDefault(c=>c.Id==a.CourseId)?.CourseCode??"",DueDate=a.DueDate,WeightPercent=a.WeightPercent,IsSubmitted=a.IsSubmitted,Score=a.Score,Kind=a.AssignmentType,MaxScore=a.MaxScore??10,DurationMinutes=a.DurationMinutes,Location=a.Location};
         private static string DayLabel(DayOfWeek d)=>d switch {DayOfWeek.Monday=>"T2",DayOfWeek.Tuesday=>"T3",DayOfWeek.Wednesday=>"T4",DayOfWeek.Thursday=>"T5",DayOfWeek.Friday=>"T6",DayOfWeek.Saturday=>"T7",_=>"CN"};
 
@@ -158,16 +361,16 @@ namespace LifeHub.Controllers
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> CreateCourse(CreateCourseInput input)
         {
             var uid=User.GetUserId();input.Code=input.Code?.Trim()??"";input.Name=input.Name?.Trim()??"";
-            if(!ModelState.IsValid||!ValidColor(input.Color)||await _context.Courses.AnyAsync(c=>c.UserId==uid&&c.CourseCode==input.Code)){ModelState.AddModelError(string.Empty,"Thông tin môn học không hợp lệ hoặc mã môn đã tồn tại.");return RedirectToAction(nameof(Courses));}
-            _context.Courses.Add(new LifeHub.Models.StudyManagement.Course{UserId=uid,CourseCode=input.Code,CourseName=input.Name,Credits=input.Credits,InstructorName=input.Instructor?.Trim(),RoomLocation=input.Room?.Trim(),Color=input.Color,TargetScore=input.TargetScore,Status="active",CreatedAt=DateTime.Now});
+            if(!ModelState.IsValid||!ValidColor(input.Color)||await _context.Courses.AnyAsync(c=>c.UserId==uid&&c.CourseCode==input.Code)||input.SemesterId.HasValue&&!await _context.Semesters.AnyAsync(s=>s.Id==input.SemesterId&&s.UserId==uid)){TempData["ErrorMessage"]="Thông tin môn học không hợp lệ, mã môn đã tồn tại hoặc học kỳ không thuộc tài khoản của bạn.";return RedirectToAction(nameof(Courses));}
+            _context.Courses.Add(new LifeHub.Models.StudyManagement.Course{UserId=uid,SemesterId=input.SemesterId,CourseCode=input.Code,CourseName=input.Name,Credits=input.Credits,InstructorName=input.Instructor?.Trim(),RoomLocation=input.Room?.Trim(),Color=input.Color,TargetScore=input.TargetScore,Status="active",CreatedAt=DateTime.Now});
             await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã thêm môn học.";return RedirectToAction(nameof(Courses));
         }
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> UpdateCourse(UpdateCourseInput input)
         {
-            var uid=User.GetUserId();if(!ModelState.IsValid||!ValidColor(input.Color)||input.Status is not ("Đang học" or "Đã hoàn thành")){TempData["ErrorMessage"]="Thông tin môn học không hợp lệ.";return RedirectToAction(nameof(Courses));}
+            var uid=User.GetUserId();if(!ModelState.IsValid||!ValidColor(input.Color)||input.Status is not ("Đang học" or "Đã hoàn thành")||input.SemesterId.HasValue&&!await _context.Semesters.AnyAsync(s=>s.Id==input.SemesterId&&s.UserId==uid)){TempData["ErrorMessage"]="Thông tin môn học hoặc học kỳ không hợp lệ.";return RedirectToAction(nameof(Courses));}
             var c=await _context.Courses.FirstOrDefaultAsync(x=>x.Id==input.Id&&x.UserId==uid);if(c==null)return NotFound();
             input.Code=input.Code?.Trim()??"";input.Name=input.Name?.Trim()??"";if(await _context.Courses.AnyAsync(x=>x.UserId==uid&&x.Id!=c.Id&&x.CourseCode==input.Code)){TempData["ErrorMessage"]="Mã môn đã được sử dụng.";return RedirectToAction(nameof(Courses));}
-            c.CourseCode=input.Code;c.CourseName=input.Name;c.Credits=input.Credits;c.InstructorName=input.Instructor?.Trim();c.RoomLocation=input.Room?.Trim();c.Color=input.Color;c.TargetScore=input.TargetScore;c.Status=input.Status=="Đã hoàn thành"?"completed":"active";await _context.SaveChangesAsync();return RedirectToAction(nameof(Courses));
+            c.SemesterId=input.SemesterId;c.CourseCode=input.Code;c.CourseName=input.Name;c.Credits=input.Credits;c.InstructorName=input.Instructor?.Trim();c.RoomLocation=input.Room?.Trim();c.Color=input.Color;c.TargetScore=input.TargetScore;c.Status=input.Status=="Đã hoàn thành"?"completed":"active";await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã cập nhật môn học.";return RedirectToAction(nameof(Courses));
         }
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> DeleteCourse(int id)
         {

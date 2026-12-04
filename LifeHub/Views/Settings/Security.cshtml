@@ -47,6 +47,29 @@
 </section>
 
 <section class="settings-card">
+    <div class="section-heading">
+        <div>
+            <h3>Tài khoản Google</h3>
+            <p>@(Model.GoogleLinked ? "Google đã được liên kết với tài khoản LifeHub." : "Chỉ liên kết Google sau khi xác nhận mật khẩu LifeHub hiện tại.")</p>
+        </div>
+    </div>
+    @if (!Model.GoogleLinked)
+    {
+        <form asp-controller="Auth" asp-action="LinkGoogle" method="post" class="settings-form">
+            <div class="settings-form-grid">
+                <div class="field full">
+                    <label for="googleLinkPassword">Mật khẩu LifeHub hiện tại</label>
+                    <input id="googleLinkPassword" name="currentPassword" type="password" required autocomplete="current-password" />
+                </div>
+            </div>
+            <div class="settings-actions">
+                <button type="submit" class="settings-btn primary">Xác nhận mật khẩu và liên kết Google</button>
+            </div>
+        </form>
+    }
+</section>
+
+<section class="settings-card">
     <div class="section-heading"><div><h3>Mã xác thực gần đây</h3><p>Các mã dùng để xác thực email và đặt lại mật khẩu.</p></div></div>
 
     @if (Model.SecurityTokens.Count == 0)

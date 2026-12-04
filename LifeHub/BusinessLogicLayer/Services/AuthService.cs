@@ -38,6 +38,12 @@ public class AuthService
         return _passwordHasher.HashPassword(user, password);
     }
 
+    public Task<User?> GetActiveUserAsync(int userId) =>
+        _context.Users.FirstOrDefaultAsync(u => u.Id == userId && u.Active);
+
+    public bool VerifyPassword(User user, string password) =>
+        _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
+
     public async Task<GoogleAccountResult> CreateGoogleVerifiedAccountAsync(
         string email, string fullName, string passwordHash, string googleSubject, string? avatarUrl)
     {
@@ -104,29 +110,11 @@ public class AuthService
         {
             if (!user.Active) return new(null, "Tài khoản LifeHub này đã bị vô hiệu hóa.");
             if (!string.IsNullOrWhiteSpace(user.GoogleSubject))
-                return new(null, "Gmail này đã liên kết với một tài khoản Google khác.");
+                return new(null, "Gmail này đã được liên kết với một tài khoản Google khác.");
 
-            var wasEmailVerified = user.EmailVerified;
-            user.GoogleSubject = googleSubject;
-            user.EmailVerified = true;
-            user.FullName = NormalizeName(user.FullName, email);
-            user.AvatarUrl ??= NormalizeAvatar(avatarUrl);
-            user.LastLoginAt = DateTime.Now;
-
-            // Tài khoản cũ chưa xác minh email có thể đã được tạo bằng Gmail người khác.
-            // Sau khi chủ Gmail xác minh qua Google, vô hiệu hóa mật khẩu chưa được xác minh.
-            if (!wasEmailVerified)
-                user.PasswordHash = CreateUnusablePasswordHash(user);
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
-            {
-                return new(null, "Tài khoản này vừa được liên kết. Hãy thử đăng nhập lại bằng Google.");
-            }
-            return new(user, null);
+            // Không tự liên kết theo email: hộp thư được xác minh không chứng minh người đang
+            // dùng Google cũng biết mật khẩu của tài khoản LifeHub đã tồn tại.
+            return new(null, "Email này đã có tài khoản LifeHub. Hãy đăng nhập bằng mật khẩu, sau đó liên kết Google trong Cài đặt > Bảo mật.");
         }
 
         user = new User
@@ -153,6 +141,38 @@ public class AuthService
         }
 
         await AttachPendingInvitationsAsync(user);
+        return new(user, null);
+    }
+
+    public async Task<GoogleAccountResult> LinkGoogleAccountAsync(
+        int userId, string email, string googleSubject, string? avatarUrl)
+    {
+        email = email.Trim().ToLowerInvariant();
+        if (!IsGmailAddress(email) || string.IsNullOrWhiteSpace(googleSubject))
+            return new(null, "Google không trả về Gmail hoặc mã tài khoản hợp lệ.");
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId && u.Active);
+        if (user == null) return new(null, "Không tìm thấy tài khoản đang đăng nhập.");
+        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+            return new(null, "Gmail Google phải trùng với Gmail của tài khoản LifeHub đang đăng nhập.");
+
+        var otherOwner = await _context.Users.AnyAsync(u => u.GoogleSubject == googleSubject && u.Id != userId);
+        if (otherOwner) return new(null, "Tài khoản Google này đã được liên kết với một tài khoản LifeHub khác.");
+        if (!string.IsNullOrWhiteSpace(user.GoogleSubject) && user.GoogleSubject != googleSubject)
+            return new(null, "Tài khoản LifeHub đã liên kết với một tài khoản Google khác.");
+
+        user.GoogleSubject = googleSubject;
+        user.EmailVerified = true;
+        user.AvatarUrl ??= NormalizeAvatar(avatarUrl);
+        user.UpdatedAt = DateTime.Now;
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return new(null, "Tài khoản Google này vừa được liên kết ở nơi khác. Hãy đăng nhập lại.");
+        }
         return new(user, null);
     }
 
@@ -220,13 +240,7 @@ public class AuthService
         if (user == null || !user.Active)
             return null;
 
-        var result = _passwordHasher.VerifyHashedPassword(
-            user,
-            user.PasswordHash,
-            password
-        );
-
-        if (result == PasswordVerificationResult.Failed)
+        if (!VerifyPassword(user, password))
             return null;
 
         // Cập nhật thời gian đăng nhập
