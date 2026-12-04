@@ -2,6 +2,7 @@ using System.Text;
 using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
+using LifeHub.Filters;
 using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.AdminManagement;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,7 @@ namespace LifeHub.Controllers
     /// Mọi văn bản hiển thị / xuất đều đi qua LogSanitizer: không lộ mật khẩu, token, xác thực, email, số điện thoại.
     /// </summary>
     [Authorize(Policy = "AdminOnly")]
+    [RequireAdminPermission(AdminPermissions.Logs)]
     [Route("Admin/Logs")]
     public class AdminLogsController : Controller
     {

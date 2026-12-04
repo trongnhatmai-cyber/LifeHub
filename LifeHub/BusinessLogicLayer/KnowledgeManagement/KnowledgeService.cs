@@ -710,11 +710,18 @@ public sealed class KnowledgeService
     // =====================================================================
     // THAO TÁC TÀI LIỆU (TẢI LÊN, TẢI XUỐNG, XÓA)
     // =====================================================================
-    public async Task<string?> UploadDocumentAsync(int userId, IFormFile? file, string? description)
+    public async Task<string?> UploadDocumentAsync(int userId, IFormFile? file, string? description, int? courseId = null, int? projectId = null)
     {
         if (!await _drive.IsConnectedAsync(userId)) return "Hãy kết nối Google Drive trước khi tải tệp lên.";
         if (file == null || file.Length == 0) return "Vui lòng chọn tệp có nội dung.";
         if (file.Length > 20 * 1024 * 1024) return "Dung lượng tệp tối đa là 20 MB.";
+
+        if (courseId.HasValue && !await _context.Courses.AsNoTracking().AnyAsync(c => c.Id == courseId.Value && c.UserId == userId))
+            return "Môn học được chọn không tồn tại hoặc không thuộc tài khoản của bạn.";
+
+        if (projectId.HasValue && !await _context.Projects.AsNoTracking().AnyAsync(p =>
+                p.Id == projectId.Value && (p.CreatedBy == userId || _context.ProjectMembers.Any(m => m.ProjectId == p.Id && m.UserId == userId))))
+            return "Dự án được chọn không hợp lệ.";
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -734,6 +741,8 @@ public sealed class KnowledgeService
         _context.Documents.Add(new Document
         {
             UserId = userId,
+            CourseId = courseId,
+            ProjectId = projectId,
             FileName = safeName,
             FilePath = "drive:" + driveFileId,
             FileType = extension.TrimStart('.').ToUpperInvariant(),

@@ -1,3 +1,4 @@
+using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models.ViewModels.TaskManagement;
@@ -11,7 +12,13 @@ namespace LifeHub.Controllers
     public class TaskController : Controller
     {
         private readonly ApplicationDbContext _context;
-        public TaskController(ApplicationDbContext context) => _context = context;
+        private readonly AchievementService _achievements;
+
+        public TaskController(ApplicationDbContext context, AchievementService achievements)
+        {
+            _context = context;
+            _achievements = achievements;
+        }
         // GET /Task
         public async Task<IActionResult> Index()
         {
@@ -236,6 +243,7 @@ namespace LifeHub.Controllers
             if (task.ProjectId.HasValue)
                 _context.ProjectActivities.Add(new LifeHub.Models.ProjectManagement.ProjectActivity { ProjectId = task.ProjectId.Value, UserId = userId, Action = isNew ? "task_created" : "task_updated", Detail = $"Đã {(isNew ? "tạo" : "cập nhật")} nhiệm vụ: {task.Title}"[..Math.Min(255, $"Đã {(isNew ? "tạo" : "cập nhật")} nhiệm vụ: {task.Title}".Length)], TargetType = "task", TargetId = task.Id, CreatedAt = DateTime.Now });
             await _context.SaveChangesAsync();
+            if (task.Status == "done") await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = isNew ? "Đã thêm công việc." : "Đã cập nhật công việc.";
             return RedirectToAction(nameof(Task));
         }
@@ -396,6 +404,8 @@ namespace LifeHub.Controllers
                     await _context.SaveChangesAsync();
                 }
             }
+
+            if (task.Status == "done") await _achievements.EvaluateAsync(uid);
 
             return Request.Headers.XRequestedWith == "XMLHttpRequest"
                 ? Json(new { success = true, status = task.Status })

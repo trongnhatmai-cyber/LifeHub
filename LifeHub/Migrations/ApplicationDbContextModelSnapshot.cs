@@ -1085,8 +1085,10 @@ namespace LifeHub.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
-                        .HasColumnName("created_at");
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("GETDATE()");
 
                     b.Property<string>("Description")
                         .HasMaxLength(255)
@@ -1099,12 +1101,17 @@ namespace LifeHub.Migrations
 
                     b.Property<string>("Frequency")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("daily")
                         .HasColumnName("frequency");
 
                     b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
+                        .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
                     b.Property<string>("Name")
@@ -1117,13 +1124,17 @@ namespace LifeHub.Migrations
                         .HasColumnType("date")
                         .HasColumnName("start_date");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at");
+
                     b.Property<int>("UserId")
                         .HasColumnType("int")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "IsActive");
 
                     b.ToTable("lifestyle_plans", (string)null);
                 });
@@ -1139,13 +1150,18 @@ namespace LifeHub.Migrations
 
                     b.Property<string>("DaysOfWeek")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("1,2,3,4,5,6,0")
                         .HasColumnName("days_of_week");
 
-                    b.Property<int>("DurationMin")
+                    b.Property<int>("DurationMinutes")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasColumnName("duration_min");
+                        .HasDefaultValue(15)
+                        .HasColumnName("duration_minutes");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1157,19 +1173,70 @@ namespace LifeHub.Migrations
                         .HasColumnType("int")
                         .HasColumnName("plan_id");
 
-                    b.Property<int>("ReminderMin")
+                    b.Property<int>("ReminderMinutes")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasColumnName("reminder_min");
+                        .HasDefaultValue(0)
+                        .HasColumnName("reminder_minutes");
 
-                    b.Property<TimeOnly>("Time")
+                    b.Property<TimeOnly>("ScheduledTime")
                         .HasColumnType("time")
-                        .HasColumnName("time");
+                        .HasColumnName("scheduled_time");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sort_order");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PlanId");
+                    b.HasIndex("PlanId", "SortOrder");
 
                     b.ToTable("lifestyle_plan_activities", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Models.LifestyleManagement.LifestylePlanLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("CheckDate")
+                        .HasColumnType("date")
+                        .HasColumnName("check_date");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("completed_at")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<bool>("IsCompleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_completed");
+
+                    b.Property<int>("PlanActivityId")
+                        .HasColumnType("int")
+                        .HasColumnName("plan_activity_id");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanActivityId", "CheckDate")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CheckDate");
+
+                    b.ToTable("lifestyle_plan_logs", (string)null);
                 });
 
             modelBuilder.Entity("LifeHub.Models.LifestyleManagement.ProductivityScore", b =>
@@ -2727,6 +2794,12 @@ namespace LifeHub.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("active");
 
+                    b.Property<string>("AdminPermissions")
+                        .HasMaxLength(255)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("admin_permissions");
+
                     b.Property<string>("AvatarUrl")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)")
@@ -2761,6 +2834,12 @@ namespace LifeHub.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)")
                         .HasColumnName("google_subject");
+
+                    b.Property<bool>("IsSuperAdmin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_super_admin");
 
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2")
@@ -3072,6 +3151,21 @@ namespace LifeHub.Migrations
                         .IsRequired();
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("LifeHub.Models.LifestyleManagement.LifestylePlanLog", b =>
+                {
+                    b.HasOne("LifeHub.Models.LifestyleManagement.LifestylePlanActivity", null)
+                        .WithMany()
+                        .HasForeignKey("PlanActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LifeHub.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LifeHub.Models.LifestyleManagement.ProductivityScore", b =>

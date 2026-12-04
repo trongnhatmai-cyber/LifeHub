@@ -30,6 +30,7 @@ namespace LifeHub.Models.ViewModels.AdminManagement
         public List<AdminUserListRow> Rows { get; set; } = new();
         public int Total { get; set; }          // số kết quả sau khi lọc
         public int TotalAll { get; set; }       // tổng số tài khoản trong hệ thống
+        public bool ViewerIsSuperAdmin { get; set; }
         public int Page { get; set; }
         public int PageSize { get; set; }
         public int TotalPages => Math.Max(1, (int)Math.Ceiling(Total / (double)Math.Max(PageSize, 1)));
@@ -44,6 +45,7 @@ namespace LifeHub.Models.ViewModels.AdminManagement
         public string Email { get; set; } = "";
         public string? AvatarUrl { get; set; }
         public UserRole Role { get; set; }
+        public bool IsSuperAdmin { get; set; }
         public DateTime CreatedAt { get; set; }
         public bool Active { get; set; }
         public bool EmailVerified { get; set; }
@@ -59,6 +61,8 @@ namespace LifeHub.Models.ViewModels.AdminManagement
         public string Email { get; set; } = "";
         public string? AvatarUrl { get; set; }
         public UserRole Role { get; set; }
+        public bool IsSuperAdmin { get; set; }
+        public bool ViewerIsSuperAdmin { get; set; }
         public bool Active { get; set; }
         public bool EmailVerified { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -78,7 +82,10 @@ namespace LifeHub.Models.ViewModels.AdminManagement
 
     public static class AdminUserText
     {
-        public static string RoleName(UserRole r) => r == UserRole.Admin ? "Quản trị viên" : "Người dùng";
+        public static string RoleName(UserRole r, bool isSuperAdmin = false) =>
+            r == UserRole.Admin
+                ? (isSuperAdmin ? "Quản trị viên cấp cao" : "Quản trị viên")
+                : "Người dùng";
 
         /// <summary>(nhãn, lớp màu) của trạng thái tài khoản.</summary>
         public static (string Label, string Css) Status(bool active, bool verified) =>

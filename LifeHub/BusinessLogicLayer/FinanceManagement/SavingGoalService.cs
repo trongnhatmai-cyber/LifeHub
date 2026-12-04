@@ -1,4 +1,5 @@
 using System.Data;
+using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models.FinanceManagement;
 using LifeHub.Models.ViewModels.FinanceModules;
@@ -11,8 +12,13 @@ public enum SavingGoalOperationResult { Success, NotFound, Invalid, Insufficient
 public sealed class SavingGoalService
 {
     private readonly ApplicationDbContext _context;
+    private readonly AchievementService _achievements;
 
-    public SavingGoalService(ApplicationDbContext context) => _context = context;
+    public SavingGoalService(ApplicationDbContext context, AchievementService achievements)
+    {
+        _context = context;
+        _achievements = achievements;
+    }
 
     public async Task<SavingGoalPageViewModel> GetPageAsync(int userId, string? requestedStatus)
     {
@@ -126,6 +132,7 @@ public sealed class SavingGoalService
         });
         await _context.SaveChangesAsync();
         await transaction.CommitAsync();
+        if (goal.IsAchieved) await _achievements.EvaluateAsync(userId);
         return SavingGoalOperationResult.Success;
     }
 

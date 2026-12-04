@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models.TimeManagement;
@@ -18,7 +19,13 @@ namespace LifeHub.Controllers
     public class TimeController : Controller
     {
         private readonly ApplicationDbContext _context;
-        public TimeController(ApplicationDbContext context) => _context = context;
+        private readonly AchievementService _achievements;
+
+        public TimeController(ApplicationDbContext context, AchievementService achievements)
+        {
+            _context = context;
+            _achievements = achievements;
+        }
 
         // Nhóm nguồn: khóa, nhãn, màu nhận diện, nơi chỉnh sửa
         private static readonly Dictionary<string, (string Label, string Color, string Origin, string? Controller, string? Action)> Sources = new()
@@ -321,6 +328,7 @@ namespace LifeHub.Controllers
 
             _context.PomodoroSessions.Add(session);
             await _context.SaveChangesAsync();
+            await _achievements.EvaluateAsync(uid);
 
             return Json(new
             {

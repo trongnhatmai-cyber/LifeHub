@@ -347,10 +347,10 @@ namespace LifeHub.Controllers
                 return Back(nameof(Sharing), error: "Nội dung chia sẻ không hợp lệ.");
 
             var userId = User.GetUserId();
-            var owns = parts[0] == "note"
-                ? await _context.Notes.AnyAsync(n => n.Id == itemId && n.UserId == userId)
-                : await _context.Documents.AnyAsync(d => d.Id == itemId && d.UserId == userId);
-            if (!owns) return Back(nameof(Sharing), error: "Bạn chỉ có thể chia sẻ nội dung của chính mình.");
+            string? itemTitle = parts[0] == "note"
+                ? await _context.Notes.AsNoTracking().Where(n => n.Id == itemId && n.UserId == userId).Select(n => n.Title).FirstOrDefaultAsync()
+                : await _context.Documents.AsNoTracking().Where(d => d.Id == itemId && d.UserId == userId).Select(d => d.FileName).FirstOrDefaultAsync();
+            if (itemTitle == null) return Back(nameof(Sharing), error: "Bạn chỉ có thể chia sẻ nội dung của chính mình.");
 
             var email = input.Email.Trim().ToLower();
             var target = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email && u.Active);
@@ -365,6 +365,30 @@ namespace LifeHub.Controllers
                 OwnerId = userId, SharedWithUserId = target.Id, ItemType = parts[0], ItemId = itemId,
                 Permission = input.Permission, CreatedAt = DateTime.Now
             });
+
+            var targetPush = await _context.UserSettings.AsNoTracking()
+                .Where(s => s.UserId == target.Id)
+                .Select(s => (bool?)s.NotifyPush)
+                .FirstOrDefaultAsync() ?? true;
+
+            if (targetPush)
+            {
+                var senderName = User.FindFirstValue(ClaimTypes.Name) ?? "Một người dùng";
+                var kindLabel = parts[0] == "note" ? "ghi chú" : "tài liệu";
+                var permLabel = input.Permission == "edit" ? "được chỉnh sửa" : "chỉ xem";
+                _context.Notifications.Add(new Notification
+                {
+                    UserId = target.Id,
+                    Title = "Bạn nhận được chia sẻ mới",
+                    Message = $"{senderName} đã chia sẻ {kindLabel} “{itemTitle}” ({permLabel}) cho bạn.",
+                    LinkUrl = parts[0] == "note" ? $"/Knowledge/Editor/{itemId}" : "/Knowledge/Documents",
+                    NotificationType = "share",
+                    RefType = parts[0],
+                    RefId = itemId,
+                    IsRead = false,
+                    CreatedAt = DateTime.Now
+                });
+            }
 
             Log(userId, "share", $"Chia sẻ {parts[0]} #{itemId} cho {target.Email}");
             await _context.SaveChangesAsync();

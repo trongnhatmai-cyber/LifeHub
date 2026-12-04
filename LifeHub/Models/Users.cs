@@ -8,6 +8,10 @@ public class User
 
     public UserRole Role { get; set; } = UserRole.User;
 
+    public bool IsSuperAdmin { get; set; } = false;
+
+    public string? AdminPermissions { get; set; }
+
     public string Email { get; set; } = string.Empty;
 
     public string? GoogleSubject { get; set; }

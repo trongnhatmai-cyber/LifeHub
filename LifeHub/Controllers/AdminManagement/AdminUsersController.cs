@@ -1,5 +1,6 @@
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
+using LifeHub.Filters;
 using LifeHub.Models;
 using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.AdminManagement;
@@ -15,6 +16,7 @@ namespace LifeHub.Controllers
     /// Không truy cập ghi chú, tài chính, nhật ký sinh hoạt, công việc... của người dùng.
     /// </summary>
     [Authorize(Policy = "AdminOnly")]
+    [RequireAdminPermission(AdminPermissions.Users)]
     [Route("Admin/Users")]
     public class AdminUsersController : Controller
     {
@@ -30,6 +32,10 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> Index([FromQuery] AdminUserFilter filter)
         {
             var me = User.GetUserId();
+            var viewerIsSuperAdmin = await _context.Users.AsNoTracking()
+                .Where(u => u.Id == me)
+                .Select(u => u.IsSuperAdmin)
+                .FirstOrDefaultAsync();
             var query = _context.Users.AsNoTracking().AsQueryable();
 
             var q = filter.Q?.Trim();
@@ -81,14 +87,15 @@ namespace LifeHub.Controllers
                 .Select(u => new AdminUserListRow
                 {
                     Id = u.Id, FullName = u.FullName, Email = u.Email, AvatarUrl = u.AvatarUrl,
-                    Role = u.Role, CreatedAt = u.CreatedAt, Active = u.Active,
+                    Role = u.Role, IsSuperAdmin = u.IsSuperAdmin, CreatedAt = u.CreatedAt, Active = u.Active,
                     EmailVerified = u.EmailVerified, LastLoginAt = u.LastLoginAt, IsSelf = u.Id == me
                 }).ToListAsync();
 
             return View(new AdminUserListViewModel
             {
                 Filter = filter, Rows = rows, Total = total, Page = page, PageSize = PageSize,
-                TotalAll = await _context.Users.CountAsync()
+                TotalAll = await _context.Users.CountAsync(),
+                ViewerIsSuperAdmin = viewerIsSuperAdmin
             });
         }
 
@@ -98,6 +105,12 @@ namespace LifeHub.Controllers
         [HttpGet("{id:int}")]
         public async Task<IActionResult> Details(int id)
         {
+            var me = User.GetUserId();
+            var viewerIsSuperAdmin = await _context.Users.AsNoTracking()
+                .Where(u => u.Id == me)
+                .Select(u => u.IsSuperAdmin)
+                .FirstOrDefaultAsync();
+
             var u = await _context.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
             if (u == null) return NotFound();
 
@@ -113,9 +126,10 @@ namespace LifeHub.Controllers
             return View(new AdminUserDetailViewModel
             {
                 Id = u.Id, FullName = u.FullName, Email = u.Email, AvatarUrl = u.AvatarUrl,
-                Role = u.Role, Active = u.Active, EmailVerified = u.EmailVerified,
+                Role = u.Role, IsSuperAdmin = u.IsSuperAdmin, ViewerIsSuperAdmin = viewerIsSuperAdmin,
+                Active = u.Active, EmailVerified = u.EmailVerified,
                 CreatedAt = u.CreatedAt, UpdatedAt = u.UpdatedAt, LastLoginAt = u.LastLoginAt,
-                IsSelf = u.Id == User.GetUserId(),
+                IsSelf = u.Id == me,
                 History = logs.Select(l => new AdminUserHistoryRow
                 {
                     AdminName = l.FullName,
@@ -133,14 +147,18 @@ namespace LifeHub.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Lock(int id, string? reason, string? returnUrl)
         {
-            if (id == User.GetUserId()) return Fail(id, "Bạn không thể tự khóa tài khoản của chính mình.", returnUrl);
+            var me = User.GetUserId();
+            if (id == me) return Fail(id, "Bạn không thể tự khóa tài khoản của chính mình.", returnUrl);
 
             reason = reason?.Trim();
             if (string.IsNullOrEmpty(reason)) return Fail(id, "Vui lòng nhập lý do khóa tài khoản.", returnUrl);
             if (reason.Length > MaxReason) return Fail(id, $"Lý do tối đa {MaxReason} ký tự.", returnUrl);
 
+            var actorIsSuper = await _context.Users.AsNoTracking().Where(x => x.Id == me).Select(x => x.IsSuperAdmin).FirstOrDefaultAsync();
             var u = await _context.Users.FirstOrDefaultAsync(x => x.Id == id);
             if (u == null) return NotFound();
+            if (u.IsSuperAdmin) return Fail(id, "Không thể khóa tài khoản Quản trị viên cấp cao.", returnUrl);
+            if (u.Role == UserRole.Admin && !actorIsSuper) return Fail(id, "Chỉ Quản trị viên cấp cao mới có thể khóa tài khoản Admin.", returnUrl);
             if (!u.Active) return Fail(id, "Tài khoản này đã bị khóa từ trước.", returnUrl);
 
             u.Active = false;
@@ -154,8 +172,11 @@ namespace LifeHub.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Unlock(int id, string? returnUrl)
         {
+            var me = User.GetUserId();
+            var actorIsSuper = await _context.Users.AsNoTracking().Where(x => x.Id == me).Select(x => x.IsSuperAdmin).FirstOrDefaultAsync();
             var u = await _context.Users.FirstOrDefaultAsync(x => x.Id == id);
             if (u == null) return NotFound();
+            if (u.Role == UserRole.Admin && !actorIsSuper) return Fail(id, "Chỉ Quản trị viên cấp cao mới có thể mở khóa tài khoản Admin.", returnUrl);
             if (u.Active) return Fail(id, "Tài khoản này đang hoạt động.", returnUrl);
 
             u.Active = true;
@@ -169,16 +190,23 @@ namespace LifeHub.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ChangeRole(int id, string? role, string? returnUrl)
         {
-            if (id == User.GetUserId()) return Fail(id, "Bạn không thể tự thay đổi vai trò của chính mình.", returnUrl);
+            var me = User.GetUserId();
+            var actorIsSuper = await _context.Users.AsNoTracking().Where(x => x.Id == me).Select(x => x.IsSuperAdmin).FirstOrDefaultAsync();
+            if (!actorIsSuper) return Fail(id, "Chỉ Quản trị viên cấp cao mới có quyền cấp hoặc gỡ vai trò Admin.", returnUrl);
+            if (id == me) return Fail(id, "Bạn không thể tự thay đổi vai trò của chính mình.", returnUrl);
             if (!Enum.TryParse<UserRole>(role, true, out var newRole) || !Enum.IsDefined(newRole))
                 return Fail(id, "Vai trò không hợp lệ.", returnUrl);
 
             var u = await _context.Users.FirstOrDefaultAsync(x => x.Id == id);
             if (u == null) return NotFound();
+            if (u.IsSuperAdmin) return Fail(id, "Không thể thay đổi vai trò của Quản trị viên cấp cao.", returnUrl);
             if (u.Role == newRole) return Fail(id, "Tài khoản đã có vai trò này.", returnUrl);
 
             var old = u.Role;
             u.Role = newRole;
+            u.AdminPermissions = newRole == UserRole.Admin
+                ? (string.IsNullOrWhiteSpace(u.AdminPermissions) ? AdminPermissions.DefaultSubAdminCsv : u.AdminPermissions)
+                : null;
             u.UpdatedAt = DateTime.Now;
             Log("admin.user.role", $"[user:{id}] {u.Email} · {AdminUserText.RoleName(old)} → {AdminUserText.RoleName(newRole)}");
             await _context.SaveChangesAsync();

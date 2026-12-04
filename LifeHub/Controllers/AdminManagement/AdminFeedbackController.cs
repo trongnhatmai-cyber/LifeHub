@@ -1,5 +1,6 @@
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
+using LifeHub.Filters;
 using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.AdminManagement;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +15,7 @@ namespace LifeHub.Controllers
     /// (không dựa vào việc View ẩn / hiện nút).
     /// </summary>
     [Authorize(Policy = "AdminOnly")]
+    [RequireAdminPermission(AdminPermissions.Feedback)]
     [Route("Admin/Feedback")]
     public class AdminFeedbackController : Controller
     {

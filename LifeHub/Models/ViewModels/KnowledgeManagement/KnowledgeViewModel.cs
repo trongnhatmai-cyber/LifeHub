@@ -58,6 +58,9 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
 
         [StringLength(255, ErrorMessage = "Mô tả không được dài quá 255 ký tự.")]
         public string? Description { get; set; }
+
+        public int? CourseId { get; set; }
+        public int? ProjectId { get; set; }
     }
 
     // =====================================================

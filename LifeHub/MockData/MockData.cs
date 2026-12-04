@@ -64,7 +64,8 @@ using TaskComment = LifeHub.Models.TaskManagement.TaskComment;
 using TaskTag = LifeHub.Models.TaskManagement.TaskTag;
 using Tag = LifeHub.Models.TaskManagement.Tag;
 
-[assembly: HostingStartup(typeof(LifeHub.MockData.MockDataStartup))]
+// Auto-startup mock seeding disabled so mock accounts do not regenerate automatically.
+// [assembly: HostingStartup(typeof(LifeHub.MockData.MockDataStartup))]
 
 namespace LifeHub.MockData;
 
@@ -83,7 +84,7 @@ public class MockDataStartup : IHostingStartup
 
         bool remove = config.GetValue<bool>("MockData:Remove");
         bool reseed = config.GetValue<bool>("MockData:Reseed");
-        bool enabled = config.GetValue("MockData:Enabled", true);
+        bool enabled = config.GetValue("MockData:Enabled", false);
 
         if (!env.IsDevelopment() && !config.GetValue<bool>("MockData:AllowNonDevelopment"))
         {

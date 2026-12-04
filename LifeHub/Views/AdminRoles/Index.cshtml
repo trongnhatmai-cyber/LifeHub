@@ -20,39 +20,76 @@
 <section class="ad-role-grid" aria-label="Các vai trò">
     <article class="ad-card">
         <div class="ad-card-head"><div><h2>User</h2><p>Người dùng</p></div><span class="ad-pill ad-pill-neutral">@N(Model.UserCount) tài khoản</span></div>
-        <p class="ad-role-desc">Sử dụng các chức năng LifeHub được cấp: học tập, công việc, dự án, tài chính và các phân hệ khác. Không truy cập được khu quản trị.</p>
+        <p class="ad-role-desc">Sử dụng các chức năng LifeHub: học tập, công việc, dự án, tài chính và sinh hoạt. Không truy cập được khu quản trị.</p>
     </article>
     <article class="ad-card">
-        <div class="ad-card-head"><div><h2>Admin</h2><p>Quản trị viên</p></div><span class="ad-pill ad-pill-info">@N(Model.AdminCount) tài khoản</span></div>
-        <p class="ad-role-desc">Truy cập khu quản trị và có toàn bộ nhóm quyền bên dưới. Hiện có @N(Model.ActiveAdminCount) Admin đang hoạt động.</p>
+        <div class="ad-card-head"><div><h2>Admin &amp; Super Admin</h2><p>Phân cấp quản trị</p></div><span class="ad-pill ad-pill-info">@N(Model.AdminCount) tài khoản</span></div>
+        <p class="ad-role-desc"><strong>Super Admin</strong> giữ toàn quyền và điều phối quyền cho <strong>Admin cấp dưới</strong> theo từng chức năng bên dưới. Hiện có @N(Model.ActiveAdminCount) Admin đang hoạt động.</p>
     </article>
 </section>
 
-<!-- Danh sách Admin -->
+<!-- Danh sách Admin & Bật/tắt quyền chi tiết -->
 <section class="ad-card" aria-labelledby="adminListTitle">
-    <div class="ad-card-head"><div><h2 id="adminListTitle">Tài khoản Admin</h2><p>Gỡ quyền sẽ đưa tài khoản về vai trò User và đăng xuất họ khỏi phiên hiện tại.</p></div></div>
+    <div class="ad-card-head">
+        <div>
+            <h2 id="adminListTitle">Tài khoản Quản trị &amp; Quyền chi tiết</h2>
+            <p>Quản trị viên cấp cao luôn có toàn quyền và được bảo vệ. Với Admin cấp dưới, bạn có thể bật/tắt từng quyền và thay đổi có hiệu lực ngay.</p>
+        </div>
+    </div>
     <div class="ad-table-wrap">
         <table class="ad-table">
             <thead>
                 <tr>
                     <th scope="col">Quản trị viên</th>
-                    <th scope="col">Trạng thái</th>
-                    <th scope="col">Đăng nhập gần nhất</th>
+                    <th scope="col">Cấp bậc &amp; Trạng thái</th>
+                    <th scope="col">Quyền được cấp</th>
                     <th scope="col"><span class="ad-sr">Thao tác</span></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var a in Model.Admins)
                 {
+                    var grantedSet = a.Permissions;
                     <tr>
                         <td>
                             <span class="ad-t-title" style="font-weight:700">@a.FullName@if (a.IsSelf) { <span class="ad-internal" style="background:var(--ad-tint);color:var(--ad-ph)">Bạn</span> }</span>
-                            <span class="ad-t-sub">@a.Email</span>
+                            <span class="ad-t-sub">@a.Email · Đăng nhập: @(a.LastLoginAt.HasValue ? a.LastLoginAt.Value.ToString("HH:mm dd/MM/yyyy") : "Chưa đăng nhập")</span>
                         </td>
-                        <td><span class="ad-pill @(a.Active ? "ad-pill-ok" : "ad-pill-bad")">@(a.Active ? "Đang hoạt động" : "Đã khóa")</span></td>
-                        <td class="ad-nowrap">@(a.LastLoginAt.HasValue ? a.LastLoginAt.Value.ToString("HH:mm dd/MM/yyyy") : "Chưa đăng nhập")</td>
+                        <td>
+                            <div style="display:flex;flex-wrap:wrap;gap:6px">
+                                <span class="ad-pill @(a.IsSuperAdmin ? "ad-pill-violet" : "ad-pill-info")">@(a.IsSuperAdmin ? "Quản trị viên cấp cao" : "Admin cấp dưới")</span>
+                                <span class="ad-pill @(a.Active ? "ad-pill-ok" : "ad-pill-bad")">@(a.Active ? "Đang hoạt động" : "Đã khóa")</span>
+                            </div>
+                        </td>
+                        <td>
+                            @if (a.IsSuperAdmin)
+                            {
+                                <span class="ad-muted">Toàn quyền hệ thống (bao gồm Vai trò &amp; phân quyền)</span>
+                            }
+                            else
+                            {
+                                <form method="post" asp-action="UpdatePermissions" asp-route-id="@a.Id" style="display:flex;flex-direction:column;gap:8px">
+                                    <div style="display:flex;flex-wrap:wrap;gap:8px 14px">
+                                        @foreach (var opt in Model.ToggleableOptions)
+                                        {
+                                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:.86rem;cursor:pointer" title="@opt.Description">
+                                                <input type="checkbox" name="permissions" value="@opt.Key" checked="@grantedSet.Contains(opt.Key)" />
+                                                <span>@opt.Label</span>
+                                            </label>
+                                        }
+                                    </div>
+                                    <div>
+                                        <button type="submit" class="ad-btn ad-btn-sm ad-btn-primary">Lưu quyền</button>
+                                    </div>
+                                </form>
+                            }
+                        </td>
                         <td class="ad-right">
-                            @if (a.IsSelf)
+                            @if (a.IsSuperAdmin)
+                            {
+                                <span class="ad-none">Không thể gỡ</span>
+                            }
+                            else if (a.IsSelf)
                             {
                                 <span class="ad-none" title="Bạn không thể gỡ quyền của chính mình">Tài khoản của bạn</span>
                             }
@@ -72,7 +109,7 @@
 
 <!-- Cấp quyền Admin -->
 <section class="ad-card" aria-labelledby="grantTitle">
-    <div class="ad-card-head"><div><h2 id="grantTitle">Cấp quyền Admin</h2><p>Chỉ cấp cho tài khoản đang hoạt động và đã xác minh email. Hãy tìm đúng người trước khi cấp.</p></div></div>
+    <div class="ad-card-head"><div><h2 id="grantTitle">Cấp quyền Admin cấp dưới</h2><p>Chỉ cấp cho tài khoản đang hoạt động và đã xác minh email. Chọn sẵn các quyền được phép trước khi cấp.</p></div></div>
     <form class="ad-filter" style="margin-top:0;padding-top:0;border-top:0" method="get" asp-action="Index" role="search">
         <div class="ad-field is-grow">
             <label for="roleQ">Tìm tài khoản</label>
@@ -91,15 +128,25 @@
         {
             <div class="ad-table-wrap" style="margin-top:14px">
                 <table class="ad-table">
-                    <thead><tr><th scope="col">Tài khoản</th><th scope="col">Tham gia</th><th scope="col"><span class="ad-sr">Thao tác</span></th></tr></thead>
+                    <thead><tr><th scope="col">Tài khoản</th><th scope="col">Tham gia</th><th scope="col">Cấp quyền Admin cấp dưới</th></tr></thead>
                     <tbody>
                         @foreach (var c in Model.Candidates)
                         {
                             <tr>
                                 <td><span class="ad-t-title" style="font-weight:700">@c.FullName</span><span class="ad-t-sub">@c.Email</span></td>
                                 <td class="ad-nowrap">@c.CreatedAt.ToString("dd/MM/yyyy")</td>
-                                <td class="ad-right">
-                                    <form method="post" asp-action="Grant" asp-route-id="@c.Id" data-confirm="Cấp quyền Admin cho @c.FullName (@c.Email)? Họ sẽ vào được toàn bộ khu quản trị.">
+                                <td>
+                                    <form method="post" asp-action="Grant" asp-route-id="@c.Id" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px"
+                                          data-confirm="Cấp quyền Admin cấp dưới cho @c.FullName (@c.Email)?">
+                                        <input type="hidden" name="permissionsSpecified" value="true" />
+                                        @foreach (var opt in Model.ToggleableOptions)
+                                        {
+                                            var isDef = opt.Key == "users" || opt.Key == "feedback";
+                                            <label style="display:inline-flex;align-items:center;gap:5px;font-size:.84rem;cursor:pointer">
+                                                <input type="checkbox" name="permissions" value="@opt.Key" checked="@isDef" />
+                                                <span>@opt.Label</span>
+                                            </label>
+                                        }
                                         <button class="ad-btn ad-btn-sm ad-btn-primary" type="submit">Cấp quyền Admin</button>
                                     </form>
                                 </td>
