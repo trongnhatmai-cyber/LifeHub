@@ -6,11 +6,15 @@
 
 <!-- 1. TẠO CUỘC TRÒ CHUYỆN MỚI -->
 <div class="ai-modal" id="createConvModal" role="dialog" aria-modal="true" aria-labelledby="createConvModalTitle" hidden>
+    <div class="ai-modal-backdrop" data-close></div>
     <div class="ai-modal-box">
-        <div class="ai-modal-head">
-            <h3 id="createConvModalTitle">Cuộc trò chuyện mới</h3>
+        <header class="ai-modal-head">
+            <div>
+                <span class="ai-label">AI ASSISTANT · NEW CHAT</span>
+                <h3 id="createConvModalTitle">Cuộc trò chuyện mới</h3>
+            </div>
             <button type="button" class="ai-modal-close" data-close aria-label="Đóng">&times;</button>
-        </div>
+        </header>
 
         <form asp-controller="AI" asp-action="CreateConversation" method="post" data-validate="create-conv" novalidate>
             <div class="ai-form-grid">
@@ -46,18 +50,22 @@
 
 <!-- 2. ĐỔI TÊN CUỘC TRÒ CHUYỆN -->
 <div class="ai-modal" id="renameConvModal" role="dialog" aria-modal="true" aria-labelledby="renameConvModalTitle" hidden>
+    <div class="ai-modal-backdrop" data-close></div>
     <div class="ai-modal-box">
-        <div class="ai-modal-head">
-            <h3 id="renameConvModalTitle">Đổi tên cuộc trò chuyện</h3>
+        <header class="ai-modal-head">
+            <div>
+                <span class="ai-label">AI ASSISTANT · RENAME</span>
+                <h3 id="renameConvModalTitle">Đổi tên cuộc trò chuyện</h3>
+            </div>
             <button type="button" class="ai-modal-close" data-close aria-label="Đóng">&times;</button>
-        </div>
+        </header>
 
         <form asp-controller="AI" asp-action="RenameConversation" method="post" data-validate="rename-conv" novalidate>
             <input type="hidden" name="Id" value="" />
 
             <div class="ai-form-grid">
                 <div class="field full">
-                    <label for="renameConvTitle">Tiêu đề mới</label>
+                    <label for="renameConvTitle">Tiêu đề mới <span class="required">*</span></label>
                     <input id="renameConvTitle"
                            name="Title"
                            type="text"
@@ -79,15 +87,22 @@
 
 <!-- 3. XÁC NHẬN XÓA CUỘC TRÒ CHUYỆN -->
 <div class="ai-modal" id="deleteConvModal" role="dialog" aria-modal="true" aria-labelledby="deleteConvModalTitle" hidden>
+    <div class="ai-modal-backdrop" data-close></div>
     <div class="ai-modal-box">
-        <div class="ai-modal-head">
-            <h3 id="deleteConvModalTitle">Xác nhận xóa cuộc trò chuyện</h3>
+        <header class="ai-modal-head">
+            <div>
+                <span class="ai-label">AI ASSISTANT · DELETE</span>
+                <h3 id="deleteConvModalTitle">Xác nhận xóa cuộc trò chuyện</h3>
+            </div>
             <button type="button" class="ai-modal-close" data-close aria-label="Đóng">&times;</button>
-        </div>
+        </header>
 
-        <p class="ai-note">
-            Bạn có chắc muốn xóa cuộc trò chuyện <strong data-text="name"></strong> cùng toàn bộ tin nhắn bên trong? Thao tác này không thể hoàn tác.
-        </p>
+        <div class="ai-delete-content">
+            <span class="ai-delete-icon">!</span>
+            <h3>Xóa cuộc trò chuyện?</h3>
+            <p>Bạn có chắc muốn xóa cuộc trò chuyện <strong data-text="name"></strong> cùng toàn bộ tin nhắn bên trong?</p>
+            <p>Thao tác này không thể hoàn tác.</p>
+        </div>
 
         <form asp-controller="AI" asp-action="DeleteConversation" method="post">
             <input type="hidden" name="Id" value="" />

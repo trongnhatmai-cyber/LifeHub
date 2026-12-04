@@ -57,27 +57,33 @@ public sealed class HabitController : Controller
         return View(await _habitService.GetStatisticsAsync(User.GetUserId(), Today, range));
     }
 
-    [HttpPost]
-    public async Task<IActionResult> SaveHabit(SaveHabitInput input)
+    private IActionResult BackToCaller(string fallbackAction)
     {
-        if (!ModelState.IsValid)
-        {
-            TempData["ErrorMessage"] = "Thông tin thói quen chưa hợp lệ. Hãy kiểm tra tên, tần suất và mục tiêu.";
-            return RedirectToAction(nameof(HabitList));
-        }
+        var referer = Request.Headers.Referer.ToString();
+        if (Uri.TryCreate(referer, UriKind.Absolute, out var uri) && string.Equals(uri.Host, Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+            return LocalRedirect(uri.PathAndQuery);
+        return RedirectToAction(fallbackAction);
+    }
 
-        var isNew = input.Id <= 0;
-        var error = await _habitService.SaveAsync(User.GetUserId(), input);
-        if (error != null)
-        {
+    private IActionResult RedirectToLocalHabitPage(string? returnUrl) =>
+        !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? LocalRedirect(returnUrl)
+            : BackToCaller(nameof(HabitTracking));
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveHabit(int? id, string? title, string? frequency, int targetPerPeriod, TimeOnly? reminderTime, string? colorCode, int? goalId, bool active = true)
+    {
+        var error = await _habitService.SaveHabitAsync(User.GetUserId(), id, title, frequency, targetPerPeriod, reminderTime, colorCode, goalId, active);
+        if (error == null)
+            TempData["SuccessMessage"] = id is > 0 ? "Đã cập nhật thói quen." : "Đã tạo thói quen mới.";
+        else
             TempData["ErrorMessage"] = error;
-            return RedirectToAction(nameof(HabitList));
-        }
-        TempData["SuccessMessage"] = isNew ? "Đã tạo thói quen." : "Đã cập nhật thói quen.";
-        return RedirectToAction(nameof(HabitList));
+        return BackToCaller(nameof(HabitList));
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetHabitActive(int id, bool active, string? returnUrl)
     {
         var error = await _habitService.SetActiveAsync(User.GetUserId(), id, active);
@@ -86,14 +92,31 @@ public sealed class HabitController : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> DeleteHabit(int id)
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleActive(int id)
     {
-        var error = await _habitService.DeleteAsync(User.GetUserId(), id);
-        TempData[error == null ? "SuccessMessage" : "ErrorMessage"] = error ?? "Đã xóa thói quen và lịch sử check-in.";
-        return RedirectToAction(nameof(HabitList));
+        var (ok, active, error) = await _habitService.ToggleActiveAsync(User.GetUserId(), id);
+        if (ok)
+            TempData["SuccessMessage"] = active ? "Đã bật lại thói quen." : "Đã tạm dừng thói quen.";
+        else
+            TempData["ErrorMessage"] = error ?? "Không thể đổi trạng thái thói quen.";
+        return BackToCaller(nameof(HabitList));
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteHabit(int id)
+    {
+        var error = await _habitService.DeleteHabitAsync(User.GetUserId(), id);
+        if (error == null)
+            TempData["SuccessMessage"] = "Đã xóa thói quen.";
+        else
+            TempData["ErrorMessage"] = error;
+        return BackToCaller(nameof(HabitList));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleCheckIn(HabitCheckInInput input, string? returnUrl)
     {
         if (!ModelState.IsValid)
@@ -107,6 +130,20 @@ public sealed class HabitController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CheckIn(int habitId, string? checkDate, bool isCompleted)
+    {
+        var day = DateOnly.TryParse(checkDate, out var parsed) ? parsed : Today;
+        var error = await _habitService.CheckInAsync(User.GetUserId(), habitId, day, isCompleted);
+        if (error == null)
+            TempData["SuccessMessage"] = isCompleted ? "Đã check-in thói quen." : "Đã bỏ đánh dấu check-in.";
+        else
+            TempData["ErrorMessage"] = error;
+        return BackToCaller(nameof(HabitTracking));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveCheckIn(HabitCheckInInput input)
     {
         if (!ModelState.IsValid)
@@ -119,8 +156,16 @@ public sealed class HabitController : Controller
         return RedirectToAction(nameof(HabitTracking), new { date = input.CheckDate.ToString("yyyy-MM-dd") });
     }
 
-    private IActionResult RedirectToLocalHabitPage(string? returnUrl) =>
-        !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
-            ? LocalRedirect(returnUrl)
-            : RedirectToAction(nameof(HabitTracking));
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveCheckinNote(int habitId, string? checkDate, int countValue, string? note)
+    {
+        var day = DateOnly.TryParse(checkDate, out var parsed) ? parsed : Today;
+        var error = await _habitService.SaveCheckinNoteAsync(User.GetUserId(), habitId, day, countValue, note);
+        if (error == null)
+            TempData["SuccessMessage"] = "Đã lưu ghi chú check-in.";
+        else
+            TempData["ErrorMessage"] = error;
+        return BackToCaller(nameof(HabitTracking));
+    }
 }

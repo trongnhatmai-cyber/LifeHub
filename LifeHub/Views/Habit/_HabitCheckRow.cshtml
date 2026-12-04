@@ -4,7 +4,23 @@
     var showNote = ViewData["ShowNote"] as bool? ?? false;
     var dateLabel = DateOnly.Parse(Model.DateKey).ToString("dd/MM/yyyy");
 }
-<article class="check-row @(Model.State == "done" ? "is-done" : "")" style="--habit-color:@Model.Color">
+<article class="check-row is-clickable-card @(Model.State == "done" ? "is-done" : "")"
+         style="--habit-color:@Model.Color"
+         role="button"
+         tabindex="0"
+         aria-label="Xem chi tiết thói quen @Model.Title"
+         data-open="habitModal" data-mode="detail" data-editable="true"
+         data-id="@Model.Id" data-name="@Model.Title" data-habittitle="@Model.Title"
+         data-frequency="@Model.Frequency" data-targetperperiod="@Model.TargetPerPeriod"
+         data-targetlabel="@Model.TargetLabel"
+         data-remindertime="@Model.ReminderTime"
+         data-reminderlabel="@(string.IsNullOrEmpty(Model.ReminderTime) ? "Không đặt" : Model.ReminderTime)"
+         data-colorcode="@Model.Color" data-color="@Model.Color"
+         data-goalid="@Model.GoalId" data-goaltitle="@(string.IsNullOrEmpty(Model.GoalTitle) ? "Không liên kết" : Model.GoalTitle)"
+         data-active="@(Model.Active ? "true" : "false")"
+         data-statuslabel="@Model.StatusLabel"
+         data-streaklabel="@Model.CurrentStreak ngày (kỷ lục @Model.LongestStreak ngày)"
+         data-periodlabel="@Model.PeriodDone/@Model.TargetPerPeriod lần trong @Model.PeriodUnit">
     <div class="check-info">
         <span class="check-title"><i class="habit-dot"></i>@Model.Title</span>
         <div class="habit-meta">
@@ -20,10 +36,15 @@
         @if (Model.CurrentStreak > 0) { <span class="streak-chip" title="Streak hiện tại">🔥 @Model.CurrentStreak ngày</span> }
         @if (showNote)
         {
-            <button type="button" class="row-btn" data-open="checkinModal" data-mode="create" data-habitid="@Model.Id" data-checkdate="@Model.DateKey"
-                    data-countvalue="@(Model.CountOnDate > 0 ? Model.CountOnDate : 1)" data-note="@Model.NoteOnDate" data-name="@Model.Title" data-datelabel="@dateLabel">Ghi chú</button>
+            <button type="button" class="row-btn" data-open="checkinModal" data-mode="detail" data-habitid="@Model.Id" data-checkdate="@Model.DateKey"
+                    data-countvalue="@(Model.CountOnDate > 0 ? Model.CountOnDate : 1)"
+                    data-countlabel="@(Model.CountOnDate > 0 ? Model.CountOnDate + " lần" : "Chưa ghi nhận")"
+                    data-statelabel="@Model.StateLabel"
+                    data-color="@Model.Color"
+                    data-note="@Model.NoteOnDate"
+                    data-name="@Model.Title" data-datelabel="@dateLabel">Ghi chú</button>
         }
-        <form asp-controller="Habit" asp-action="ToggleCheckIn" method="post">
+        <form asp-controller="Habit" asp-action="CheckIn" method="post">
             <input type="hidden" name="HabitId" value="@Model.Id" />
             <input type="hidden" name="CheckDate" value="@Model.DateKey" />
             <input type="hidden" name="IsCompleted" value="@(Model.State == "done" ? "false" : "true")" />

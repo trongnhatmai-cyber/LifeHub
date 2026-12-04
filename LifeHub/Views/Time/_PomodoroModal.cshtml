@@ -1,0 +1,39 @@
+@* =====================================================================
+   MODAL CHI TIẾT PHIÊN POMODORO (Time/Pomodoro.cshtml)
+   Phiên Pomodoro do hệ thống tự ghi nhận khi hoàn tất bộ đếm nên chỉ xem chi tiết.
+   ===================================================================== *@
+<div class="time-modal" id="pomoDetailModal" role="dialog" aria-modal="true" aria-labelledby="pomoDetailTitle" hidden>
+    <div class="time-modal-backdrop" data-close></div>
+
+    <div class="time-modal-box">
+        <header class="time-modal-head">
+            <div>
+                <span class="time-label">POMODORO SESSION</span>
+                <h2 id="pomoDetailTitle">Chi tiết phiên tập trung</h2>
+            </div>
+            <button type="button" class="time-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section>
+            <div class="detail-banner"><strong data-text="pomotarget">—</strong></div>
+            <div class="time-detail-information">
+                <div class="time-detail-field">
+                    <span>Thời lượng tập trung</span>
+                    <strong data-text="pomoduration">—</strong>
+                </div>
+                <div class="time-detail-field">
+                    <span>Hoàn thành lúc</span>
+                    <strong data-text="pomotime">—</strong>
+                </div>
+                <div class="time-detail-field full">
+                    <span>Trạng thái</span>
+                    <strong>Hệ thống tự động ghi nhận khi hoàn tất phiên</strong>
+                </div>
+            </div>
+
+            <footer class="time-modal-foot">
+                <button type="button" class="time-btn primary" data-close>Đóng</button>
+            </footer>
+        </section>
+    </div>
+</div>

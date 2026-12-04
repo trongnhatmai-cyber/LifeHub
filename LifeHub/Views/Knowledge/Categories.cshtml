@@ -22,7 +22,11 @@
         <div class="section-heading">
             <div>
                 <h3>Danh mục của tôi</h3>
-                <p>@Model.CategoryCount danh mục · @Model.TotalNotes ghi chú</p>
+                <p>@Model.CategoryCount danh mục · @Model.TotalNotes ghi chú (nhấp vào danh mục để xem chi tiết, sửa hoặc xóa)</p>
+            </div>
+            <div class="view-toggle" data-target="#categoryTree" role="group" aria-label="Kiểu hiển thị">
+                <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+                <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
             </div>
         </div>
 
@@ -32,7 +36,7 @@
         }
         else
         {
-            <ul class="cat-tree">
+            <ul class="cat-tree" id="categoryTree">
                 @foreach (var node in Model.Tree)
                 {
                     <partial name="_CategoryTree" model="node" />
@@ -42,7 +46,6 @@
     </section>
 
     <partial name="_CategoryModal" model="Model.Options" />
-    <partial name="_KnowledgeDeleteModal" model='"DeleteCategory"' />
 </div>
 
 @section Scripts {

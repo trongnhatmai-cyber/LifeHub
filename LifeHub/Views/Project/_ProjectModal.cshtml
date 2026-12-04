@@ -132,7 +132,7 @@
                 <p>Mọi nhiệm vụ, cột mốc và bình luận liên quan trong dự án sẽ bị ảnh hưởng.</p>
             </div>
 
-            <form id="projectDeleteForm" method="post" data-simulate>
+            <form id="projectDeleteForm" method="post" asp-controller="Project" asp-action="Delete">
                 <input type="hidden" name="id" data-pdelete-id />
                 <footer class="project-modal-foot">
                     <button type="button" class="project-btn" data-project-mode="detail">Quay lại</button>

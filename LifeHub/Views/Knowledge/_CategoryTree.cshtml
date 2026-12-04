@@ -4,7 +4,18 @@
     var hasKids = Model.Children.Count > 0;
 }
 <li class="cat-node">
-    <div class="cat-row">
+    <div class="cat-row is-clickable-card"
+         role="button"
+         tabindex="0"
+         aria-label="Xem chi tiết danh mục @Model.Name"
+         data-open="categoryModal" data-mode="detail"
+         data-id="@Model.Id" data-name="@Model.Name" data-parentid="@(Model.ParentId?.ToString() ?? "")"
+         data-parentlabel="@(Model.ParentId.HasValue ? "Danh mục con" : "Danh mục gốc")"
+         data-childlabel="@Model.Children.Count danh mục con"
+         data-totalnoteslabel="@Model.TotalCount ghi chú (riêng mục này: @Model.OwnCount)"
+         data-countlabel="@Model.OwnCount ghi chú"
+         data-count="@Model.TotalCount"
+         data-notesurl="@Url.Action("Notes", "Knowledge", new { categoryId = Model.Id })">
         <button type="button" class="cat-toggle @(hasKids ? "" : "is-leaf")" aria-expanded="@(hasKids ? "true" : "false")" aria-label="Thu gọn hoặc mở rộng @Model.Name" tabindex="@(hasKids ? 0 : -1)">
             <svg class="lh-ico" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
         </button>
@@ -17,9 +28,11 @@
         </div>
         <span class="cat-count">@Model.OwnCount</span>
         <span class="row-actions">
-            <button type="button" class="row-btn" data-open="categoryModal" data-mode="create" data-title="Tạo danh mục con" data-parentid="@Model.Id">+ Con</button>
-            <button type="button" class="row-btn" data-open="categoryModal" data-mode="edit" data-title="Sửa danh mục" data-id="@Model.Id" data-name="@Model.Name" data-parentid="@(Model.ParentId?.ToString() ?? "")">Sửa</button>
-            <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Name" data-count="@Model.TotalCount" data-title="Xóa danh mục">Xóa</button>
+            <button type="button" class="row-btn" data-open="categoryModal" data-mode="edit"
+                    data-title="Chỉnh sửa danh mục" data-id="@Model.Id" data-name="@Model.Name"
+                    data-parentid="@(Model.ParentId?.ToString() ?? "")">Sửa</button>
+            <button type="button" class="row-btn danger" data-open="categoryModal" data-mode="delete"
+                    data-title="Xóa danh mục" data-id="@Model.Id" data-name="@Model.Name" data-count="@Model.TotalCount">Xóa</button>
         </span>
     </div>
     @if (hasKids)

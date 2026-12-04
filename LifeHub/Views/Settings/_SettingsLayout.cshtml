@@ -50,17 +50,8 @@
             </nav>
         </aside>
 
-        <!-- NỘI DUNG BÊN PHẢI -->
+        <!-- NỘI DUNG BÊN PHẢI (Thông báo TempData được _Layout.cshtml hiển thị đồng bộ qua #lhToastStack) -->
         <section class="settings-content">
-            @if (!string.IsNullOrEmpty(success))
-            {
-                <div class="settings-flash success" role="status">@success</div>
-            }
-            @if (!string.IsNullOrEmpty(error))
-            {
-                <div class="settings-flash error" role="alert">@error</div>
-            }
-
             @RenderBody()
         </section>
     </div>

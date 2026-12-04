@@ -1,0 +1,71 @@
+@* =====================================================================
+   MODAL CHECK-IN & GHI CHÚ THÓI QUEN (Dùng cho Habit/HabitTracking và Habit/Index)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #checkinModal với 2 chế độ:
+     - detail : Xem chi tiết trạng thái check-in ngày được chọn
+     - form   : Cập nhật số lần và ghi chú check-in
+   ===================================================================== *@
+<div class="habit-modal" id="checkinModal" role="dialog" aria-modal="true" aria-labelledby="checkinModalTitle" hidden>
+    <div class="habit-modal-backdrop" data-close></div>
+
+    <div class="habit-modal-box">
+        <header class="habit-modal-head">
+            <div>
+                <span class="habit-label">HABIT TRACKING · CHECK-IN</span>
+                <h2 id="checkinModalTitle" data-modal-title>Ghi chú check-in</h2>
+            </div>
+            <button type="button" class="habit-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT CHECK-IN ---------- *@
+        <section data-habit-section="detail" hidden>
+            <div class="detail-banner" data-banner>
+                <strong data-text="name">—</strong>
+                <span class="status st-submitted" data-text="statelabel">—</span>
+            </div>
+
+            <div class="habit-detail-information">
+                <div class="habit-detail-field">
+                    <span>Ngày ghi nhận</span>
+                    <strong data-text="datelabel">—</strong>
+                </div>
+                <div class="habit-detail-field">
+                    <span>Số lần thực hiện</span>
+                    <strong data-text="countlabel">—</strong>
+                </div>
+                <div class="habit-detail-field full">
+                    <span>Ghi chú trong ngày</span>
+                    <strong data-text="note">—</strong>
+                </div>
+            </div>
+
+            <footer class="habit-modal-foot">
+                <button type="button" class="habit-btn" data-close>Đóng</button>
+                <button type="button" class="habit-btn primary" data-edit-detail>Chỉnh sửa ghi chú</button>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: NHẬP SỐ LẦN & GHI CHÚ CHECK-IN ---------- *@
+        <section data-habit-section="form" hidden>
+            <p class="habit-note" style="margin:0 0 14px"><strong data-text="name"></strong> · ngày <span data-text="datelabel"></span></p>
+            <form asp-controller="Habit" asp-action="SaveCheckinNote" method="post" data-validate="checkin" novalidate>
+                <input type="hidden" name="HabitId" />
+                <input type="hidden" name="CheckDate" />
+                <div class="habit-form-grid">
+                    <div class="field full">
+                        <label for="cCount">Giá trị thực hiện (lần) <span class="required">*</span></label>
+                        <input id="cCount" name="CountValue" type="number" min="1" max="1000" value="1" required />
+                    </div>
+                    <div class="field full">
+                        <label for="cNote">Ghi chú</label>
+                        <textarea id="cNote" name="Note" maxlength="200" placeholder="Hôm nay bạn làm thế nào?"></textarea>
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="habit-modal-foot">
+                    <button type="button" class="habit-btn" data-close>Hủy</button>
+                    <button type="submit" class="habit-btn primary">Lưu check-in</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

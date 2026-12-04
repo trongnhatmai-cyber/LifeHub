@@ -79,31 +79,18 @@
                     @if (!r.Graded.Any()) { <div class="study-empty">Chưa có bài nào được chấm điểm.</div> }
                     <div class="grade-foot">
                         <span>Trọng số đã chấm: <strong>@r.GradedWeight%</strong> · Còn lại: <strong>@r.RemainingWeight%</strong></span>
-                        <button type="button" class="study-btn small" data-open="targetModal" data-mode="edit" data-title="Đặt điểm mục tiêu"
-                                data-courseid="@c.Id" data-name="@c.Code - @c.Name" data-targetscore="@(c.TargetScore?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))">Đặt điểm mục tiêu</button>
+                        <div class="row-actions">
+                            <button type="button" class="study-btn small" data-open="targetModal" data-mode="edit" data-title="Đặt điểm mục tiêu"
+                                    data-courseid="@c.Id" data-name="@c.Code - @c.Name" data-targetscore="@(c.TargetScore?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))">Đặt điểm mục tiêu</button>
+                        </div>
                     </div>
                 </div>
             </details>
         }
     </div>
 
-    <div class="study-modal" id="targetModal" role="dialog" aria-modal="true" aria-labelledby="targetModalTitle" hidden>
-        <div class="study-modal-box">
-            <div class="study-modal-head">
-                <h3 id="targetModalTitle" data-modal-title>Đặt điểm mục tiêu</h3>
-                <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <p class="study-note">Môn: <strong data-text="name"></strong></p>
-            <form asp-action="SetTargetScore" method="post">
-                <input type="hidden" name="CourseId" />
-                <div class="field"><label for="tScore">Điểm mục tiêu (thang 10)</label><input id="tScore" name="TargetScore" type="number" min="0" max="10" step="0.1" required /></div>
-                <div class="study-modal-foot">
-                    <button type="button" class="study-btn" data-close>Hủy</button>
-                    <button type="submit" class="study-btn primary">Lưu mục tiêu</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    @* Modal riêng cho menu con Điểm số *@
+    <partial name="_GradeModal" />
 </div>
 
 @section Scripts {

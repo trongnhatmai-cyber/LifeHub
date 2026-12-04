@@ -1,0 +1,130 @@
+@model List<LifeHub.Models.ViewModels.LifestyleManagement.LifePlanOption>
+@using LifeHub.Models.ViewModels.LifestyleManagement
+@* =====================================================================
+   MODAL HOẠT ĐỘNG THỐNG NHẤT (Dùng cho Lifestyle/Index và Lifestyle/Activity)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #activityModal với 3 chế độ bên trong:
+     - detail : Xem chi tiết hoạt động (kèm Chỉnh sửa, Xóa nếu Editable)
+     - form   : Ghi nhận / Chỉnh sửa hoạt động
+     - delete : Xác nhận xóa hoạt động
+   ===================================================================== *@
+<div class="life-modal" id="activityModal" role="dialog" aria-modal="true" aria-labelledby="activityModalTitle" hidden>
+    <div class="life-modal-backdrop" data-close></div>
+
+    <div class="life-modal-box">
+        <header class="life-modal-head">
+            <div>
+                <span class="life-label">LIFESTYLE · ACTIVITY</span>
+                <h2 id="activityModalTitle" data-modal-title>Chi tiết hoạt động</h2>
+            </div>
+            <button type="button" class="life-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT HOẠT ĐỘNG ---------- *@
+        <section data-life-section="detail" hidden>
+            <div class="detail-banner">
+                <strong data-text="name">—</strong>
+                <span class="life-tag" data-text="categorylabel">—</span>
+            </div>
+
+            <div class="life-detail-information">
+                <div class="life-detail-field">
+                    <span>Ngày thực hiện</span>
+                    <strong data-text="datelabel">—</strong>
+                </div>
+                <div class="life-detail-field">
+                    <span>Thời lượng</span>
+                    <strong data-text="durationlabel">—</strong>
+                </div>
+                <div class="life-detail-field full">
+                    <span>Ghi chú</span>
+                    <strong data-text="notes">—</strong>
+                </div>
+            </div>
+
+            <p class="life-note" data-if-readonly hidden>
+                Bạn đang xem tóm tắt từ Tổng quan. Mở trang Hoạt động để chỉnh sửa hoặc xóa bản ghi này.
+            </p>
+
+            <footer class="life-modal-foot">
+                <button type="button" class="life-btn danger-outline" data-delete-detail data-if-editable hidden>Xóa</button>
+                <button type="button" class="life-btn" data-close>Đóng</button>
+                <button type="button" class="life-btn primary" data-edit-detail data-if-editable hidden>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: GHI NHẬN / SỬA HOẠT ĐỘNG ---------- *@
+        <section data-life-section="form" hidden>
+            <form asp-controller="Lifestyle" asp-action="SaveActivity" method="post" data-validate="activity" novalidate>
+                <input type="hidden" name="Id" disabled />
+                <div class="life-form-grid">
+                    <div class="field full">
+                        <label for="aName">Tên hoạt động <span class="required">*</span></label>
+                        <input id="aName" name="Name" maxlength="100" required placeholder="Ví dụ: Chạy bộ công viên" />
+                    </div>
+                    <div class="field">
+                        <label for="aCategory">Danh mục <span class="required">*</span></label>
+                        <select id="aCategory" name="Category" required>
+                            @foreach (var c in LifeCategory.All)
+                            {
+                                <option value="@c.Key">@c.Label</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="aDate">Ngày thực hiện <span class="required">*</span></label>
+                        <input id="aDate" name="ActivityDate" type="date" required />
+                    </div>
+                    <div class="field">
+                        <label for="aStart">Giờ bắt đầu</label>
+                        <input id="aStart" name="StartTime" type="time" />
+                    </div>
+                    <div class="field">
+                        <label for="aDuration">Thời lượng (phút) <span class="required">*</span></label>
+                        <input id="aDuration" name="DurationMin" type="number" min="1" max="1440" value="30" required />
+                    </div>
+                    <div class="field full">
+                        <label for="aLocation">Địa điểm</label>
+                        <input id="aLocation" name="Location" maxlength="150" placeholder="Ví dụ: Công viên Tao Đàn" />
+                    </div>
+                    <div class="field full">
+                        <label for="aPlan">Liên kết hoạt động trong kế hoạch</label>
+                        <select id="aPlan" name="PlanActivityId">
+                            <option value="">Không liên kết</option>
+                            @foreach (var p in Model)
+                            {
+                                <option value="@p.Id">@p.Text</option>
+                            }
+                        </select>
+                        <small>Liên kết để đánh dấu hoạt động trong kế hoạch là đã thực hiện.</small>
+                    </div>
+                    <div class="field full">
+                        <label for="aNotes">Ghi chú</label>
+                        <textarea id="aNotes" name="Notes" maxlength="255" placeholder="Cảm nhận sau buổi tập"></textarea>
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="life-modal-foot">
+                    <button type="button" class="life-btn" data-close>Hủy</button>
+                    <button type="submit" class="life-btn primary">Lưu hoạt động</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 3: XÁC NHẬN XÓA HOẠT ĐỘNG ---------- *@
+        <section data-life-section="delete" hidden>
+            <div class="life-delete-content">
+                <span class="life-delete-icon">!</span>
+                <h3>Xóa hoạt động?</h3>
+                <p>Bạn có chắc chắn muốn xóa <strong data-text="name">—</strong>?</p>
+                <p>Thao tác này không thể hoàn tác.</p>
+            </div>
+            <form asp-controller="Lifestyle" asp-action="DeleteActivity" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="life-modal-foot">
+                    <button type="button" class="life-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="life-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

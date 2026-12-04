@@ -18,29 +18,11 @@ public class CategoryController : Controller
     }
 
     // GET: /Category
-   public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index()
     {
         int userId = User.GetUserId();
-
-        var categories = await _categoryService.GetAllAsync(userId);
-
-        var categoryViewModels = categories.Select(c => new CategoryViewModel
-        {
-            Id = c.Id,
-            Name = c.Name,
-            Type = c.Type,
-            Icon = c.Icon,
-            Color = c.Color,
-            ParentId = c.ParentId,
-
-            Spent = 0,
-            Limit = 0
-        }).ToList();
-
-        return View(
-            "~/Views/Finance/Category.cshtml",
-            categoryViewModels
-        );
+        var categoryViewModels = await _categoryService.GetCategoryPageItemsAsync(userId);
+        return View("~/Views/Finance/Category.cshtml", categoryViewModels);
     }
 
     // GET: /Category/Create
@@ -56,14 +38,19 @@ public class CategoryController : Controller
     public async Task<IActionResult> Create(CategoryViewModel model)
     {
         if (!ModelState.IsValid)
-        {TempData["ErrorMessage"]="Thông tin danh mục không hợp lệ. Hãy kiểm tra tên, loại và màu.";return RedirectToAction(nameof(Index));}
+        {
+            var err = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault();
+            TempData["ErrorMessage"] = err ?? "Thông tin danh mục không hợp lệ. Hãy kiểm tra tên, loại và màu.";
+            return RedirectToAction(nameof(Index));
+        }
 
         int userId = User.GetUserId();
+        var type = string.Equals(model.Type, "Income", StringComparison.OrdinalIgnoreCase) ? "Income" : "Expense";
 
         var category = await _categoryService.CreateAsync(
             userId,
             model.Name,
-            model.Type,
+            type,
             model.Icon,
             model.Color,
             model.ParentId
@@ -71,15 +58,21 @@ public class CategoryController : Controller
 
         if (category == null)
         {
-            ModelState.AddModelError(
-                string.Empty,
-                "Không thể tạo danh mục. Vui lòng kiểm tra dữ liệu hoặc tên danh mục đã tồn tại."
-            );
-
-            TempData["ErrorMessage"]="Không thể tạo danh mục. Hãy kiểm tra dữ liệu hoặc tên danh mục đã tồn tại.";
+            TempData["ErrorMessage"] = "Không thể tạo danh mục. Tên danh mục đã tồn tại hoặc dữ liệu không hợp lệ.";
             return RedirectToAction(nameof(Index));
         }
 
+        if (type == "Expense" && model.MonthlyLimit is > 0)
+        {
+            var budgetErr = await _categoryService.UpsertMonthlyBudgetAsync(userId, category.Id, model.MonthlyLimit);
+            if (budgetErr != null)
+            {
+                TempData["ErrorMessage"] = $"Đã tạo danh mục \"{category.Name}\" nhưng chưa đặt được hạn mức: {budgetErr}";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        TempData["SuccessMessage"] = $"Đã thêm danh mục \"{category.Name}\".";
         return RedirectToAction(nameof(Index));
     }
 
@@ -117,15 +110,20 @@ public class CategoryController : Controller
     public async Task<IActionResult> Edit(CategoryViewModel model)
     {
         if (!ModelState.IsValid)
-        {TempData["ErrorMessage"]="Thông tin chỉnh sửa danh mục không hợp lệ.";return RedirectToAction(nameof(Index));}
+        {
+            var err = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault();
+            TempData["ErrorMessage"] = err ?? "Thông tin chỉnh sửa danh mục không hợp lệ.";
+            return RedirectToAction(nameof(Index));
+        }
 
         int userId = User.GetUserId();
+        var type = string.Equals(model.Type, "Income", StringComparison.OrdinalIgnoreCase) ? "Income" : "Expense";
 
         bool success = await _categoryService.UpdateAsync(
             model.Id,
             userId,
             model.Name,
-            model.Type,
+            type,
             model.Icon,
             model.Color,
             model.ParentId
@@ -133,15 +131,46 @@ public class CategoryController : Controller
 
         if (!success)
         {
-            ModelState.AddModelError(
-                string.Empty,
-                "Không thể cập nhật danh mục. Vui lòng kiểm tra dữ liệu."
-            );
-
-            TempData["ErrorMessage"]="Không thể cập nhật danh mục. Hãy kiểm tra dữ liệu.";
+            TempData["ErrorMessage"] = "Không thể cập nhật danh mục (danh mục mặc định không thể sửa hoặc tên đã tồn tại).";
             return RedirectToAction(nameof(Index));
         }
 
+        var budgetErr = await _categoryService.UpsertMonthlyBudgetAsync(
+            userId,
+            model.Id,
+            type == "Expense" ? model.MonthlyLimit : null);
+        if (budgetErr != null && type == "Expense")
+        {
+            TempData["ErrorMessage"] = $"Đã cập nhật danh mục nhưng lỗi hạn mức: {budgetErr}";
+            return RedirectToAction(nameof(Index));
+        }
+
+        TempData["SuccessMessage"] = $"Đã cập nhật danh mục \"{model.Name.Trim()}\".";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // POST: /Category/SetBudget
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetBudget(int id, decimal? monthlyLimit)
+    {
+        if (id <= 0)
+        {
+            TempData["ErrorMessage"] = "Vui lòng chọn danh mục chi tiêu cần đặt ngân sách.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        int userId = User.GetUserId();
+        var error = await _categoryService.UpsertMonthlyBudgetAsync(userId, id, monthlyLimit);
+        if (error != null)
+        {
+            TempData["ErrorMessage"] = error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        TempData["SuccessMessage"] = (!monthlyLimit.HasValue || monthlyLimit.Value == 0m)
+            ? "Đã bỏ hạn mức ngân sách cho danh mục."
+            : "Đã lưu hạn mức ngân sách tháng.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -164,8 +193,12 @@ public class CategoryController : Controller
         bool success = await _categoryService.DeleteAsync(model.Id, userId);
 
         if (!success)
-        {TempData["ErrorMessage"]="Không thể xóa danh mục vì danh mục đang được sử dụng.";return RedirectToAction(nameof(Index));}
+        {
+            TempData["ErrorMessage"] = "Không thể xóa danh mục (danh mục mặc định hoặc còn danh mục con).";
+            return RedirectToAction(nameof(Index));
+        }
 
+        TempData["SuccessMessage"] = "Đã xóa danh mục thành công.";
         return RedirectToAction(nameof(Index));
     }
 }

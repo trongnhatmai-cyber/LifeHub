@@ -1,0 +1,135 @@
+@model List<LifeHub.Models.ViewModels.HabitManagement.HabitGoalOption>
+@* =====================================================================
+   MODAL THÓI QUEN THỐNG NHẤT (Dùng cho Habit/Index và Habit/HabitList)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #habitModal với 3 chế độ bên trong:
+     - detail : Xem chi tiết thói quen (kèm Chỉnh sửa, Tạm dừng/Bật lại, Lịch sử, Xóa)
+     - form   : Tạo mới / Chỉnh sửa thói quen
+     - delete : Xác nhận xóa thói quen
+   ===================================================================== *@
+<div class="habit-modal" id="habitModal" role="dialog" aria-modal="true" aria-labelledby="habitModalTitle" hidden>
+    <div class="habit-modal-backdrop" data-close></div>
+
+    <div class="habit-modal-box">
+        <header class="habit-modal-head">
+            <div>
+                <span class="habit-label">HABIT MANAGEMENT · HABIT</span>
+                <h2 id="habitModalTitle" data-modal-title>Chi tiết thói quen</h2>
+            </div>
+            <button type="button" class="habit-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT THÓI QUEN ---------- *@
+        <section data-habit-section="detail" hidden>
+            <div class="detail-banner" data-banner>
+                <strong data-text="habittitle">—</strong>
+                <span class="status st-submitted" data-text="statuslabel">—</span>
+            </div>
+
+            <div class="habit-detail-information">
+                <div class="habit-detail-field">
+                    <span>Tần suất &amp; Mục tiêu</span>
+                    <strong data-text="targetlabel">—</strong>
+                </div>
+                <div class="habit-detail-field">
+                    <span>Giờ nhắc nhở</span>
+                    <strong data-text="reminderlabel">—</strong>
+                </div>
+                <div class="habit-detail-field">
+                    <span>Streak hiện tại</span>
+                    <strong data-text="streaklabel">—</strong>
+                </div>
+                <div class="habit-detail-field">
+                    <span>Tiến độ kỳ này</span>
+                    <strong data-text="periodlabel">—</strong>
+                </div>
+                <div class="habit-detail-field full">
+                    <span>Mục tiêu liên kết</span>
+                    <strong data-text="goaltitle">—</strong>
+                </div>
+            </div>
+
+            <footer class="habit-modal-foot">
+                <button type="button" class="habit-btn danger-outline" data-delete-detail data-if-editable hidden>Xóa</button>
+                <form asp-controller="Habit" asp-action="ToggleActive" method="post" class="inline-form" data-if-editable hidden>
+                    <input type="hidden" name="Id" value="" data-habit-id-input />
+                    <button type="submit" class="habit-btn" data-toggle-label>Tạm dừng / Bật lại</button>
+                </form>
+                <a class="habit-btn" asp-controller="Habit" asp-action="HabitStatistics">Thống kê</a>
+                <button type="button" class="habit-btn" data-close>Đóng</button>
+                <button type="button" class="habit-btn primary" data-edit-detail data-if-editable hidden>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: TẠO MỚI / CHỈNH SỬA THÓI QUEN ---------- *@
+        <section data-habit-section="form" hidden>
+            <form asp-controller="Habit" asp-action="SaveHabit" method="post" data-validate="habit" novalidate>
+                <input type="hidden" name="Id" disabled />
+                <div class="habit-form-grid">
+                    <div class="field full">
+                        <label for="hTitle">Tên thói quen <span class="required">*</span></label>
+                        <input id="hTitle" name="Title" maxlength="150" required placeholder="VD: Đọc sách 20 phút" />
+                    </div>
+                    <div class="field">
+                        <label for="hFreq">Tần suất <span class="required">*</span></label>
+                        <select id="hFreq" name="Frequency" required>
+                            <option value="daily">Hằng ngày</option>
+                            <option value="weekly">Hằng tuần</option>
+                            <option value="monthly">Hằng tháng</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="hTarget">Mục tiêu mỗi kỳ (lần) <span class="required">*</span></label>
+                        <input id="hTarget" name="TargetPerPeriod" type="number" min="1" max="31" value="1" required />
+                    </div>
+                    <div class="field">
+                        <label for="hRemind">Giờ nhắc</label>
+                        <input id="hRemind" name="ReminderTime" type="time" />
+                    </div>
+                    <div class="field">
+                        <label for="hColor">Màu hiển thị</label>
+                        <input id="hColor" name="ColorCode" type="color" value="#4f46e5" />
+                    </div>
+                    <div class="field">
+                        <label for="hGoal">Liên kết mục tiêu</label>
+                        <select id="hGoal" name="GoalId">
+                            <option value="">Không liên kết</option>
+                            @foreach (var g in Model)
+                            {
+                                <option value="@g.Id">@g.Title</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="hActive">Trạng thái <span class="required">*</span></label>
+                        <select id="hActive" name="Active" required>
+                            <option value="true">Đang bật</option>
+                            <option value="false">Tạm dừng</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="habit-modal-foot">
+                    <button type="button" class="habit-btn" data-close>Hủy</button>
+                    <button type="submit" class="habit-btn primary">Lưu thói quen</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 3: XÁC NHẬN XÓA THÓI QUEN ---------- *@
+        <section data-habit-section="delete" hidden>
+            <div class="habit-delete-content">
+                <span class="habit-delete-icon">!</span>
+                <h3>Xóa thói quen?</h3>
+                <p>Bạn có chắc chắn muốn xóa thói quen <strong data-text="name">—</strong>?</p>
+                <p>Lịch sử check-in liên quan sẽ bị ảnh hưởng. Hành động này không thể hoàn tác.</p>
+            </div>
+            <form asp-controller="Habit" asp-action="DeleteHabit" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="habit-modal-foot">
+                    <button type="button" class="habit-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="habit-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

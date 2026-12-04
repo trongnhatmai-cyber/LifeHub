@@ -28,40 +28,57 @@ document.addEventListener("DOMContentLoaded", () => {
     const page = document.querySelector(".time-page");
     if (!page) return;
 
-    // ================================================================ 1. TOAST
-    let toastEl = document.getElementById("timeToast");
+    // ================================================================ 1. TOAST (Dùng toast toàn cục chuẩn LifeHub)
+    const toastEl = document.getElementById("timeToast");
     let toastTimer = null;
-    function toast(message) {
-        if (!toastEl) {
-            toastEl = document.createElement("div");
-            toastEl.className = "time-toast";
-            toastEl.setAttribute("role", "status");
-            page.appendChild(toastEl);
+    function toast(message, type = "info") {
+        if (!message) return;
+        if (window.LifeHub && typeof window.LifeHub.toast === "function") {
+            window.LifeHub.toast(message, type);
+            return;
         }
+        if (!toastEl) return;
         toastEl.textContent = message;
         toastEl.hidden = false;
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4500);
     }
-    if (toastEl && !toastEl.hidden && toastEl.textContent.trim()) toast(toastEl.textContent.trim());
+    if (toastEl && !toastEl.hidden && toastEl.textContent.trim()) {
+        toast(toastEl.textContent.trim(), "info");
+        toastEl.hidden = true;
+    }
 
-    const NOT_SAVED = "Đã ghi nhận thao tác trên giao diện.";
+    const SERVER_UNAVAILABLE = "Không thể lưu thay đổi: phân hệ Quản lý thời gian chưa kết nối API lưu/xóa sự kiện trên máy chủ.";
 
-    // ================================================================ 2. MODAL
+    // ================================================================ 2. MODAL THỐNG NHẤT (#eventModal & #pomoDetailModal)
+    // Ánh xạ ID cũ từ ViewModel sang modal thống nhất #eventModal (detail / form / delete)
+    const MODAL_ALIAS = {
+        eventDetailModal: "eventModal",
+        eventFormModal: "eventModal",
+        eventDeleteModal: "eventModal"
+    };
+
+    function resolveModal(id) {
+        return document.getElementById(MODAL_ALIAS[id] || id);
+    }
+
     function openModal(modal) {
         modal.hidden = false;
         document.body.classList.add("time-modal-open");
-        const first = modal.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled)");
+        const activeSection = modal.querySelector("[data-time-section]:not([hidden])") || modal;
+        const first = activeSection.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)");
         if (first) first.focus();
     }
+
     function closeModal(modal) {
         modal.hidden = true;
         if (!document.querySelector(".time-modal:not([hidden])")) document.body.classList.remove("time-modal-open");
     }
-    document.querySelectorAll(".time-modal [required]").forEach(el => {
-        const field = el.closest(".field");
-        if (field) field.classList.add("required");
-    });
+
+    // Tự đánh dấu * đỏ cho nhãn bắt buộc nếu View chưa chèn sẵn <span class="required">*</span>
+    if (window.LifeHub && typeof window.LifeHub.markRequiredLabels === "function") {
+        window.LifeHub.markRequiredLabels(page);
+    }
     document.addEventListener("input", e => {
         const f = e.target.closest && e.target.closest(".field.invalid");
         if (f) f.classList.remove("invalid");
@@ -69,7 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const RESERVED = new Set(["open", "mode", "action", "title", "editable", "originurl", "text"]);
     const ALIAS = { evtitle: "title", evcolor: "color" };
-    let lastTrigger = null;   // nút đã mở modal chi tiết, dùng khi bấm Chỉnh sửa trong modal
+    let lastTrigger = null;   // nút đã mở modal chi tiết, dùng khi bấm Sửa / Nhân bản / Xóa trong modal
 
     function fillText(modal, data) {
         modal.querySelectorAll("[data-text]").forEach(el => {
@@ -78,14 +95,35 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    function switchSection(modal, targetSection) {
+        const sections = modal.querySelectorAll("[data-time-section]");
+        if (!sections.length) return;
+        sections.forEach(sec => { sec.hidden = sec.dataset.timeSection !== targetSection; });
+    }
+
     function prepareForm(modal, trigger, mode) {
-        const form = modal.querySelector("form");
+        const sectionKey = mode === "delete" ? "delete" : "form";
+        switchSection(modal, sectionKey);
+        const section = modal.querySelector(`[data-time-section="${sectionKey}"]`) || modal;
+        const form = section.querySelector("form");
         const titleEl = modal.querySelector("[data-modal-title]");
-        if (titleEl && trigger.dataset.title) titleEl.textContent = trigger.dataset.title;
+        if (titleEl) {
+            titleEl.textContent = trigger.dataset.title || (
+                mode === "edit" ? "Chỉnh sửa sự kiện" :
+                mode === "duplicate" ? "Nhân bản sự kiện" :
+                mode === "delete" ? "Xác nhận xóa sự kiện" : "Thêm sự kiện mới"
+            );
+        }
+        fillText(modal, trigger.dataset);
         if (!form) return;
+
         form.reset();
+        if (window.LifeHub && typeof window.LifeHub.clearFormErrors === "function") {
+            window.LifeHub.clearFormErrors(form);
+        }
         const idInput = form.querySelector('[name="Id"]');
         if (idInput) idInput.disabled = !(mode === "edit" || mode === "delete");
+
         const fields = Array.from(form.elements);
         Object.entries(trigger.dataset).forEach(([raw, value]) => {
             if (RESERVED.has(raw)) return;
@@ -96,16 +134,20 @@ document.addEventListener("DOMContentLoaded", () => {
         if (mode === "duplicate") {
             const t = form.querySelector('[name="Title"]');
             if (t && t.value) t.value = t.value + " (bản sao)";
+            const idEl = form.querySelector('[name="Id"]');
+            if (idEl) { idEl.value = ""; idEl.disabled = true; }
         }
         form.querySelectorAll(".field.invalid").forEach(f => f.classList.remove("invalid"));
         const err = form.querySelector(".form-error");
         if (err) err.hidden = true;
-        fillText(modal, trigger.dataset);
     }
 
     // ================================================================ 3. MODAL CHI TIẾT
     function prepareDetail(modal, trigger) {
         lastTrigger = trigger;
+        switchSection(modal, "detail");
+        const titleEl = modal.querySelector("[data-modal-title]");
+        if (titleEl) titleEl.textContent = "Chi tiết sự kiện";
         const d = trigger.dataset;
         fillText(modal, d);
         const editable = d.editable === "true";
@@ -116,51 +158,92 @@ document.addEventListener("DOMContentLoaded", () => {
             if (d.originurl) a.href = d.originurl;
         });
         modal.querySelectorAll("[data-banner]").forEach(el => el.style.setProperty("--ev-color", d.color || ""));
+        modal.querySelectorAll("[data-time-id-input]").forEach(inp => { inp.value = d.id || ""; });
     }
 
     document.addEventListener("click", event => {
         const opener = event.target.closest("[data-open]");
         if (opener) {
-            const modal = document.getElementById(opener.dataset.open);
+            const modal = resolveModal(opener.dataset.open);
             if (modal) {
                 const mode = opener.dataset.mode || "create";
-                if (mode === "detail") prepareDetail(modal, opener); else prepareForm(modal, opener, mode);
+                if (mode === "detail") prepareDetail(modal, opener);
+                else prepareForm(modal, opener, mode);
                 openModal(modal);
             }
             return;
         }
 
-        // Chỉnh sửa từ modal chi tiết: đóng chi tiết, mở form với dữ liệu của sự kiện vừa xem
+        // Chỉnh sửa từ modal chi tiết: chuyển trực tiếp sang chế độ form ngay trong #eventModal
         const edit = event.target.closest("[data-edit-detail]");
         if (edit && lastTrigger) {
-            closeModal(edit.closest(".time-modal"));
-            const form = document.getElementById("eventFormModal");
-            if (form) {
-                const fake = document.createElement("i");
-                Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
-                fake.dataset.title = "Chỉnh sửa sự kiện";
-                prepareForm(form, fake, "edit");
-                openModal(form);
-            }
+            const modal = edit.closest(".time-modal");
+            const fake = document.createElement("i");
+            Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.title = "Chỉnh sửa sự kiện";
+            prepareForm(modal, fake, "edit");
+            openModal(modal);
+            return;
+        }
+
+        // Nhân bản từ modal chi tiết
+        const dup = event.target.closest("[data-duplicate-detail]");
+        if (dup && lastTrigger) {
+            const modal = dup.closest(".time-modal");
+            const fake = document.createElement("i");
+            Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.title = "Nhân bản sự kiện";
+            prepareForm(modal, fake, "duplicate");
+            openModal(modal);
+            return;
+        }
+
+        // Xóa từ modal chi tiết -> chuyển sang màn xác nhận xóa
+        const del = event.target.closest("[data-delete-detail]");
+        if (del && lastTrigger) {
+            const modal = del.closest(".time-modal");
+            const fake = document.createElement("i");
+            Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.title = "Xác nhận xóa sự kiện";
+            prepareForm(modal, fake, "delete");
+            openModal(modal);
+            return;
+        }
+
+        // Quay lại chi tiết từ màn xác nhận xóa
+        const back = event.target.closest("[data-back-detail]");
+        if (back && lastTrigger) {
+            const modal = back.closest(".time-modal");
+            prepareDetail(modal, lastTrigger);
+            openModal(modal);
             return;
         }
 
         const closer = event.target.closest("[data-close]");
         if (closer) { const m = closer.closest(".time-modal"); if (m) closeModal(m); return; }
-        if (event.target.classList.contains("time-modal")) { closeModal(event.target); return; }
+        if (event.target.classList.contains("time-modal") || event.target.classList.contains("time-modal-backdrop")) {
+            const m = event.target.closest(".time-modal");
+            if (m) closeModal(m);
+            return;
+        }
 
-        // Nút thao tác chưa có Back-end (đánh dấu hoàn thành...)
-        if (event.target.closest("[data-simulate-action]")) toast(NOT_SAVED);
+        // Nút thao tác nhanh trong modal chi tiết chưa có API lưu trên máy chủ
+        if (event.target.closest("[data-simulate-action]")) {
+            toast(SERVER_UNAVAILABLE, "error");
+        }
     });
 
     document.addEventListener("keydown", e => {
         if (e.key === "Escape") document.querySelectorAll(".time-modal:not([hidden])").forEach(closeModal);
     });
 
-    // ================================================================ 4. FORM MÔ PHỎNG
-    document.querySelectorAll("form[data-simulate]").forEach(form => {
+    // ================================================================ 4. KIỂM TRA DỮ LIỆU & GỬI FORM SỰ KIỆN
+    document.querySelectorAll(".time-modal form").forEach(form => {
         form.addEventListener("submit", event => {
-            event.preventDefault();
+            if (form.classList.contains("inline-form") || !form.querySelector('[name="Title"]')) {
+                if (form.hasAttribute("data-simulate")) { event.preventDefault(); toast(SERVER_UNAVAILABLE, "error"); }
+                return;
+            }
             let box = form.querySelector(".form-error");
             if (!box) {
                 box = document.createElement("p");
@@ -169,28 +252,35 @@ document.addEventListener("DOMContentLoaded", () => {
                 box.hidden = true;
                 form.insertBefore(box, form.querySelector(".time-modal-foot"));
             }
-            form.querySelectorAll(".field.invalid").forEach(f => f.classList.remove("invalid"));
 
-            const bad = Array.from(form.elements).filter(el => el.willValidate && !el.checkValidity());
-            const s = form.querySelector('[name="StartTime"]'), e = form.querySelector('[name="EndTime"]');
-            let message = "";
-            if (bad.length) {
-                message = "Chưa nhập đúng: " + bad.map(el => {
-                    const field = el.closest(".field");
-                    if (field) field.classList.add("invalid");
-                    const label = field && field.querySelector("label");
-                    return label ? label.textContent.replace("*", "").trim() : el.name;
-                }).join(", ") + ".";
-            } else if (s && e && s.value && e.value && e.value <= s.value) {
-                message = "Giờ kết thúc phải sau giờ bắt đầu.";
-                e.closest(".field").classList.add("invalid");
+            // Kiểm tra các trường bắt buộc (đánh dấu * đỏ) bằng helper dùng chung
+            if (window.LifeHub && typeof window.LifeHub.validateForm === "function") {
+                const valid = window.LifeHub.validateForm(form);
+                if (!valid) {
+                    event.preventDefault();
+                    box.textContent = "Vui lòng điền đầy đủ và chính xác các trường bắt buộc được đánh dấu (*).";
+                    box.hidden = false;
+                    return;
+                }
             }
-            if (message) { box.textContent = message; box.hidden = false; return; }
+
+            const s = form.querySelector('[name="StartTime"]');
+            const e = form.querySelector('[name="EndTime"]');
+            if (s && e && s.value && e.value && e.value <= s.value) {
+                event.preventDefault();
+                box.textContent = "Thao tác không hợp lệ: Giờ kết thúc phải sau giờ bắt đầu.";
+                box.hidden = false;
+                const field = e.closest(".field");
+                if (field) field.classList.add("invalid");
+                toast("Giờ kết thúc phải sau giờ bắt đầu.", "error");
+                return;
+            }
 
             box.hidden = true;
-            const modal = form.closest(".time-modal");
-            if (modal) closeModal(modal);
-            toast(NOT_SAVED);
+            if (form.hasAttribute("data-simulate")) {
+                event.preventDefault();
+                toast(SERVER_UNAVAILABLE, "error");
+            }
         });
     });
 
@@ -282,31 +372,41 @@ document.addEventListener("DOMContentLoaded", () => {
             })
             .then(r => r.ok ? r.json() : Promise.reject())
             .then(res => {
-                toast("Hoàn thành và đã lưu phiên tập trung vào lịch sử.");
+                toast("Hoàn thành và đã lưu phiên tập trung vào lịch sử.", "success");
                 const list = document.getElementById("pomoHistoryList");
                 const empty = document.getElementById("pomoEmptyState");
                 if (empty) empty.remove();
                 if (list) {
-                    const row = document.createElement("div");
-                    row.className = "history-item";
+                    const completedLabel = res.completedLabel || "Vừa xong";
+                    const durText = (res.durationMinutes || durMin) + " phút";
+                    const row = document.createElement("button");
+                    row.type = "button";
+                    row.className = "history-item is-clickable";
+                    row.dataset.open = "pomoDetailModal";
+                    row.dataset.mode = "detail";
+                    row.dataset.pomotarget = targetLabel;
+                    row.dataset.pomoduration = durText;
+                    row.dataset.pomotime = completedLabel;
+
                     const left = document.createElement("div");
                     const strong = document.createElement("strong");
                     strong.textContent = targetLabel;
                     const small = document.createElement("small");
-                    small.textContent = res.completedLabel || "Vừa xong";
+                    small.textContent = completedLabel;
                     left.appendChild(strong);
                     left.appendChild(small);
                     const badge = document.createElement("span");
                     badge.className = "summary-badge";
-                    badge.textContent = (res.durationMinutes || durMin) + " phút";
+                    badge.textContent = durText;
                     row.appendChild(left);
                     row.appendChild(badge);
                     const heading = list.querySelector(".section-heading");
                     if (heading && heading.nextSibling) list.insertBefore(row, heading.nextSibling);
+                    else if (typeof list.prepend === "function") list.prepend(row);
                     else list.appendChild(row);
                 }
             })
-            .catch(() => toast("Hoàn thành phiên tập trung."));
+            .catch(() => toast("Hoàn thành phiên nhưng chưa lưu được vào lịch sử máy chủ.", "error"));
         }
         function finish() {
             stop();
@@ -318,7 +418,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 saveSession(durMin);
                 setMode(doneFocus % 4 === 0 ? "long" : "short");
             } else {
-                toast("Hết giờ nghỉ. Sẵn sàng cho phiên tiếp theo.");
+                toast("Hết giờ nghỉ. Sẵn sàng cho phiên tiếp theo.", "info");
                 setMode("focus");
             }
         }

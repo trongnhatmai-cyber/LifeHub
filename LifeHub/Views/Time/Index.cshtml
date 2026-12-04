@@ -82,6 +82,7 @@
         <section class="time-card">
             <div class="section-heading">
                 <div><h3>Phân bổ thời gian</h3><p>Theo nhóm, tuần @Model.WeekLabel</p></div>
+                <a class="time-btn small" asp-controller="Time" asp-action="Events">Xem sự kiện &rarr;</a>
             </div>
             @if (totalMin > 0)
             {
@@ -115,6 +116,7 @@
         <section class="time-card">
             <div class="section-heading">
                 <div><h3>Kế hoạch tuần</h3><p>Tiến độ thực hiện kế hoạch @Model.WeekLabel</p></div>
+                <a class="time-btn small" asp-controller="Time" asp-action="Pomodoro">Pomodoro &rarr;</a>
             </div>
             <div class="plan-grid">
                 <div class="plan-stat">Đã lên lịch<strong>@Model.WeekPlannedText</strong></div>
@@ -126,8 +128,8 @@
         </section>
     </div>
 
-    <partial name="_EventFormModal" />
-    <partial name="_EventDetailModal" />
+    @* Modal sự kiện thống nhất (Xem chi tiết / Thêm-Sửa / Xóa) *@
+    <partial name="_EventModal" />
 </div>
 
 @section Scripts {

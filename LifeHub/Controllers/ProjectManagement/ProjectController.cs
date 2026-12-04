@@ -96,6 +96,77 @@ namespace LifeHub.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Edit(int id, string name, string? description, DateTime? startDate, DateTime? dueDate, string? status)
+        {
+            var uid = User.GetUserId();
+            if (!IsManager(id, uid)) return NotFound();
+            var p = _context.Projects.FirstOrDefault(x => x.Id == id);
+            if (p == null) return NotFound();
+
+            name = name?.Trim() ?? string.Empty;
+            description = description?.Trim();
+            var mappedStatus = string.IsNullOrWhiteSpace(status) ? p.Status : NormalizeStatus(status);
+            if (name.Length is < 1 or > 100 || description?.Length > 1000 || !startDate.HasValue || !dueDate.HasValue || startDate.Value.Date > dueDate.Value.Date || mappedStatus == null)
+            {
+                TempData["ErrorMessage"] = "Thông tin chỉnh sửa dự án không hợp lệ (kiểm tra tên, ngày bắt đầu và hạn chót).";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            p.Name = name;
+            p.Description = description;
+            p.StartDate = DateOnly.FromDateTime(startDate.Value);
+            p.DueDate = DateOnly.FromDateTime(dueDate.Value);
+            p.Status = mappedStatus;
+            p.UpdatedAt = DateTime.Now;
+            AddActivity(id, uid, "project_updated", $"Đã cập nhật thông tin dự án \"{name}\".");
+            _context.SaveChanges();
+            TempData["SuccessMessage"] = "Đã cập nhật thông tin dự án.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id)
+        {
+            var uid = User.GetUserId();
+            var p = _context.Projects.FirstOrDefault(x => x.Id == id);
+            if (p == null || (p.CreatedBy != uid && !IsManager(id, uid)))
+            {
+                TempData["ErrorMessage"] = "Bạn không có quyền xóa dự án này hoặc dự án không tồn tại.";
+                return RedirectToAction(nameof(All));
+            }
+
+            // Gỡ liên kết ghi chú & tài liệu trước khi xóa các bảng con của dự án (DeleteBehavior.Restrict)
+            var notes = _context.Notes.Where(n => n.ProjectId == id).ToList();
+            foreach (var n in notes) n.ProjectId = null;
+            var docs = _context.Documents.Where(d => d.ProjectId == id).ToList();
+            foreach (var d in docs) d.ProjectId = null;
+
+            var tasks = _context.Tasks.Where(t => t.ProjectId == id).ToList();
+            var taskIds = tasks.Select(t => t.Id).ToList();
+            if (taskIds.Count > 0)
+            {
+                _context.TaskTags.RemoveRange(_context.TaskTags.Where(tt => taskIds.Contains(tt.TaskId)));
+                _context.TaskComments.RemoveRange(_context.TaskComments.Where(tc => taskIds.Contains(tc.TaskId)));
+                var subTasks = tasks.Where(t => t.ParentTaskId.HasValue).ToList();
+                var rootTasks = tasks.Where(t => !t.ParentTaskId.HasValue).ToList();
+                _context.Tasks.RemoveRange(subTasks);
+                _context.Tasks.RemoveRange(rootTasks);
+            }
+
+            _context.ProjectMilestones.RemoveRange(_context.ProjectMilestones.Where(m => m.ProjectId == id));
+            _context.ProjectActivities.RemoveRange(_context.ProjectActivities.Where(a => a.ProjectId == id));
+            _context.ProjectInvitations.RemoveRange(_context.ProjectInvitations.Where(i => i.ProjectId == id));
+            _context.ProjectMembers.RemoveRange(_context.ProjectMembers.Where(m => m.ProjectId == id));
+            _context.Projects.Remove(p);
+            _context.SaveChanges();
+
+            TempData["SuccessMessage"] = $"Đã xóa dự án \"{p.Name}\".";
+            return RedirectToAction(nameof(All));
+        }
+
+        [HttpPost]
         public IActionResult UpdateStatus(int projectId, string status)
         {var uid=User.GetUserId();if(!IsManager(projectId,uid))return NotFound();var p=_context.Projects.FirstOrDefault(p=>p.Id==projectId);var mapped=NormalizeStatus(status);if(p==null)return NotFound();if(mapped==null)return BadRequest();p.Status=mapped;p.UpdatedAt=DateTime.Now;AddActivity(projectId,uid,"project_status",$"Đã đổi trạng thái dự án thành {DisplayStatus(mapped)}.");_context.SaveChanges();return RedirectToAction(nameof(Details),new{id=projectId});}
 

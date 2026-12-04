@@ -18,15 +18,15 @@
     <form asp-controller="Settings" asp-action="ChangePassword" method="post" class="settings-form" id="passwordForm" novalidate>
         <div class="settings-form-grid">
             <div class="field full">
-                <label for="CurrentPassword">Mật khẩu hiện tại</label>
+                <label for="CurrentPassword">Mật khẩu hiện tại <span class="required">*</span></label>
                 <input id="CurrentPassword" name="CurrentPassword" type="password" required autocomplete="current-password" />
             </div>
             <div class="field">
-                <label for="NewPassword">Mật khẩu mới</label>
+                <label for="NewPassword">Mật khẩu mới <span class="required">*</span></label>
                 <input id="NewPassword" name="NewPassword" type="password" minlength="8" required autocomplete="new-password" />
             </div>
             <div class="field">
-                <label for="ConfirmPassword">Nhập lại mật khẩu mới</label>
+                <label for="ConfirmPassword">Nhập lại mật khẩu mới <span class="required">*</span></label>
                 <input id="ConfirmPassword" name="ConfirmPassword" type="password" minlength="8" required autocomplete="new-password" />
             </div>
         </div>

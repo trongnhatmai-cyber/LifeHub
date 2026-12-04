@@ -4,6 +4,14 @@
     Layout = "_Layout";
     ViewData["Title"] = "Tài liệu học tập";
     ViewData["ActivePage"] = "StudyDocument";
+
+    string D(string title, (string, string)[] rows, (string, string?)[]? links = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            title,
+            rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
+            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 ?? string.Empty })
+        });
 }
 
 @section Styles {
@@ -18,6 +26,7 @@
             <p>Giáo trình, slide, liên kết và ghi chú được gom theo từng môn.</p>
         </div>
         <div class="heading-actions">
+            <a asp-controller="Knowledge" asp-action="Documents" class="study-btn">Kho tài liệu chung (Knowledge) &rarr;</a>
             <button type="button" class="study-btn primary" data-open="documentModal" data-mode="create" data-title="Thêm tài liệu">+ Thêm tài liệu</button>
         </div>
     </header>
@@ -39,14 +48,28 @@
             </select>
             <button type="submit" class="study-btn">Lọc</button>
             @if (Model.HasFilter) { <a asp-action="Documents" class="study-btn">Xóa lọc</a> }
+            <div class="view-toggle" data-target="#studyDocGrid" role="group" aria-label="Kiểu hiển thị">
+                <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+                <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+            </div>
         </form>
 
-        <p class="study-count">Hiển thị @Model.Items.Count / @Model.TotalCount tài liệu</p>
+        <p class="study-count">Hiển thị @Model.Items.Count / @Model.TotalCount tài liệu (nhấp vào thẻ để xem chi tiết)</p>
 
-        <div class="doc-grid">
+        <div class="doc-grid" id="studyDocGrid">
             @foreach (var d in Model.Items)
             {
-                <article class="doc-card" style="--course-color:@d.CourseColor">
+                var docLinks = new List<(string, string?)>();
+                if (!string.IsNullOrEmpty(d.Url)) { docLinks.Add((d.Source == "content" ? "Đọc tài liệu" : "Mở tài liệu", d.Url)); }
+                var detail = D(d.Title, new[]
+                {
+                    ("Môn học", d.CourseCode),
+                    ("Loại", $"{d.KindLabel} · {d.SourceLabel}"),
+                    ("Ngày thêm", d.AddedAt.ToString("dd/MM/yyyy")),
+                    ("Dung lượng", string.IsNullOrEmpty(d.SizeLabel) ? "—" : d.SizeLabel),
+                    ("Ghi chú", string.IsNullOrEmpty(d.Note) ? "Không có ghi chú." : d.Note)
+                }, docLinks.ToArray());
+                <article class="doc-card" style="--course-color:@d.CourseColor" data-detail="@detail">
                     <div class="course-card-top"><span class="summary-badge">@d.CourseCode</span><span class="doc-kind">@d.KindLabel · @d.SourceLabel</span></div>
                     <h3>@d.Title</h3>
                     @if (!string.IsNullOrEmpty(d.Note)) { <p class="course-meta">@d.Note</p> }
@@ -66,7 +89,7 @@
                         {
                             <a class="study-btn small" href="@d.Url" target="_blank" rel="noopener noreferrer">Mở</a>
                         }
-                        <button type="button" class="study-btn small" data-open="deleteModal" data-mode="delete" data-id="@d.Id" data-name="@d.Title">Xóa</button>
+                        <button type="button" class="study-btn small" data-open="documentModal" data-mode="delete" data-title="Xóa tài liệu" data-id="@d.Id" data-name="@d.Title">Xóa</button>
                     </div>
                 </article>
             }
@@ -74,52 +97,8 @@
         @if (!Model.Items.Any()) { <div class="study-empty">Không có tài liệu phù hợp.</div> }
     </section>
 
-    <div class="study-modal" id="documentModal" role="dialog" aria-modal="true" aria-labelledby="documentModalTitle" hidden>
-        <div class="study-modal-box wide">
-            <div class="study-modal-head">
-                <h3 id="documentModalTitle" data-modal-title>Thêm tài liệu</h3>
-                <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <form asp-action="CreateDocument" method="post" enctype="multipart/form-data">
-                <div class="study-form-grid">
-                    <div class="field full"><label for="dTitle">Tên tài liệu</label><input id="dTitle" name="Title" maxlength="200" required /></div>
-                    <div class="field">
-                        <label for="dCourse">Môn học</label>
-                        <select id="dCourse" name="CourseId" required>
-                            <option value="" disabled selected>Chọn môn học</option>
-                            @foreach (var c in Model.Courses) { <option value="@c.Id">@c.Code - @c.Name</option> }
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="dKind">Loại</label>
-                        <select id="dKind" name="Kind" required>
-                            <option value="pdf">PDF</option><option value="slide">Slide</option><option value="link">Liên kết</option>
-                            <option value="video">Video</option><option value="note">Ghi chú</option>
-                        </select>
-                    </div>
-                    <div class="field full">
-                        <label for="dFile">Tệp từ máy tính</label>
-                        <input id="dFile" name="File" type="file" data-max-mb="20"
-                               accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp4" />
-                        <small>PDF, Word, PowerPoint, Excel, ảnh, văn bản hoặc MP4 · tối đa 20 MB.</small>
-                    </div>
-                    <div class="field full">
-                        <label id="dContentLabel">Nội dung (soạn như một tệp Word)</label>
-                        <partial name="_StudyEditor" model='"d"' />
-                        <small>Không bắt buộc. Có thể đọc lại trong web hoặc tải về dạng .doc.</small>
-                    </div>
-                    <div class="field full"><label for="dUrl">Hoặc đường dẫn trực tuyến</label><input id="dUrl" name="Url" maxlength="500" placeholder="https://..." /><small>Cần ít nhất một trong ba: tệp, nội dung hoặc đường dẫn.</small></div>
-                    <div class="field full"><label for="dNote">Ghi chú ngắn</label><input id="dNote" name="Note" maxlength="255" /></div>
-                </div>
-                <div class="study-modal-foot">
-                    <button type="button" class="study-btn" data-close>Hủy</button>
-                    <button type="submit" class="study-btn primary">Thêm tài liệu</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <partial name="_StudyDeleteModal" model='"DeleteDocument"' />
+    @* Modal riêng cho menu con Tài liệu học tập *@
+    <partial name="_DocumentModal" model="Model.Courses" />
 </div>
 
 @section Scripts {

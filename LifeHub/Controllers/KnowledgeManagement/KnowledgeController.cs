@@ -1,6 +1,6 @@
 using LifeHub.BusinessLogicLayer.KnowledgeManagement;
-using LifeHub.Models.ViewModels.KnowledgeManagement;
 using LifeHub.Extensions;
+using LifeHub.Models.ViewModels.KnowledgeManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,8 +26,7 @@ namespace LifeHub.Controllers
         }
 
         // =====================================================================
-        // CÁC MÀN HÌNH (GET). Dữ liệu đang lấy từ KnowledgeMock (giai đoạn front-end).
-        // Khi có back-end: thay KnowledgeMock.* bằng truy vấn trong KnowledgeService.
+        // CÁC MÀN HÌNH (GET) - Lấy dữ liệu thực từ SQL qua KnowledgeService
         // =====================================================================
 
         // GET /Knowledge  - Tổng quan
@@ -35,87 +34,29 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> Index()
         {
             Page("Không gian kiến thức", "KnowledgeOverview");
-
-            var notes = KnowledgeMock.Notes();
-            var docs = KnowledgeMock.Documents();
-            var model = new KnowledgeOverviewPageViewModel
-            {
-                TotalNotes = notes.Count,
-                PinnedCount = notes.Count(n => n.IsPinned),
-                CategoryCount = KnowledgeMock.CategoryRows().Count,
-                DocumentCount = docs.Count,
-                PinnedNotes = notes.Where(n => n.IsPinned).OrderByDescending(n => n.UpdatedAt).Take(4).ToList(),
-                RecentNotes = notes.OrderByDescending(n => n.UpdatedAt).Take(5).ToList(),
-                TopCategories = KnowledgeMock.Tree(),
-                RecentDocuments = docs.OrderByDescending(d => d.UploadedAt).Take(4).ToList(),
-                Activities = KnowledgeMock.Activities().OrderByDescending(a => a.When).ToList(),
-                GoogleDriveConnected = await _googleDriveService.IsConnectedAsync(User.GetUserId())
-            };
+            var model = await _knowledgeService.GetOverviewPageAsync(User.GetUserId());
             return View("~/Views/Knowledge/Index.cshtml", model);
         }
 
         // GET /Knowledge/Notes?q=...&categoryId=2&tag=sql
         [HttpGet]
-        public IActionResult Notes(string? q, int? categoryId, string? tag)
+        public async Task<IActionResult> Notes(string? q, int? categoryId, string? tag)
         {
             Page("Ghi chú của tôi", "Note");
-
-            var all = KnowledgeMock.Notes();
-            IEnumerable<KnowledgeNoteCard> filtered = all;
-
-            if (categoryId.HasValue)
-            {
-                var ids = KnowledgeMock.CategoryWithDescendants(categoryId.Value);
-                filtered = filtered.Where(n => n.CategoryId.HasValue && ids.Contains(n.CategoryId.Value));
-            }
-            if (!string.IsNullOrWhiteSpace(tag))
-                filtered = filtered.Where(n => n.Tags.Any(t => t.Equals(tag.Trim(), StringComparison.OrdinalIgnoreCase)));
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                var key = q.Trim();
-                filtered = filtered.Where(n =>
-                    n.Title.Contains(key, StringComparison.OrdinalIgnoreCase) ||
-                    KnowledgeFormat.HtmlToText(n.ContentHtml).Contains(key, StringComparison.OrdinalIgnoreCase));
-            }
-
-            var model = new KnowledgeNotesPageViewModel
-            {
-                Q = q,
-                CategoryId = categoryId,
-                Tag = tag,
-                TotalCount = all.Count,
-                Notes = filtered.OrderByDescending(n => n.IsPinned).ThenByDescending(n => n.UpdatedAt).ToList(),
-                CategoryOptions = KnowledgeMock.Options(),
-                Tags = all.SelectMany(n => n.Tags)
-                    .GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
-                    .Select(g => new KnowledgeTagCount { Name = g.Key, Count = g.Count() })
-                    .OrderByDescending(t => t.Count).ThenBy(t => t.Name).ToList()
-            };
+            var model = await _knowledgeService.GetNotesPageAsync(User.GetUserId(), q, categoryId, tag);
             return View("~/Views/Knowledge/Notes.cshtml", model);
         }
 
         // GET /Knowledge/Editor        -> ghi chú mới
         // GET /Knowledge/Editor/5      -> sửa ghi chú có Id = 5
         [HttpGet]
-        public IActionResult Editor(int? id)
+        public async Task<IActionResult> Editor(int? id)
         {
-            var model = new KnowledgeEditorPageViewModel { CategoryOptions = KnowledgeMock.Options() };
-
-            if (id.HasValue)
+            var model = await _knowledgeService.GetEditorPageAsync(User.GetUserId(), id);
+            if (model == null)
             {
-                var note = KnowledgeMock.Notes().FirstOrDefault(n => n.Id == id.Value);
-                if (note == null)
-                {
-                    TempData["ErrorMessage"] = "Không tìm thấy ghi chú.";
-                    return RedirectToAction(nameof(Notes));
-                }
-                model.Id = note.Id;
-                model.Title = note.Title;
-                model.ContentHtml = note.ContentHtml;
-                model.CategoryId = note.CategoryId;
-                model.Tags = note.Tags;
-                model.IsPinned = note.IsPinned;
-                model.UpdatedAt = note.UpdatedAt;
+                TempData["ErrorMessage"] = "Không tìm thấy ghi chú.";
+                return RedirectToAction(nameof(Notes));
             }
 
             Page(model.IsNew ? "Ghi chú mới" : "Chỉnh sửa ghi chú", "Note");
@@ -124,17 +65,11 @@ namespace LifeHub.Controllers
 
         // GET /Knowledge/Categories
         [HttpGet]
-        public IActionResult Categories()
+        public async Task<IActionResult> Categories()
         {
             Page("Danh mục ghi chú", "KnowledgeCategory");
-            var tree = KnowledgeMock.Tree();
-            return View("~/Views/Knowledge/Categories.cshtml", new KnowledgeCategoriesPageViewModel
-            {
-                Tree = tree,
-                Options = KnowledgeMock.Options(),
-                CategoryCount = KnowledgeMock.CategoryRows().Count,
-                TotalNotes = tree.Sum(n => n.TotalCount)
-            });
+            var model = await _knowledgeService.GetCategoriesPageAsync(User.GetUserId());
+            return View("~/Views/Knowledge/Categories.cshtml", model);
         }
 
         // GET /Knowledge/Documents?q=...&kind=pdf|word|excel|ppt|image|other
@@ -142,45 +77,25 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> Documents(string? q, string? kind)
         {
             Page("Thư viện tài liệu", "KnowledgeDocument");
-
-            var all = KnowledgeMock.Documents();
-            var key = string.IsNullOrWhiteSpace(kind) ? "all" : kind.Trim().ToLowerInvariant();
-            if (key is not ("all" or "pdf" or "word" or "excel" or "ppt" or "image" or "other")) key = "all";
-
-            IEnumerable<KnowledgeDocCard> filtered = all;
-            if (key != "all") filtered = filtered.Where(d => d.Kind == key);
-            if (!string.IsNullOrWhiteSpace(q))
-                filtered = filtered.Where(d => d.FileName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            var model = new KnowledgeDocumentsPageViewModel
-            {
-                Q = q,
-                Kind = key,
-                TotalCount = all.Count,
-                Items = filtered.OrderByDescending(d => d.UploadedAt).ToList(),
-                KindCounts = all.GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Count()),
-                StorageUsedText = "14,4 MB",
-                GoogleDriveConnected = await _googleDriveService.IsConnectedAsync(User.GetUserId())
-            };
+            var model = await _knowledgeService.GetDocumentsPageAsync(User.GetUserId(), q, kind);
             return View("~/Views/Knowledge/Documents.cshtml", model);
         }
 
         // =====================================================================
-        // BACK-END ĐÃ CÓ SẴN (giữ nguyên): tạo ghi chú, tải lên, Google Drive, tải xuống.
+        // CÁC HÀNH ĐỘNG CRUD THẬT (POST) CHO GHI CHÚ, DANH MỤC VÀ TÀI LIỆU
         // =====================================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateNote([Bind(Prefix = "NoteInput")] SaveKnowledgeNoteInput input)
+        public async Task<IActionResult> CreateNote([Bind(Prefix = "NoteInput")] SaveKnowledgeNoteInput input, string? tags)
         {
             var userId = User.GetUserId();
             if (ModelState.IsValid)
             {
-                // LƯU Ý: Content là HTML từ trình soạn. Phải làm sạch HTML (whitelist thẻ) trong service trước khi lưu.
-                var error = await _knowledgeService.CreateNoteAsync(userId, input);
+                var error = await _knowledgeService.CreateNoteAsync(userId, input, tags);
                 if (error == null)
                 {
-                    TempData["SuccessMessage"] = "Đã lưu ghi chú.";
+                    TempData["SuccessMessage"] = "Đã lưu ghi chú mới.";
                     return RedirectToAction(nameof(Notes));
                 }
                 TempData["ErrorMessage"] = error;
@@ -191,6 +106,81 @@ namespace LifeHub.Controllers
                     ?? "Ghi chú chưa hợp lệ.";
             }
             return RedirectToAction(nameof(Editor));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveNote([Bind(Prefix = "NoteInput")] SaveKnowledgeNoteInput input, string? tags)
+        {
+            var userId = User.GetUserId();
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
+                    ?? "Thông tin cập nhật ghi chú không hợp lệ.";
+                return RedirectToAction(nameof(Editor), new { id = input.Id });
+            }
+
+            var error = await _knowledgeService.SaveNoteAsync(userId, input, tags);
+            if (error == null)
+            {
+                TempData["SuccessMessage"] = "Đã cập nhật ghi chú.";
+                return RedirectToAction(nameof(Notes));
+            }
+
+            TempData["ErrorMessage"] = error;
+            return RedirectToAction(nameof(Editor), new { id = input.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteNote(int id)
+        {
+            var error = await _knowledgeService.DeleteNoteAsync(User.GetUserId(), id);
+            if (error == null)
+                TempData["SuccessMessage"] = "Đã xóa ghi chú.";
+            else
+                TempData["ErrorMessage"] = error;
+
+            return RedirectToAction(nameof(Notes));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveCategory(int? id, string name, int? parentId)
+        {
+            var error = await _knowledgeService.SaveCategoryAsync(User.GetUserId(), id, name, parentId);
+            if (error == null)
+                TempData["SuccessMessage"] = id is > 0 ? "Đã cập nhật danh mục." : "Đã tạo danh mục mới.";
+            else
+                TempData["ErrorMessage"] = error;
+
+            return RedirectToAction(nameof(Categories));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteCategory(int id)
+        {
+            var error = await _knowledgeService.DeleteCategoryAsync(User.GetUserId(), id);
+            if (error == null)
+                TempData["SuccessMessage"] = "Đã xóa danh mục.";
+            else
+                TempData["ErrorMessage"] = error;
+
+            return RedirectToAction(nameof(Categories));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteDocument(int id)
+        {
+            var error = await _knowledgeService.DeleteDocumentAsync(User.GetUserId(), id);
+            if (error == null)
+                TempData["SuccessMessage"] = "Đã xóa tài liệu khỏi thư viện.";
+            else
+                TempData["ErrorMessage"] = error;
+
+            return RedirectToAction(nameof(Documents));
         }
 
         [HttpPost]

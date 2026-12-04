@@ -75,7 +75,7 @@
             return;
         }
 
-        if (e.target.closest("[data-close]") || e.target.classList.contains("ai-modal")) {
+        if (e.target.closest("[data-close]") || e.target.classList.contains("ai-modal") || e.target.classList.contains("ai-modal-backdrop")) {
             closeAllModals();
         }
     });
@@ -329,10 +329,17 @@
         });
     }
 
-    // 6. Kiểm tra hợp lệ tiếng Việt cho form trong Modal
+    // 6. Kiểm tra hợp lệ tiếng Việt cho form trong Modal qua helper dùng chung
+    if (window.LifeHub && typeof window.LifeHub.markRequiredLabels === "function") {
+        window.LifeHub.markRequiredLabels(page);
+    }
     var renameForm = page.querySelector('[data-validate="rename-conv"]');
     if (renameForm) {
         renameForm.addEventListener("submit", function (e) {
+            if (window.LifeHub && typeof window.LifeHub.validateForm === "function" && !window.LifeHub.validateForm(renameForm)) {
+                e.preventDefault();
+                return;
+            }
             var titleEl = renameForm.querySelector('input[name="Title"]');
             var errEl = renameForm.querySelector("[data-form-error]");
             var val = titleEl ? titleEl.value.trim() : "";

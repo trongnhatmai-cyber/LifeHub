@@ -18,7 +18,7 @@
         <div>
             <span class="life-label">KẾ HOẠCH SINH HOẠT</span>
             <h1>Kế hoạch sinh hoạt</h1>
-            <p>Dữ liệu kế hoạch sẽ khả dụng khi phân hệ có bảng lưu trữ trong cơ sở dữ liệu.</p>
+            <p>Thiết lập thời gian biểu lặp lại hằng ngày/tuần và theo dõi tỷ lệ thực hiện.</p>
         </div>
     </header>
 
@@ -43,7 +43,7 @@
 
     @if (!Model.Plans.Any())
     {
-        <section class="life-card"><div class="life-empty">Chưa có bảng SQL để lưu kế hoạch sinh hoạt. Trang hiện không hiển thị dữ liệu mẫu.</div></section>
+        <section class="life-card"><div class="life-empty">Bạn chưa có kế hoạch sinh hoạt nào.</div></section>
     }
     else
     {
@@ -123,14 +123,14 @@
                     <div class="card-actions">
                         <button type="button" class="life-btn primary" data-open="applyModal" data-planid="@sel.Id" data-name="@sel.Name" data-count="@sel.Activities.Count" data-fromdate="@todayKey" @(sel.IsActive ? "" : "disabled") title="@(sel.IsActive ? "Tạo các mục lịch từ kế hoạch" : "Tiếp tục kế hoạch trước khi áp dụng vào lịch")">Áp dụng vào lịch</button>
                         <button type="button" class="life-btn" data-open="planModal" data-mode="edit" data-title="Sửa kế hoạch" data-id="@sel.Id" data-name="@sel.Name" data-description="@sel.Description" data-startdate="@sel.StartDate.ToString("yyyy-MM-dd")" data-enddate="@(sel.EndDate?.ToString("yyyy-MM-dd"))">Sửa kế hoạch</button>
-                        <form method="post" data-simulate class="inline-form"><input type="hidden" name="Id" value="@sel.Id" /><button type="submit" class="life-btn">@(sel.IsActive ? "Tạm dừng" : "Tiếp tục")</button></form>
+                        <form asp-controller="Lifestyle" asp-action="TogglePlan" method="post" class="inline-form"><input type="hidden" name="Id" value="@sel.Id" /><button type="submit" class="life-btn">@(sel.IsActive ? "Tạm dừng" : "Tiếp tục")</button></form>
                     </div>
                 </section>
             }
         </div>
     }
 
-    <partial name="_LifePlanModals" />
+    <partial name="_PlanModal" />
 </div>
 
 @section Scripts {

@@ -154,12 +154,19 @@
     <section class="life-card" aria-labelledby="recentTitle">
         <div class="section-heading">
             <div><h3 id="recentTitle">Hoạt động gần đây</h3><p>Chỉ gồm các hoạt động đã thực sự ghi nhận</p></div>
+            <a class="row-btn" asp-action="Activity">Xem tất cả →</a>
         </div>
         @foreach (var a in Model.Recent)
         {
             <div class="life-row">
                 <div class="life-row-info"><span class="life-row-title">@a.Name</span><div class="life-meta">@a.DateLabel · @a.CategoryLabel</div></div>
-                <span class="life-tag">@a.DurationLabel</span>
+                <div class="row-actions">
+                    <span class="life-tag">@a.DurationLabel</span>
+                    <button type="button" class="row-btn" data-open="activityModal" data-mode="detail" data-editable="false"
+                            data-name="@a.Name" data-categorylabel="@a.CategoryLabel"
+                            data-datelabel="@a.DateLabel" data-durationlabel="@a.DurationLabel"
+                            data-notes="Xem chi tiết hoặc chỉnh sửa tại trang Hoạt động.">Chi tiết</button>
+                </div>
             </div>
         }
         @if (!Model.Recent.Any())
@@ -168,7 +175,7 @@
         }
     </section>
 
-    <partial name="_LifeActivityModals" model="Model.PlanOptions" />
+    <partial name="_ActivityModal" model="Model.PlanOptions" />
 </div>
 
 @section Scripts {

@@ -1,0 +1,151 @@
+@model LifeHub.Models.ViewModels.FinanceModules.WalletPageViewModel
+@using LifeHub.Models.ViewModels.FinanceModules
+@* =====================================================================
+   MODAL VÍ & CHUYỂN TIỀN THỐNG NHẤT (Dùng cho Finance/Wallet.cshtml)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #walletModal với 4 chế độ bên trong:
+     - detail   : Xem chi tiết số dư, thu/chi trong tháng (từ đây bấm Chuyển tiền, Sửa, Xóa)
+     - form     : Thêm / Chỉnh sửa ví (Wallet/Create, Wallet/Edit)
+     - transfer : Chuyển tiền giữa các ví (Wallet/Transfer)
+     - delete   : Xác nhận xóa ví (Wallet/Delete)
+   ===================================================================== *@
+<div class="finance-modal" id="walletModal" role="dialog" aria-modal="true" aria-labelledby="walletModalTitle" hidden>
+    <div class="finance-modal-backdrop" data-close></div>
+
+    <div class="finance-modal-box">
+        <header class="finance-modal-head">
+            <div>
+                <span class="finance-label">FINANCE MANAGEMENT · WALLET</span>
+                <h2 id="walletModalTitle" data-modal-title>Chi tiết ví</h2>
+            </div>
+            <button type="button" class="finance-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT VÍ ---------- *@
+        <section data-fin-section="detail" hidden>
+            <div class="detail-banner" data-banner>
+                <strong data-text="name">—</strong>
+                <span class="summary-badge" data-text="kindlabel">—</span>
+            </div>
+
+            <div class="finance-detail-information">
+                <div class="finance-detail-field full">
+                    <span>Số dư hiện tại</span>
+                    <strong data-text="balancelabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Thu trong tháng</span>
+                    <strong data-text="incomelabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Chi trong tháng</span>
+                    <strong data-text="expenselabel">—</strong>
+                </div>
+            </div>
+
+            <footer class="finance-modal-foot">
+                <button type="button" class="finance-btn danger-outline" data-delete-detail>Xóa ví</button>
+                <button type="button" class="finance-btn" data-transfer-detail>⇄ Chuyển tiền</button>
+                <button type="button" class="finance-btn" data-close>Đóng</button>
+                <button type="button" class="finance-btn primary" data-edit-detail>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: THÊM / SỬA VÍ ---------- *@
+        <section data-fin-section="form" hidden>
+            <form asp-controller="Wallet" asp-action="Create" method="post" novalidate>
+                <input type="hidden" name="Id" disabled />
+                <div class="finance-form-grid">
+                    <div class="field full">
+                        <label for="wName">Tên ví <span class="required">*</span></label>
+                        <input id="wName" name="Name" maxlength="100" placeholder="Ví dụ: Tiền mặt" required />
+                    </div>
+                    <div class="field full" data-create-only>
+                        <label for="wBalance">Số dư ban đầu (₫)</label>
+                        <input id="wBalance" name="OpeningBalance" type="number" min="0" step="1" inputmode="numeric" value="0" placeholder="Số tiền hiện có trong ví" />
+                    </div>
+                    <div class="field">
+                        <label for="wKind">Loại ví <span class="required">*</span></label>
+                        <select id="wKind" name="Kind" required>
+                            <option value="cash">Tiền mặt</option>
+                            <option value="bank">Ngân hàng</option>
+                            <option value="ewallet">Ví điện tử</option>
+                            <option value="savings">Quỹ tiết kiệm</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="wColor">Màu nhận diện</label>
+                        <input id="wColor" name="Color" type="color" value="#e11d48" />
+                    </div>
+                </div>
+                <p class="finance-note">Số dư ban đầu chỉ nhập khi tạo ví. Sau đó số dư thay đổi theo giao dịch và chuyển tiền.</p>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-close>Hủy</button>
+                    <button type="submit" class="finance-btn primary">Lưu ví</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 3: CHUYỂN TIỀN GIỮA CÁC VÍ (Wallet/Transfer) ---------- *@
+        <section data-fin-section="transfer" hidden>
+            <form asp-controller="Wallet" asp-action="Transfer" method="post" data-validate="transfer" novalidate>
+                <div class="finance-form-grid">
+                    <div class="field">
+                        <label for="trFrom">Ví nguồn <span class="required">*</span></label>
+                        <select id="trFrom" name="FromWalletId" required>
+                            <option value="">Chọn ví nguồn</option>
+                            @foreach (var w in Model.Wallets)
+                            {
+                                <option value="@w.Id" data-balance="@FinanceFormat.Plain(w.Balance)">@w.Name — @FinanceFormat.Money(w.Balance)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="trTo">Ví đích <span class="required">*</span></label>
+                        <select id="trTo" name="ToWalletId" required>
+                            <option value="">Chọn ví đích</option>
+                            @foreach (var w in Model.Wallets)
+                            {
+                                <option value="@w.Id">@w.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="trAmount">Số tiền (₫) <span class="required">*</span></label>
+                        <input id="trAmount" name="Amount" type="number" min="1000" step="1" inputmode="numeric" required />
+                    </div>
+                    <div class="field">
+                        <label for="trNote">Ghi chú</label>
+                        <input id="trNote" name="Note" maxlength="200" placeholder="Không bắt buộc" />
+                    </div>
+                </div>
+                @if (Model.Wallets.Count < 2)
+                {
+                    <p class="finance-note warn">Cần có ít nhất hai ví để chuyển tiền.</p>
+                }
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-close>Hủy</button>
+                    <button type="submit" class="finance-btn primary" disabled="@(Model.Wallets.Count < 2)">Xác nhận chuyển</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 4: XÁC NHẬN XÓA VÍ (Wallet/Delete) ---------- *@
+        <section data-fin-section="delete" hidden>
+            <div class="finance-delete-content">
+                <span class="finance-delete-icon">!</span>
+                <h3>Xóa ví?</h3>
+                <p>Bạn có chắc chắn muốn xóa ví <strong data-text="name">—</strong>?</p>
+                <p data-text="note">Chỉ xóa được ví chưa có số dư và chưa phát sinh giao dịch.</p>
+            </div>
+            <form asp-controller="Wallet" asp-action="Delete" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="finance-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

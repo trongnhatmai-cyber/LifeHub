@@ -48,6 +48,10 @@
     --know-muted: #64748b;
     --know-accent: #7c3aed;
     --know-accent-dark: #6d28d9;
+    --know-accent-rgb: 124, 58, 237;
+    --know-danger: #dc2626;
+    --know-danger-bg: #fef2f2;
+    --know-overlay: rgba(15, 23, 42, .56);
     --know-shadow: 0 6px 20px rgba(124, 58, 237, .05);
 
     color: var(--know-text);
@@ -67,6 +71,10 @@ html[data-theme="dark"] .knowledge-page {
     --know-muted: #d8b4fe;
     --know-accent: #c084fc;
     --know-accent-dark: #a855f7;
+    --know-accent-rgb: 192, 132, 252;
+    --know-danger: #f87171;
+    --know-danger-bg: rgba(239, 68, 68, .16);
+    --know-overlay: rgba(2, 6, 23, .72);
     --know-shadow: 0 8px 28px rgba(0, 0, 0, .4);
 }
 
@@ -295,13 +303,17 @@ html[data-theme="dark"] .knowledge-page .know-btn.primary,
     box-shadow: var(--know-shadow);
     transition: border-color .2s ease, box-shadow .2s ease;
 }
-.knowledge-page .note-card:hover { border-color: var(--know-soft); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.08); }
+.knowledge-page .note-card:hover { border-color: var(--know-accent); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.08); }
 .knowledge-page .note-card.pinned { border-top: 3px solid var(--know-accent); }
 .knowledge-page .note-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .knowledge-page .note-pin { color: var(--know-accent); font-size: var(--fs-meta); font-weight: 700; }
 .knowledge-page .note-card h3 { margin: 0 0 6px; font-size: var(--fs-card-title); font-weight: 800; color: var(--know-text); line-height: 1.35; }
-.knowledge-page .note-card h3 a { color: inherit; text-decoration: none; }
-.knowledge-page .note-card h3 a::after { position: absolute; inset: 0; content: ""; border-radius: 16px; }   /* cả thẻ bấm được */
+.knowledge-page .is-clickable-card { cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.knowledge-page .is-clickable-card:focus-visible { outline: 2px solid var(--know-accent); outline-offset: 2px; }
+.knowledge-page .row-btn.danger { color: var(--know-danger); border-color: rgba(220, 38, 38, .28); }
+.knowledge-page .row-btn.danger:hover { background: var(--know-danger); border-color: var(--know-danger); color: #fff; }
+.knowledge-page .know-btn.small.danger { color: var(--know-danger); border-color: rgba(220, 38, 38, .28); background: var(--know-danger-bg); }
+.knowledge-page .know-btn.small.danger:hover { background: var(--know-danger); border-color: var(--know-danger); color: #fff; }
 .knowledge-page .note-excerpt {
     margin: 0 0 12px;
     color: var(--know-muted);
@@ -344,12 +356,12 @@ html[data-theme="dark"] .knowledge-page .know-btn.primary,
 .knowledge-page .note-grid.is-list .note-foot { grid-column: 2; grid-row: 1 / span 4; flex-direction: column; align-items: flex-end; margin: 0; padding: 0; border: 0; }
 
 /* Danh sách rút gọn (khối "Ghi chú gần đây") */
-.knowledge-page .note-rows { display: grid; gap: 4px; }
+.knowledge-page .note-rows { display: grid; gap: 6px; }
 .knowledge-page .note-row {
     display: flex; align-items: center; justify-content: space-between; gap: 14px;
-    padding: 12px 14px; border-radius: 12px; color: var(--know-text); text-decoration: none;
+    padding: 12px 14px; border: 1px solid transparent; border-radius: 12px; color: var(--know-text); text-decoration: none;
 }
-.knowledge-page .note-row:hover { background: var(--know-card); }
+.knowledge-page .note-row:hover { border-color: var(--know-accent); background: var(--know-card); }
 .knowledge-page .note-row b { display: block; font-size: var(--fs-card-title); font-weight: 750; }
 .knowledge-page .note-row small { display: block; margin-top: 2px; color: var(--know-muted); font-size: var(--fs-meta); }
 .knowledge-page .note-row time { color: var(--know-muted); font-size: var(--fs-meta); white-space: nowrap; }
@@ -436,47 +448,181 @@ html[data-theme="dark"] .knowledge-page .know-chip.active,
 
 
 /* =====================================================================
-   13. HỘP THOẠI (MODAL) VÀ FORM
-   Cấu trúc: xem _KnowledgeModals.cshtml. JS: knowledge.js.
+   13. HỘP THOẠI (MODAL) VÀ FORM (CHUẨN PHÂN HỆ WORK - BẢNG MÀU TÍM/VIOLET)
+   - .know-modal: lớp phủ toàn màn hình (fixed), chứa .know-modal-backdrop và .know-modal-box.
+   - .know-modal-box: hộp thoại chính bo góc 24px, cuộn dọc khi nội dung dài.
+   - .know-detail-information + .know-detail-field: lưới 2 cột xem chi tiết ghi chú/danh mục/tài liệu.
+   - .know-form-grid + .field: lưới nhập liệu 2 cột, input/select cao 48px bo 14px nền pastel.
+   - .know-delete-content: khối xác nhận xóa có biểu tượng cảnh báo đỏ.
    ===================================================================== */
 body.know-modal-open { overflow: hidden; }
 
 .knowledge-page .know-modal {
-    position: fixed; inset: 0; z-index: 1200;
-    display: flex; align-items: center; justify-content: center;
-    padding: 20px; background: rgba(8, 10, 15, .55); backdrop-filter: blur(3px);
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.knowledge-page .know-modal[hidden] { display: none; }
+.knowledge-page .know-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--know-overlay);
+    backdrop-filter: blur(4px);
 }
 .knowledge-page .know-modal-box {
-    width: 100%; max-width: 520px; max-height: calc(100vh - 40px); overflow-y: auto;
-    padding: 24px; border: 1px solid var(--know-border); border-radius: 18px;
-    background: var(--know-bg); box-shadow: 0 24px 60px rgba(0, 0, 0, .25);
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 580px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 28px;
+    border: 1px solid var(--know-border);
+    border-radius: 24px;
+    background: var(--know-bg);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .28);
 }
-.knowledge-page .know-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.knowledge-page .know-modal-head h3 { margin: 0; font-size: var(--fs-modal-title); font-weight: 800; }
+.knowledge-page .know-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.knowledge-page .know-modal-head .know-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--know-accent);
+}
+.knowledge-page .know-modal-head h2,
+.knowledge-page .know-modal-head h3 { margin: 0; font-size: var(--fs-modal-title); font-weight: 800; color: var(--know-text); }
 .knowledge-page .know-modal-close {
-    width: 32px; height: 32px; border: 0; border-radius: 10px;
-    background: var(--know-card); color: var(--know-muted); font-size: 20px; line-height: 1; cursor: pointer;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 1px solid var(--know-border);
+    border-radius: 12px;
+    background: var(--know-card);
+    color: var(--know-muted);
+    font-size: var(--fs-2xl);
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
-.knowledge-page .know-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.knowledge-page .know-modal-close:hover {
+    background: var(--know-card-strong);
+    border-color: var(--know-accent);
+    color: var(--know-accent-dark);
+}
+
+/* Lưới xem chi tiết bản ghi kiến thức */
+.knowledge-page .detail-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border-left: 4px solid var(--know-accent);
+    border-radius: 12px;
+    background: var(--know-card);
+}
+.knowledge-page .detail-banner strong { font-size: var(--fs-card-title); color: var(--know-text); overflow-wrap: anywhere; }
+.knowledge-page .know-detail-information {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.knowledge-page .know-detail-field {
+    padding: 12px 14px;
+    border: 1px solid var(--know-border);
+    border-radius: 14px;
+    background: var(--know-card);
+}
+.knowledge-page .know-detail-field.full { grid-column: 1 / -1; }
+.knowledge-page .know-detail-field span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--know-muted);
+    font-size: var(--fs-detail-label);
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.knowledge-page .know-detail-field strong {
+    display: block;
+    font-size: var(--fs-detail-value);
+    font-weight: 700;
+    color: var(--know-text);
+    overflow-wrap: anywhere;
+}
+
+/* Chân modal và biến thể nút xóa nguy hiểm */
+.knowledge-page .know-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.knowledge-page .know-modal-foot .know-btn { min-height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 700; }
+.knowledge-page .know-btn.danger-outline {
+    margin-right: auto;
+    background: var(--know-danger-bg);
+    border-color: rgba(220, 38, 38, .28);
+    color: var(--know-danger);
+}
+.knowledge-page .know-btn.danger-outline:hover { background: var(--know-danger); border-color: var(--know-danger); color: #fff; }
+.knowledge-page .know-delete-content {
+    padding: 20px;
+    border: 1px solid rgba(220, 38, 38, .25);
+    border-radius: 18px;
+    background: var(--know-danger-bg);
+    text-align: center;
+}
+.knowledge-page .know-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, .15);
+    color: var(--know-danger);
+    font-size: 22px;
+    font-weight: 900;
+}
+.knowledge-page .know-delete-content h3 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: var(--know-text); }
+.knowledge-page .know-delete-content p { margin: 4px 0 0; font-size: var(--fs-base); color: var(--know-muted); }
+
 .knowledge-page .know-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .knowledge-page .know-form-grid .full { grid-column: 1 / -1; }
 .knowledge-page .field label { display: block; margin-bottom: 6px; font-size: var(--fs-field-label); font-weight: 700; color: var(--know-muted); }
+.knowledge-page .field label .required { color: var(--know-danger); font-weight: 800; }
 .knowledge-page .field input:not([type="checkbox"]):not([type="file"]):not([type="color"]),
 .knowledge-page .field select {
-    width: 100%; height: 40px; padding: 0 12px;
-    border: 1px solid var(--know-border); border-radius: 10px;
+    width: 100%; height: 48px; padding: 0 14px;
+    border: 1px solid var(--know-border); border-radius: 14px;
     background: var(--know-card); color: var(--know-text); font-size: var(--fs-field-input);
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
-.knowledge-page .field input[type="file"] { width: 100%; font-size: var(--fs-field-input); color: var(--know-muted); }
+.knowledge-page .field input[type="file"] { width: 100%; padding: 10px 12px; border: 1px dashed var(--know-border); border-radius: 14px; background: var(--know-card); font-size: var(--fs-field-input); color: var(--know-muted); }
 .knowledge-page .field textarea {
-    width: 100%; padding: 10px 12px; border: 1px solid var(--know-border); border-radius: 10px;
-    background: var(--know-card); color: var(--know-text); font-size: var(--fs-field-input);
+    width: 100%; min-height: 92px; padding: 12px 14px; border: 1px solid var(--know-border); border-radius: 14px;
+    background: var(--know-card); color: var(--know-text); font-size: var(--fs-field-input); resize: vertical;
 }
 .knowledge-page .field input:focus,
 .knowledge-page .field select:focus,
-.knowledge-page .field textarea:focus { outline: 2px solid var(--know-accent); outline-offset: 1px; }
+.knowledge-page .field textarea:focus {
+    outline: none;
+    border-color: var(--know-accent);
+    box-shadow: 0 0 0 3px rgba(var(--know-accent-rgb), .18);
+    background: var(--know-bg);
+}
 .knowledge-page .field small { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--know-muted); }
-.knowledge-page .know-note { margin: 0 0 4px; font-size: var(--fs-base); line-height: 1.55; color: var(--know-muted); }
+.knowledge-page .know-note { margin: 12px 0 4px; font-size: var(--fs-base); line-height: 1.55; color: var(--know-muted); }
 .knowledge-page .know-warn {
     margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
     background: rgba(217, 119, 6, .14); color: #b45309; font-size: var(--fs-sm); font-weight: 600;
@@ -484,13 +630,16 @@ body.know-modal-open { overflow: hidden; }
 html[data-theme="dark"] .knowledge-page .know-warn,
 :root[data-theme="dark"] .knowledge-page .know-warn { color: #fbbf24; }
 .knowledge-page .form-error {
-    margin: 12px 0 0; padding: 9px 11px; border-radius: 9px;
-    background: rgba(220, 38, 38, .12); color: #dc2626; font-size: var(--fs-sm); font-weight: 600;
+    margin: 14px 0 0; padding: 10px 14px; border: 1px solid rgba(220, 38, 38, .28); border-radius: 12px;
+    background: var(--know-danger-bg); color: var(--know-danger); font-size: var(--fs-sm); font-weight: 600;
 }
-.knowledge-page .field.required > label::after { content: " *"; color: #dc2626; }
 .knowledge-page .field.invalid input,
 .knowledge-page .field.invalid select,
-.knowledge-page .field.invalid textarea { border-color: #dc2626; }
+.knowledge-page .field.invalid textarea,
+.knowledge-page .field .is-invalid {
+    border-color: var(--know-danger) !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
 
 
 /* =====================================================================
@@ -528,15 +677,17 @@ html[data-theme="dark"] .knowledge-page .know-flash.error { color: #f87171; }
    <ul class="cat-tree"> <li class="cat-node"> .cat-row + <ul class="cat-tree cat-children"> </li>
    Phần con thu gọn bằng thuộc tính hidden (JS bật tắt qua .cat-toggle).
    ===================================================================== */
-.knowledge-page .cat-tree { margin: 0; padding: 0; list-style: none; }
-.knowledge-page .cat-children { margin: 6px 0 0 22px; padding-left: 14px; border-left: 2px solid var(--know-border); }
+/* Cây danh mục hỗ trợ cả chế độ Lưới (.cat-tree mặc định) và Danh sách (.cat-tree.is-list) */
 .knowledge-page .cat-node { margin-bottom: 6px; }
+.knowledge-page .cat-tree { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.knowledge-page .cat-tree.is-list { grid-template-columns: 1fr; gap: 8px; }
+.knowledge-page .cat-tree .cat-children { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 8px 0 0 18px; padding-left: 14px; border-left: 2px solid var(--know-soft); list-style: none; }
 .knowledge-page .cat-row {
     display: flex; align-items: center; gap: 10px;
     padding: 12px 14px; border: 1px solid var(--know-border); border-radius: 12px;
     background: var(--know-card);
 }
-.knowledge-page .cat-row:hover { border-color: var(--know-soft); }
+.knowledge-page .cat-row:hover { border-color: var(--know-accent); box-shadow: 0 8px 20px -6px rgba(0, 0, 0, .07); }
 .knowledge-page .cat-toggle {
     display: grid; place-items: center; flex-shrink: 0;
     width: 26px; height: 26px; border: 0; border-radius: 8px;
@@ -579,6 +730,7 @@ html[data-theme="dark"] .knowledge-page .know-flash.error { color: #f87171; }
     display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px;
     border: 1px solid var(--know-border); border-radius: 16px; background: var(--know-bg); box-shadow: var(--know-shadow);
 }
+.knowledge-page .doc-card:hover { border-color: var(--know-accent); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, .08); }
 .knowledge-page .doc-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .knowledge-page .file-badge {
     display: grid; place-items: center; flex-shrink: 0;
@@ -617,6 +769,7 @@ html[data-theme="dark"] .knowledge-page .ft-image { color: #5eead4; }
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 10px 12px; border: 1px solid var(--know-border); border-radius: 12px; background: var(--know-card);
 }
+.knowledge-page .doc-row:hover { border-color: var(--know-accent); }
 .knowledge-page .doc-row .doc-head { flex: 1; }
 .knowledge-page .doc-row .file-badge { width: 38px; height: 38px; }
 
@@ -696,7 +849,8 @@ html[data-theme="dark"] .knowledge-page .editor-status .dirty { color: #fbbf24; 
 @media (max-width: 640px) {
     .knowledge-page .know-summary { grid-template-columns: 1fr; }
     .knowledge-page .know-heading { flex-direction: column; align-items: flex-start; }
-    .knowledge-page .know-form-grid { grid-template-columns: 1fr; }
+    .knowledge-page .know-form-grid,
+    .knowledge-page .know-detail-information { grid-template-columns: 1fr; }
     .knowledge-page .know-toolbar select { flex: 1 1 100%; }
     .knowledge-page .know-card { padding: 16px; }
     .knowledge-page .editor-title { padding: 18px 16px 8px; font-size: var(--fs-5xl); }

@@ -1,7 +1,18 @@
 @model LifeHub.Models.ViewModels.KnowledgeManagement.KnowledgeNoteCard
 @using LifeHub.Models.ViewModels.KnowledgeManagement
-@* Thẻ ghi chú. Tiêu đề là liên kết phủ cả thẻ (xem CSS mục 8); nút ở chân thẻ nằm trên lớp phủ. *@
-<article class="note-card @(Model.IsPinned ? "pinned" : "")">
+@* Thẻ ghi chú: nhấp vào thẻ để mở modal xem chi tiết (#noteModal); chân thẻ có Sửa (mở Editor) và Xóa. *@
+<article class="note-card is-clickable-card @(Model.IsPinned ? "pinned" : "")"
+         role="button"
+         tabindex="0"
+         aria-label="Xem chi tiết ghi chú @Model.Title"
+         data-open="noteModal" data-mode="detail"
+         data-id="@Model.Id" data-name="@Model.Title"
+         data-categorylabel="@Model.CategoryName"
+         data-pinlabel="@(Model.IsPinned ? "Đã ghim" : "Ghi chú thường")"
+         data-updatedlabel="@KnowledgeFormat.Updated(Model.UpdatedAt)"
+         data-tagslabel="@(Model.Tags.Count > 0 ? string.Join(", ", Model.Tags.Select(t => "#" + t)) : "Không có thẻ")"
+         data-excerpt="@(string.IsNullOrWhiteSpace(Model.Excerpt) ? "Chưa có nội dung." : Model.Excerpt)"
+         data-editorurl="@Url.Action("Editor", "Knowledge", new { id = Model.Id })">
     <div class="note-card-top">
         <span class="summary-badge">@Model.CategoryName</span>
         @if (Model.IsPinned)
@@ -9,7 +20,7 @@
             <span class="note-pin" title="Ghi chú đã ghim">Đã ghim</span>
         }
     </div>
-    <h3><a asp-action="Editor" asp-route-id="@Model.Id">@Model.Title</a></h3>
+    <h3>@Model.Title</h3>
     <p class="note-excerpt">@Model.Excerpt</p>
     @if (Model.Tags.Count > 0)
     {
@@ -23,8 +34,9 @@
     <div class="note-foot">
         <span>@KnowledgeFormat.Updated(Model.UpdatedAt)</span>
         <span class="row-actions">
-            <a class="note-open" asp-action="Editor" asp-route-id="@Model.Id">Mở ghi chú →</a>
-            <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Title" data-title="Xóa ghi chú">Xóa</button>
+            <a class="row-btn" asp-action="Editor" asp-route-id="@Model.Id">Sửa</a>
+            <button type="button" class="row-btn danger" data-open="noteModal" data-mode="delete"
+                    data-title="Xóa ghi chú" data-id="@Model.Id" data-name="@Model.Title">Xóa</button>
         </span>
     </div>
 </article>

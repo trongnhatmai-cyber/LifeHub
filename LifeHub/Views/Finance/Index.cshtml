@@ -30,7 +30,6 @@
 }
 
 <div class="finance-page" data-module="overview">
-    <partial name="~/Views/Finance/_FinanceFlash.cshtml" />
 
     <!-- TIÊU ĐỀ -->
     <header class="finance-heading">
@@ -184,7 +183,10 @@
     <section class="finance-card finance-block">
         <div class="section-heading">
             <div><h3>Ngân sách tháng</h3><p>Theo dõi giới hạn chi tiêu tổng thể</p></div>
-            <span class="summary-badge">@DateTime.Today.ToString("MM/yyyy")</span>
+            <div class="heading-actions">
+                <span class="summary-badge">@DateTime.Today.ToString("MM/yyyy")</span>
+                <a asp-controller="Category" asp-action="Index" class="finance-btn small">Chi tiết ngân sách →</a>
+            </div>
         </div>
 
         @if (hasBudget)
@@ -279,7 +281,7 @@
         <div class="table-wrap">
             <table class="finance-table">
                 <thead>
-                    <tr><th>Nội dung</th><th>Danh mục</th><th>Ngày</th><th class="right">Số tiền</th></tr>
+                    <tr><th>Nội dung</th><th>Danh mục</th><th>Ngày</th><th class="right">Số tiền</th><th class="right">Chi tiết</th></tr>
                 </thead>
                 <tbody id="transactionBody">
                     @if (Model.Transactions != null)
@@ -287,14 +289,23 @@
                         foreach (var t in Model.Transactions)
                         {
                             var kind = (t.Type ?? "").ToLowerInvariant();
+                            var typeLabel = kind == "income" ? "Thu nhập" : kind == "transfer" ? "Chuyển tiền" : "Chi tiêu";
+                            var amountLabel = (kind == "income" ? "+" : kind == "transfer" ? "↔ " : "-") + FinanceFormat.Money(t.Amount);
                             <tr data-type="@kind" data-date="@t.Date.ToString("yyyy-MM-dd")" data-month="@t.Date.ToString("yyyy-MM")">
                                 <td><strong>@t.Name</strong></td>
                                 <td><span class="summary-badge">@t.Category</span></td>
                                 <td class="muted">@t.Date.ToString("dd/MM/yyyy")</td>
                                 <td class="right">
                                     <strong class="@(kind == "income" ? "text-income" : kind == "transfer" ? "" : "text-expense")">
-                                        @(kind == "income" ? "+" : kind == "transfer" ? "↔ " : "-")@FinanceFormat.Money(t.Amount)
+                                        @amountLabel
                                     </strong>
+                                </td>
+                                <td class="right">
+                                    <button type="button" class="row-btn" data-open="transactionModal" data-mode="detail"
+                                            data-name="@t.Name" data-typelabel="@typeLabel" data-amountlabel="@amountLabel"
+                                            data-datelabel="@t.Date.ToString("dd/MM/yyyy")" data-categoryname="@t.Category"
+                                            data-walletname="Theo chi tiết giao dịch" data-editable="false" data-deletable="false"
+                                            data-readonly="true" data-transfer="@(kind == "transfer" ? "true" : "false")">Xem</button>
                                 </td>
                             </tr>
                         }
@@ -308,7 +319,7 @@
         </div>
     </section>
 
-    <partial name="~/Views/Finance/_TransactionModals.cshtml" model='"overview"' />
+    <partial name="~/Views/Finance/_TransactionModal.cshtml" model='"overview"' />
 </div>
 
 @section Scripts {

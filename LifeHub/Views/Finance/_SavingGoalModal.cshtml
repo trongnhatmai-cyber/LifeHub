@@ -1,0 +1,137 @@
+@model LifeHub.Models.ViewModels.FinanceModules.SavingGoalPageViewModel
+@using LifeHub.Models.ViewModels.FinanceModules
+@* =====================================================================
+   MODAL MỤC TIÊU TIẾT KIỆM THỐNG NHẤT (Dùng cho Finance/SavingGoal.cshtml)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #goalModal với 4 chế độ bên trong:
+     - detail     : Xem chi tiết mục tiêu (từ đây bấm + Nạp tiền, Chỉnh sửa, Xóa)
+     - form       : Tạo mới / Chỉnh sửa mục tiêu (SavingGoal/Create, SavingGoal/Edit)
+     - contribute : Nạp tiền từ ví nguồn vào mục tiêu (SavingGoal/Contribute)
+     - delete     : Xác nhận xóa mục tiêu (SavingGoal/Delete)
+   ===================================================================== *@
+<div class="finance-modal" id="goalModal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle" hidden>
+    <div class="finance-modal-backdrop" data-close></div>
+
+    <div class="finance-modal-box">
+        <header class="finance-modal-head">
+            <div>
+                <span class="finance-label">FINANCE MANAGEMENT · SAVING GOAL</span>
+                <h2 id="goalModalTitle" data-modal-title>Chi tiết mục tiêu tiết kiệm</h2>
+            </div>
+            <button type="button" class="finance-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT MỤC TIÊU ---------- *@
+        <section data-fin-section="detail" hidden>
+            <div class="detail-banner" data-banner>
+                <strong data-text="goaltitle">—</strong>
+                <span class="summary-badge" data-text="statelabel">—</span>
+            </div>
+
+            <div class="finance-detail-information">
+                <div class="finance-detail-field">
+                    <span>Đã tiết kiệm</span>
+                    <strong data-text="currentlabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Số tiền mục tiêu</span>
+                    <strong data-text="targetlabel">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Còn cần tích lũy</span>
+                    <strong data-text="remaining">—</strong>
+                </div>
+                <div class="finance-detail-field">
+                    <span>Thời hạn</span>
+                    <strong data-text="deadlinelabel">—</strong>
+                </div>
+            </div>
+
+            <footer class="finance-modal-foot">
+                <button type="button" class="finance-btn danger-outline" data-delete-detail>Xóa</button>
+                <button type="button" class="finance-btn" data-contribute-detail data-if-not-achieved hidden>+ Nạp tiền</button>
+                <button type="button" class="finance-btn" data-close>Đóng</button>
+                <button type="button" class="finance-btn primary" data-edit-detail>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: TẠO / CHỈNH SỬA MỤC TIÊU ---------- *@
+        <section data-fin-section="form" hidden>
+            <form asp-controller="SavingGoal" asp-action="Create" method="post" novalidate>
+                <input type="hidden" name="Id" disabled />
+                <div class="finance-form-grid">
+                    <div class="field full">
+                        <label for="gTitle">Tên mục tiêu <span class="required">*</span></label>
+                        <input id="gTitle" name="Title" maxlength="100" placeholder="Ví dụ: Mua laptop" required />
+                    </div>
+                    <div class="field">
+                        <label for="gTarget">Số tiền mục tiêu (₫) <span class="required">*</span></label>
+                        <input id="gTarget" name="TargetAmount" type="number" min="1000" step="1" inputmode="numeric" required />
+                    </div>
+                    <div class="field">
+                        <label for="gDeadline">Thời hạn</label>
+                        <input id="gDeadline" name="Deadline" type="date" />
+                    </div>
+                    <div class="field">
+                        <label for="gColor">Màu nhận diện</label>
+                        <input id="gColor" name="Color" type="color" value="#e11d48" />
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-close>Hủy</button>
+                    <button type="submit" class="finance-btn primary">Lưu mục tiêu</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 3: NẠP TIỀN VÀO MỤC TIÊU (SavingGoal/Contribute) ---------- *@
+        <section data-fin-section="contribute" hidden>
+            <p class="finance-note">Mục tiêu: <strong data-text="goalname"></strong> · còn thiếu <strong data-text="remaining"></strong></p>
+            <form asp-controller="SavingGoal" asp-action="Contribute" method="post" data-validate="contribute" novalidate>
+                <input type="hidden" name="GoalId" />
+                <div class="finance-form-grid">
+                    <div class="field full">
+                        <label for="cWallet">Ví nguồn <span class="required">*</span></label>
+                        <select id="cWallet" name="WalletId" required>
+                            <option value="">Chọn ví để nạp tiền</option>
+                            @foreach (var wallet in Model.SourceWallets)
+                            {
+                                <option value="@wallet.Id" data-balance="@FinanceFormat.Plain(wallet.Balance)">@wallet.Name — @FinanceFormat.Money(wallet.Balance)</option>
+                            }
+                        </select>
+                        @if (!Model.SourceWallets.Any())
+                        {
+                            <small>Bạn cần có ví đang hoạt động (không phải quỹ tiết kiệm) để nạp tiền.</small>
+                        }
+                    </div>
+                    <div class="field full">
+                        <label for="cAmount">Số tiền muốn nạp (₫) <span class="required">*</span></label>
+                        <input id="cAmount" name="Amount" type="number" min="1000" step="1" inputmode="numeric" required />
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-close>Hủy</button>
+                    <button type="submit" class="finance-btn primary" disabled="@(!Model.SourceWallets.Any())">Ghi nhận khoản nạp</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 4: XÁC NHẬN XÓA MỤC TIÊU (SavingGoal/Delete) ---------- *@
+        <section data-fin-section="delete" hidden>
+            <div class="finance-delete-content">
+                <span class="finance-delete-icon">!</span>
+                <h3>Xóa mục tiêu tiết kiệm?</h3>
+                <p>Bạn có chắc chắn muốn xóa mục tiêu <strong data-text="name">—</strong>?</p>
+                <p data-text="note">Mục tiêu đã có tiền đóng góp thì không xóa được.</p>
+            </div>
+            <form asp-controller="SavingGoal" asp-action="Delete" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="finance-modal-foot">
+                    <button type="button" class="finance-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="finance-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

@@ -51,7 +51,7 @@ namespace LifeHub.Controllers
             return View(model);
         }
 
-        // GET /Study/Courses?status=current|completed|all
+        // GET /Study/Courses?status=current|completed|all&semesterId=1
         public async Task<IActionResult> Courses(string? status, int? semesterId)
         {
             Page("Môn học và khóa học", "Course");
@@ -70,6 +70,7 @@ namespace LifeHub.Controllers
             if (key is not ("current" or "completed" or "all")) key = "current";
             var filtered = courses.Where(c => (key == "all" || (key == "completed" ? c.Status == "completed" : c.Status != "completed"))
                 && (!semesterId.HasValue || c.SemesterId == semesterId)).ToList();
+            var scored = courses.Where(c => c.FinalScore.HasValue).ToList();
             var rows = filtered.Select(c => new StudyCourseRow
             {
                 Course = CourseItem(c, assignments), SemesterId = c.SemesterId,
@@ -86,7 +87,7 @@ namespace LifeHub.Controllers
                 CurrentCount = courses.Count(c => c.Status != "completed"),
                 CompletedCount = courses.Count(c => c.Status == "completed"),
                 CurrentCredits = courses.Where(c => c.Status != "completed").Sum(c => c.Credits ?? 0),
-                AverageScore = courses.Where(c => c.FinalScore.HasValue).Select(c => c.FinalScore).DefaultIfEmpty().Average()
+                AverageScore = scored.Count > 0 ? scored.Average(c => c.FinalScore!.Value) : null
             });
         }
 
@@ -101,12 +102,9 @@ namespace LifeHub.Controllers
                 .ThenByDescending(s => s.StartDate)
                 .ThenBy(s => s.Name)
                 .ToListAsync();
-            var semesterIds = semesters.Select(s => s.Id).ToArray();
-            var courses = semesterIds.Length == 0
-                ? new List<LifeHub.Models.StudyManagement.Course>()
-                : await _context.Courses.AsNoTracking()
-                    .Where(c => c.UserId == userId && c.SemesterId.HasValue && semesterIds.Contains(c.SemesterId.Value))
-                    .ToListAsync();
+            var courses = await _context.Courses.AsNoTracking()
+                .Where(c => c.UserId == userId)
+                .ToListAsync();
             var courseIds = courses.Select(c => c.Id).ToArray();
             var assignments = courseIds.Length == 0
                 ? new List<LifeHub.Models.StudyManagement.Assignment>()
@@ -176,81 +174,6 @@ namespace LifeHub.Controllers
                 CumulativeGpa = cumulativeCredits == 0 ? null
                     : cumulativeCourses.Sum(x => x.Score!.Value / 10m * 4m * x.Credits) / cumulativeCredits
             });
-        }
-
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateSemester(SaveSemesterInput input) => await SaveSemesterAsync(input, create: true);
-
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateSemester(SaveSemesterInput input) => await SaveSemesterAsync(input, create: false);
-
-        private async Task<IActionResult> SaveSemesterAsync(SaveSemesterInput input, bool create)
-        {
-            var userId = User.GetUserId();
-            input.Name = input.Name?.Trim() ?? string.Empty;
-            if (!ModelState.IsValid || !input.StartDate.HasValue || !input.EndDate.HasValue || input.EndDate < input.StartDate)
-            {
-                TempData["ErrorMessage"] = "Học kỳ chưa hợp lệ. Hãy nhập tên và chọn ngày kết thúc không trước ngày bắt đầu.";
-                return RedirectToAction(nameof(Semesters));
-            }
-
-            if (await _context.Semesters.AnyAsync(s => s.UserId == userId && s.Name == input.Name && (create || s.Id != input.Id)))
-            {
-                TempData["ErrorMessage"] = "Tên học kỳ này đã tồn tại.";
-                return RedirectToAction(nameof(Semesters));
-            }
-
-            LifeHub.Models.StudyManagement.Semester? semester;
-            if (create)
-            {
-                semester = new LifeHub.Models.StudyManagement.Semester { UserId = userId };
-                _context.Semesters.Add(semester);
-            }
-            else
-            {
-                semester = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == input.Id && s.UserId == userId);
-                if (semester == null) return NotFound();
-            }
-
-            semester.Name = input.Name;
-            semester.StartDate = input.StartDate;
-            semester.EndDate = input.EndDate;
-            await _context.SaveChangesAsync();
-            TempData["SuccessMessage"] = create ? "Đã thêm học kỳ." : "Đã cập nhật học kỳ.";
-            return RedirectToAction(nameof(Semesters));
-        }
-
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> SetCurrentSemester(int id)
-        {
-            var userId = User.GetUserId();
-            var semester = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
-            if (semester == null) return NotFound();
-
-            var currentSemesters = await _context.Semesters.Where(s => s.UserId == userId && s.IsCurrent).ToListAsync();
-            foreach (var current in currentSemesters) current.IsCurrent = current.Id == semester.Id;
-            semester.IsCurrent = true;
-            await _context.SaveChangesAsync();
-            TempData["SuccessMessage"] = "Đã đặt học kỳ hiện tại.";
-            return RedirectToAction(nameof(Semesters));
-        }
-
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteSemester(int id)
-        {
-            var userId = User.GetUserId();
-            var semester = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
-            if (semester == null) return NotFound();
-            if (await _context.Courses.AnyAsync(c => c.UserId == userId && c.SemesterId == id))
-            {
-                TempData["ErrorMessage"] = "Không thể xóa học kỳ đang có môn học. Hãy chuyển các môn sang học kỳ khác trước.";
-                return RedirectToAction(nameof(Semesters));
-            }
-
-            _context.Semesters.Remove(semester);
-            await _context.SaveChangesAsync();
-            TempData["SuccessMessage"] = "Đã xóa học kỳ.";
-            return RedirectToAction(nameof(Semesters));
         }
 
         // GET /Study/Schedule
@@ -356,6 +279,90 @@ namespace LifeHub.Controllers
         private static string DayLabel(DayOfWeek d)=>d switch {DayOfWeek.Monday=>"T2",DayOfWeek.Tuesday=>"T3",DayOfWeek.Wednesday=>"T4",DayOfWeek.Thursday=>"T5",DayOfWeek.Friday=>"T6",DayOfWeek.Saturday=>"T7",_=>"CN"};
 
         // ------------------------------------------------------------------ POST: mọi bản ghi được giới hạn theo người dùng hiện tại.
+
+        // Học kỳ (bảng semesters)
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateSemester(SaveSemesterInput input)
+        {
+            var uid = User.GetUserId();
+            input.Name = input.Name?.Trim() ?? string.Empty;
+            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Name) || !input.StartDate.HasValue || !input.EndDate.HasValue || input.EndDate.Value < input.StartDate.Value)
+            {
+                TempData["ErrorMessage"] = "Vui lòng nhập tên học kỳ và ngày kết thúc không nhỏ hơn ngày bắt đầu.";
+                return RedirectToAction(nameof(Semesters));
+            }
+            bool hasCurrent = await _context.Semesters.AnyAsync(s => s.UserId == uid && s.IsCurrent);
+            _context.Semesters.Add(new LifeHub.Models.StudyManagement.Semester
+            {
+                UserId = uid,
+                Name = input.Name,
+                StartDate = input.StartDate,
+                EndDate = input.EndDate,
+                IsCurrent = !hasCurrent
+            });
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"Đã thêm học kỳ \"{input.Name}\".";
+            return RedirectToAction(nameof(Semesters));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateSemester(SaveSemesterInput input)
+        {
+            var uid = User.GetUserId();
+            input.Name = input.Name?.Trim() ?? string.Empty;
+            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Name) || !input.StartDate.HasValue || !input.EndDate.HasValue || input.EndDate.Value < input.StartDate.Value)
+            {
+                TempData["ErrorMessage"] = "Thông tin học kỳ không hợp lệ (kiểm tra tên và khoảng ngày).";
+                return RedirectToAction(nameof(Semesters));
+            }
+            var sem = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == input.Id && s.UserId == uid);
+            if (sem == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy học kỳ cần sửa.";
+                return RedirectToAction(nameof(Semesters));
+            }
+            sem.Name = input.Name;
+            sem.StartDate = input.StartDate;
+            sem.EndDate = input.EndDate;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"Đã cập nhật học kỳ \"{input.Name}\".";
+            return RedirectToAction(nameof(Semesters));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteSemester(int id)
+        {
+            var uid = User.GetUserId();
+            var sem = await _context.Semesters.FirstOrDefaultAsync(s => s.Id == id && s.UserId == uid);
+            if (sem == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy học kỳ cần xóa.";
+                return RedirectToAction(nameof(Semesters));
+            }
+            var linkedCourses = await _context.Courses.Where(c => c.UserId == uid && c.SemesterId == id).ToListAsync();
+            foreach (var c in linkedCourses) c.SemesterId = null;
+            _context.Semesters.Remove(sem);
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Đã xóa học kỳ.";
+            return RedirectToAction(nameof(Semesters));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetCurrentSemester(int id)
+        {
+            var uid = User.GetUserId();
+            var sems = await _context.Semesters.Where(s => s.UserId == uid).ToListAsync();
+            var target = sems.FirstOrDefault(s => s.Id == id);
+            if (target == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy học kỳ cần đặt làm hiện tại.";
+                return RedirectToAction(nameof(Semesters));
+            }
+            foreach (var s in sems) s.IsCurrent = (s.Id == id);
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"Đã đặt \"{target.Name}\" làm học kỳ hiện tại.";
+            return RedirectToAction(nameof(Semesters));
+        }
 
         // Môn học (bảng courses)
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> CreateCourse(CreateCourseInput input)

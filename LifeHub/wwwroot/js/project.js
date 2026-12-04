@@ -304,11 +304,13 @@
                 hideNote(form);
                 if (mode === 'edit') {
                     if (titleEl) titleEl.textContent = 'Chỉnh sửa dự án';
-                    form.setAttribute('data-simulate', 'edit-project');
+                    form.removeAttribute('data-simulate');
+                    form.setAttribute('action', '/Project/Edit');
                     form.querySelector('[data-project-field="id"]').value = d.id || '';
                     form.querySelector('[data-project-field="name"]').value = d.name || '';
                     form.querySelector('[data-project-field="key"]').value = d.key || '';
                     form.querySelector('[data-project-field="status"]').value = d.status || 'Lên kế hoạch';
+                    if (d.start) form.querySelector('[data-project-field="start"]').value = d.start;
                     form.querySelector('[data-project-field="due"]').value = d.due || '';
                     form.querySelector('[data-project-field="description"]').value = d.description || '';
                     var sub = form.querySelector('[data-project-submit]');
@@ -316,6 +318,7 @@
                 } else {
                     if (titleEl) titleEl.textContent = 'Tạo dự án mới';
                     form.removeAttribute('data-simulate');
+                    form.setAttribute('action', '/Project/Create');
                     form.querySelector('[data-project-field="id"]').value = '';
                     var subCreate = form.querySelector('[data-project-submit]');
                     if (subCreate) subCreate.textContent = 'Tạo dự án';
@@ -375,6 +378,7 @@
                 progress: projOpener.dataset.progress,
                 members: projOpener.dataset.members,
                 due: projOpener.dataset.due,
+                start: projOpener.dataset.start,
                 dueLabel: projOpener.dataset.dueLabel,
                 duetext: projOpener.dataset.duetext,
                 detailUrl: projOpener.dataset.detailUrl,

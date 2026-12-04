@@ -32,7 +32,11 @@
     --life-muted: #44675a;
     --life-accent: #059669;
     --life-accent-dark: #047857;
+    --life-accent-rgb: 5, 150, 105;
     --life-on-accent: #ffffff;
+    --life-danger: #dc2626;
+    --life-danger-bg: #fef2f2;
+    --life-overlay: rgba(15, 23, 42, .56);
     --life-shadow: 0 6px 20px rgba(5, 150, 105, .06);
 
     color: var(--life-text);
@@ -51,7 +55,11 @@ html[data-theme="dark"] .life-page {
     --life-muted: #8fcdb4;
     --life-accent: #34d399;
     --life-accent-dark: #10b981;
+    --life-accent-rgb: 52, 211, 153;
     --life-on-accent: #04231a;
+    --life-danger: #f87171;
+    --life-danger-bg: rgba(239, 68, 68, .16);
+    --life-overlay: rgba(2, 6, 23, .72);
     --life-shadow: 0 8px 28px rgba(0, 0, 0, .4);
 }
 
@@ -172,29 +180,188 @@ html[data-theme="dark"] .life-page .st-overdue   { color: #f87171; }
 html[data-theme="dark"] .life-page .st-upcoming  { color: #fbbf24; }
 .life-page .life-tag { display: inline-block; padding: 3px 9px; border-radius: 20px; background: var(--life-card-strong); color: var(--life-muted); font-size: var(--fs-detail-label); font-weight: 700; }
 
-/* 13. MODAL VÀ FORM */
+/* =====================================================================
+   13. MODAL VÀ FORM (CHUẨN PHÂN HỆ WORK - BẢNG MÀU EMERALD)
+   - .life-modal: lớp phủ toàn màn hình (fixed), chứa .life-modal-backdrop và .life-modal-box.
+   - .life-modal-box: hộp thoại chính bo góc 24px, cuộn dọc khi vượt màn hình.
+   - .life-detail-information + .life-detail-field: lưới 2 cột xem chi tiết giấc ngủ/hoạt động.
+   - .life-form-grid + .field: lưới nhập liệu 2 cột, input/select cao 48px bo 14px nền pastel.
+   - .life-delete-content: khối xác nhận xóa có biểu tượng cảnh báo đỏ.
+   ===================================================================== */
 body.life-modal-open { overflow: hidden; }
-.life-page .life-modal { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 10, 15, .55); backdrop-filter: blur(3px); }
-.life-page .life-modal-box { width: 100%; max-width: 560px; max-height: calc(100vh - 40px); overflow-y: auto; padding: 24px; border: 1px solid var(--life-border); border-radius: 18px; background: var(--life-bg); box-shadow: 0 24px 60px rgba(0, 0, 0, .25); }
-.life-page .life-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.life-page .life-modal-head h3 { margin: 0; font-size: var(--fs-modal-title); font-weight: 800; }
-.life-page .life-modal-close { width: 32px; height: 32px; border: 0; border-radius: 10px; background: var(--life-card); color: var(--life-muted); font-size: var(--fs-2xl); line-height: 1; cursor: pointer; }
-.life-page .life-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.life-page .life-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.life-page .life-modal[hidden] { display: none; }
+.life-page .life-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--life-overlay);
+    backdrop-filter: blur(4px);
+}
+.life-page .life-modal-box {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 580px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 28px;
+    border: 1px solid var(--life-border);
+    border-radius: 24px;
+    background: var(--life-bg);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .28);
+}
+.life-page .life-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.life-page .life-modal-head .life-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--life-accent);
+}
+.life-page .life-modal-head h2,
+.life-page .life-modal-head h3 { margin: 0; font-size: var(--fs-modal-title); font-weight: 800; color: var(--life-text); }
+.life-page .life-modal-close {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 1px solid var(--life-border);
+    border-radius: 12px;
+    background: var(--life-card);
+    color: var(--life-muted);
+    font-size: var(--fs-2xl);
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.life-page .life-modal-close:hover {
+    background: var(--life-card-strong);
+    border-color: var(--life-accent);
+    color: var(--life-accent-dark);
+}
+
+/* Lưới xem chi tiết giấc ngủ / hoạt động */
+.life-page .detail-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border-left: 4px solid var(--life-accent);
+    border-radius: 12px;
+    background: var(--life-card);
+}
+.life-page .detail-banner strong { font-size: var(--fs-card-title); color: var(--life-text); }
+.life-page .life-detail-information {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.life-page .life-detail-field {
+    padding: 12px 14px;
+    border: 1px solid var(--life-border);
+    border-radius: 14px;
+    background: var(--life-card);
+}
+.life-page .life-detail-field.full { grid-column: 1 / -1; }
+.life-page .life-detail-field span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--life-muted);
+    font-size: var(--fs-detail-label);
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.life-page .life-detail-field strong {
+    display: block;
+    font-size: var(--fs-detail-value);
+    font-weight: 700;
+    color: var(--life-text);
+    overflow-wrap: anywhere;
+}
+
+/* Chân modal & nút xóa */
+.life-page .life-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.life-page .life-modal-foot .life-btn { min-height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 700; }
+.life-page .life-btn.danger-outline {
+    margin-right: auto;
+    background: var(--life-danger-bg);
+    border-color: rgba(220, 38, 38, .28);
+    color: var(--life-danger);
+}
+.life-page .life-btn.danger-outline:hover { background: var(--life-danger); border-color: var(--life-danger); color: #fff; }
+.life-page .life-delete-content {
+    padding: 20px;
+    border: 1px solid rgba(220, 38, 38, .25);
+    border-radius: 18px;
+    background: var(--life-danger-bg);
+    text-align: center;
+}
+.life-page .life-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, .15);
+    color: var(--life-danger);
+    font-size: 22px;
+    font-weight: 900;
+}
+.life-page .life-delete-content h3 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: var(--life-text); }
+.life-page .life-delete-content p { margin: 4px 0 0; font-size: var(--fs-base); color: var(--life-muted); }
+
+/* Form chuẩn Work */
 .life-page .life-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .life-page .life-form-grid .full { grid-column: 1 / -1; }
 .life-page .field label { display: block; margin-bottom: 6px; font-size: var(--fs-field-label); font-weight: 700; color: var(--life-muted); }
+.life-page .field label .required { color: var(--life-danger); font-weight: 800; }
 .life-page .field input, .life-page .field select, .life-page .field textarea {
-    width: 100%; padding: 0 12px; border: 1px solid var(--life-border); border-radius: 10px;
+    width: 100%; padding: 0 14px; border: 1px solid var(--life-border); border-radius: 14px;
     background: var(--life-card); color: var(--life-text); font-size: var(--fs-field-input);
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
-.life-page .field input, .life-page .field select { height: 40px; }
-.life-page .field textarea { padding: 10px 12px; min-height: 84px; resize: vertical; line-height: 1.5; }
-.life-page .field input:focus, .life-page .field select:focus, .life-page .field textarea:focus { outline: 2px solid var(--life-accent); outline-offset: 1px; }
+.life-page .field input, .life-page .field select { height: 48px; }
+.life-page .field textarea { padding: 12px 14px; min-height: 92px; resize: vertical; line-height: 1.5; }
+.life-page .field input:focus, .life-page .field select:focus, .life-page .field textarea:focus {
+    outline: none;
+    border-color: var(--life-accent);
+    box-shadow: 0 0 0 3px rgba(var(--life-accent-rgb), .18);
+    background: var(--life-bg);
+}
 .life-page .field small { display: block; margin-top: 4px; font-size: var(--fs-detail-label); color: var(--life-muted); }
-.life-page .field.required > label::after { content: " *"; color: #dc2626; }
-.life-page .field.invalid input, .life-page .field.invalid select, .life-page .field.invalid textarea { border-color: #dc2626; }
-.life-page .form-error { margin: 12px 0 0; padding: 9px 11px; border-radius: 9px; background: rgba(220, 38, 38, .12); color: #dc2626; font-size: var(--fs-meta); font-weight: 600; }
-html[data-theme="dark"] .life-page .form-error { color: #f87171; }
+.life-page .field.invalid input, .life-page .field.invalid select, .life-page .field.invalid textarea, .life-page .field .is-invalid {
+    border-color: var(--life-danger) !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+.life-page .form-error {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border: 1px solid rgba(220, 38, 38, .28);
+    border-radius: 12px;
+    background: var(--life-danger-bg);
+    color: var(--life-danger);
+    font-size: var(--fs-meta);
+    font-weight: 600;
+}
 
 /* 14. TOAST (TempData SuccessMessage / ErrorMessage). lifestyle.js tự ẩn sau vài giây. */
 .life-page .life-toast-stack { position: fixed; right: 24px; bottom: 24px; z-index: 1300; display: grid; gap: 8px; max-width: 340px; }
@@ -251,6 +418,8 @@ html[data-theme="dark"] .life-page .life-sample { color: var(--life-accent); }
 .life-page .table-wrap { overflow-x: auto; }
 .life-page .life-table { width: 100%; border-collapse: collapse; font-size: var(--fs-card-text); }
 .life-page .life-table th { padding: 12px 10px; text-align: left; color: var(--life-muted); font-size: var(--fs-detail-label); font-weight: 700; border-bottom: 1px solid var(--life-border); white-space: nowrap; }
+.life-page .life-table tbody tr { transition: background-color .18s ease, box-shadow .18s ease; }
+.life-page .life-table tbody tr:hover { background: color-mix(in srgb, var(--life-accent) 6%, transparent); box-shadow: inset 3px 0 0 var(--life-accent), inset 0 1px 0 var(--life-accent), inset 0 -1px 0 var(--life-accent); }
 .life-page .life-table td { padding: 12px 10px; border-bottom: 1px solid var(--life-border); vertical-align: middle; }
 .life-page .life-table tbody tr:last-child td { border-bottom: 0; }
 .life-page .life-table .right { text-align: right; }
@@ -377,7 +546,8 @@ html[data-theme="dark"] .life-page .compare-delta.down { color: #fbbf24; }
 @media (max-width: 640px) {
     .life-page .life-summary { grid-template-columns: 1fr; }
     .life-page .life-heading { flex-direction: column; align-items: flex-start; }
-    .life-page .life-form-grid { grid-template-columns: 1fr; }
+    .life-page .life-form-grid,
+    .life-page .life-detail-information { grid-template-columns: 1fr; }
     .life-page .life-row { flex-direction: column; align-items: stretch; }
     .life-page .life-toolbar select { flex: 1 1 100%; }
     .life-page .band { grid-template-columns: 78px minmax(0, 1fr) 56px; gap: 8px; }

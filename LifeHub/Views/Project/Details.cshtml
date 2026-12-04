@@ -53,6 +53,21 @@
                     </select>
                 </form>
                 <button type="button" class="project-btn" data-modal-open="inviteModal">+ Mời thành viên</button>
+                <button type="button" class="project-btn"
+                        data-open-project-modal="edit"
+                        data-id="@d.Id"
+                        data-name="@d.Name"
+                        data-key="@d.Key"
+                        data-description="@d.Description"
+                        data-status="@d.Status"
+                        data-start="@d.StartDate.ToString("yyyy-MM-dd")"
+                        data-due="@d.DueDate.ToString("yyyy-MM-dd")"
+                        data-can-manage="true">Sửa dự án</button>
+                <button type="button" class="project-btn danger-outline"
+                        data-open-project-modal="delete"
+                        data-id="@d.Id"
+                        data-name="@d.Name"
+                        data-can-manage="true">Xóa</button>
             }
             @if (d.CanEdit)
             {
@@ -695,6 +710,7 @@
 
     @if (d.CanManage)
     {
+        <partial name="_ProjectModal" />
         <partial name="_InviteMemberModal" model="Model" />
         @await Html.PartialAsync("_MilestoneModal", new ViewDataDictionary(ViewData)
         {

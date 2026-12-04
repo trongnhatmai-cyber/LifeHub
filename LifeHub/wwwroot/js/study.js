@@ -17,7 +17,7 @@
      7. Xem chi tiết (modal dùng chung) khi bấm vào dòng bảng, thẻ môn học / học kỳ / tài liệu,
         ô lịch học (xem mục 9).
    JS KHÔNG chứa dữ liệu học tập, không tính GPA / tiến độ / đếm bài. Việc đó do C# làm.
-   Form thêm / sửa / xóa hiện CHỈ MÔ PHỎNG, chưa lưu dữ liệu.
+   Các form có action thật gửi về StudyController; form chưa bật API hiển thị lý do lỗi rõ ràng qua toast.
 
    QUY ƯỚC HTML MÀ FILE NÀY HIỂU (dùng cho mọi phân hệ sau)
    - Nút mở modal:   data-open="<id modal>"  data-mode="create|edit|delete"
@@ -50,13 +50,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!page) return;
 
     // ================================================================
-    // 1. THÔNG BÁO NHỎ (TOAST)
-    // Dùng phần tử #studyToast nếu View có sẵn, nếu không thì tự tạo.
+    // 1. THÔNG BÁO NHỎ (TOAST) - chuyển tiếp về khay toast dùng chung #lhToastStack
     // ================================================================
     let toastEl = document.getElementById("studyToast");
     let toastTimer = null;
 
-    function toast(message) {
+    function toast(message, type = "info") {
+        if (window.LifeHub && window.LifeHub.toast) {
+            window.LifeHub.toast(message, type);
+            return;
+        }
         if (!toastEl) {
             toastEl = document.createElement("div");
             toastEl.className = "study-toast";
@@ -213,9 +216,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function prepareForm(modal, trigger) {
         const mode = trigger.dataset.mode || "create";
-        const form = modal.querySelector("form");
 
-        // Đổi tiêu đề modal (VD: "Thêm môn học" -> "Chỉnh sửa môn học").
+        // Chuyển đổi section bên trong modal theo chuẩn Work (form <-> delete)
+        const sections = modal.querySelectorAll("[data-study-section]");
+        if (sections.length) {
+            const targetSec = mode === "delete" ? "delete" : "form";
+            sections.forEach(sec => { sec.hidden = sec.dataset.studySection !== targetSec; });
+        }
+
+        const activeSection = modal.querySelector(`[data-study-section="${mode === "delete" ? "delete" : "form"}"]`) || modal;
+        const form = activeSection.querySelector("form") || modal.querySelector("form");
+
+        // Đổi tiêu đề modal (VD: "Thêm môn học" -> "Chỉnh sửa môn học" -> "Xóa môn học").
         const titleEl = modal.querySelector("[data-modal-title]");
         if (titleEl && trigger.dataset.title) titleEl.textContent = trigger.dataset.title;
 
@@ -223,12 +235,17 @@ document.addEventListener("DOMContentLoaded", () => {
             // Nhớ action gốc (asp-action của chế độ thêm) để khôi phục sau khi sửa.
             if (!form.dataset.defaultAction) form.dataset.defaultAction = form.getAttribute("action") || "";
             form.reset();
-            form.setAttribute("action",
-                mode === "edit" && trigger.dataset.action ? trigger.dataset.action : form.dataset.defaultAction);
+            if (mode !== "delete") {
+                form.setAttribute("action",
+                    mode === "edit" && trigger.dataset.action ? trigger.dataset.action : form.dataset.defaultAction);
+            }
 
             // Ô Id chỉ được gửi đi khi sửa hoặc xóa.
             const idInput = form.querySelector('[name="Id"]');
-            if (idInput) idInput.disabled = !(mode === "edit" || mode === "delete");
+            if (idInput) {
+                idInput.disabled = !(mode === "edit" || mode === "delete");
+                if (trigger.dataset.id) idInput.value = trigger.dataset.id;
+            }
 
             // Điền data-* của nút vào ô nhập có name trùng.
             const fields = Array.from(form.elements);
@@ -242,6 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
             syncExamFields(form);
             prepareExtras(form, trigger);
             clearInvalid(form);
+            if (window.LifeHub && window.LifeHub.clearFormErrors) window.LifeHub.clearFormErrors(form);
             const error = form.querySelector(".form-error");
             if (error) error.hidden = true;
         }
@@ -310,40 +328,36 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ================================================================
-    // 6. GỬI FORM (MÔ PHỎNG, CHƯA LƯU DỮ LIỆU)
-    // BACK-END: khi action POST tương ứng đã làm xong, bỏ data-simulate khỏi form
-    // để trình duyệt gửi thẳng lên server theo asp-action. Khi đó khối này không còn tác dụng.
+    // 6. KIỂM TRA & GỬI FORM (dùng validateForm dùng chung để chặn thiếu/sai)
     // ================================================================
-    document.querySelectorAll("form[data-simulate]").forEach(form => {
-        form.addEventListener("submit", event => {
-            event.preventDefault();
+    page.addEventListener("submit", event => {
+        const form = event.target;
+        if (!form || form.tagName !== "FORM") return;
+        if (form.method && form.method.toLowerCase() === "get") return;
 
-            const error = errorBox(form);
-            clearInvalid(form);
-
-            // Ô thiếu hoặc sai: tô viền đỏ và liệt kê TÊN từng ô để người dùng biết sửa chỗ nào.
-            if (!form.checkValidity()) {
-                const bad = Array.from(form.elements).filter(el => el.willValidate && !el.checkValidity());
-                const names = bad.map(el => {
-                    const field = el.closest(".field");
-                    if (field) field.classList.add("invalid");
-                    const label = field && field.querySelector("label");
-                    return label ? label.textContent.trim() : el.name;
-                });
-                error.textContent = "Chưa nhập đúng: " + names.join(", ") + ".";
-                error.hidden = false;
-                if (bad[0]) bad[0].focus();
+        // Bỏ qua các form ngắn trong bảng/card chỉ có input hidden (Đã nộp, Đặt làm hiện tại...)
+        const hasVisibleInputs = Array.from(form.elements).some(el => el.type !== "hidden" && el.type !== "submit" && el.type !== "button");
+        if (hasVisibleInputs) {
+            const ok = window.LifeHub && window.LifeHub.validateForm ? window.LifeHub.validateForm(form) : form.checkValidity();
+            if (!ok) {
+                event.preventDefault();
                 return;
             }
+            const customMsg = validate(form);
+            if (customMsg) {
+                event.preventDefault();
+                const error = errorBox(form);
+                error.textContent = customMsg;
+                error.hidden = false;
+                toast(customMsg, "error");
+                return;
+            }
+        }
 
-            const message = validate(form);
-            if (message) { error.textContent = message; error.hidden = false; return; }
-            error.hidden = true;
-
-            const modal = form.closest(".study-modal");
-            if (modal) closeModal(modal);
-            toast("Bản mô phỏng giao diện: dữ liệu chưa được lưu.");
-        });
+        if (form.hasAttribute("data-simulate")) {
+            event.preventDefault();
+            toast("Thao tác chưa thể hoàn tất: chức năng lưu dữ liệu cho mục này ở máy chủ chưa được kích hoạt.", "error");
+        }
     });
 
     // ================================================================
@@ -478,7 +492,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return info;
     }
 
-    // Nút ở chân modal: các nút [data-open] (không tính "Thêm") và link trong khu thao tác.
+    // Nút ở chân modal: gom toàn bộ link, form hành động (Đã nộp / Đặt hiện tại...) và nút [data-open] vào modal Chi tiết.
     function collectActions(el) {
         const actions = [];
         const triggers = (el.matches("[data-open]") ? [el] : []).concat(Array.from(el.querySelectorAll("[data-open]")));
@@ -488,6 +502,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (href && SAFE_URL.test(href)) {
                 actions.push({ label: cleanText(a.textContent), href, external: a.target === "_blank" });
             }
+        });
+        el.querySelectorAll(".card-actions form, .row-actions form").forEach(f => {
+            const btn = f.querySelector("button[type=submit]");
+            if (btn) actions.push({ label: cleanText(btn.textContent), form: f });
         });
         const rank = t => ((t.dataset.mode || "") === "delete" ? 1 : 0);
         triggers.filter(t => (t.dataset.mode || "") !== "create")
@@ -515,11 +533,13 @@ document.addEventListener("DOMContentLoaded", () => {
         detailModal.id = "studyDetailModal";
         detailModal.hidden = true;
         detailModal.innerHTML =
+            '<div class="study-modal-backdrop" data-close></div>' +
             '<div class="study-modal-box" role="dialog" aria-modal="true" aria-labelledby="studyDetailTitle">' +
-            '<div class="study-modal-head"><h3 id="studyDetailTitle" data-modal-title>Chi tiết</h3>' +
-            '<button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button></div>' +
+            '<header class="study-modal-head"><div><span class="study-label">STUDY DETAIL</span>' +
+            '<h2 id="studyDetailTitle" data-modal-title>Chi tiết</h2></div>' +
+            '<button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button></header>' +
             '<dl class="study-detail-list"></dl>' +
-            '<div class="study-modal-foot"></div></div>';
+            '<footer class="study-modal-foot"></footer></div>';
         page.appendChild(detailModal);
         return detailModal;
     }
@@ -556,7 +576,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const foot = modal.querySelector(".study-modal-foot");
         foot.textContent = "";
 
+        const seenHrefs = new Set();
         const makeLink = (label, href, external) => {
+            if (!href) return;
+            const norm = href.replace(/\/+$/, "").toLowerCase();
+            if (seenHrefs.has(norm)) return;
+            seenHrefs.add(norm);
             const a = document.createElement("a");
             a.className = "study-btn";
             a.textContent = label;
@@ -567,6 +592,15 @@ document.addEventListener("DOMContentLoaded", () => {
         info.links.forEach(([label, href]) => makeLink(label, href, false));
         collectActions(el).forEach(action => {
             if (action.href) { makeLink(action.label, action.href, action.external); return; }
+            if (action.form) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "study-btn";
+                btn.textContent = action.label;
+                btn.addEventListener("click", () => { action.form.requestSubmit(); });
+                foot.appendChild(btn);
+                return;
+            }
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "study-btn" + (action.mode === "delete" ? " danger" : "");
@@ -608,5 +642,31 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!el.classList || !el.classList.contains("is-clickable") || /^(A|BUTTON)$/.test(el.tagName)) return;
         event.preventDefault();
         showDetail(el);
+    });
+
+    // ================================================================
+    // 10. CHUYỂN ĐỔI CHẾ ĐỘ XEM LƯỚI / DANH SÁCH (lưu vào localStorage)
+    // ================================================================
+    document.querySelectorAll(".view-toggle[data-target]").forEach(toggle => {
+        const target = document.querySelector(toggle.dataset.target);
+        if (!target) return;
+        const key = "lifehub.study.view." + toggle.dataset.target.replace("#", "");
+        const apply = view => {
+            target.classList.toggle("is-list", view === "list");
+            toggle.querySelectorAll("button[data-view]").forEach(b => {
+                const on = b.dataset.view === view;
+                b.classList.toggle("active", on);
+                b.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+        };
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch { /* bỏ qua */ }
+        apply(saved === "list" ? "list" : "grid");
+        toggle.addEventListener("click", event => {
+            const btn = event.target.closest("button[data-view]");
+            if (!btn) return;
+            apply(btn.dataset.view);
+            try { localStorage.setItem(key, btn.dataset.view); } catch { /* bỏ qua */ }
+        });
     });
 });
