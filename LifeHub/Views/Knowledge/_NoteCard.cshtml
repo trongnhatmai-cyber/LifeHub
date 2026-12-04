@@ -6,16 +6,22 @@
          tabindex="0"
          aria-label="Xem chi tiết ghi chú @Model.Title"
          data-open="noteModal" data-mode="detail"
+         data-editable="@(Model.CanEdit ? "true" : "false")"
+         data-deletable="@(Model.CanDelete ? "true" : "false")"
          data-id="@Model.Id" data-name="@Model.Title"
          data-categorylabel="@Model.CategoryName"
-         data-pinlabel="@(Model.IsPinned ? "Đã ghim" : "Ghi chú thường")"
+         data-pinlabel="@(Model.IsShared ? (Model.CanEdit ? "Được sửa" : "Chỉ xem") : (Model.IsPinned ? "Đã ghim" : "Ghi chú thường"))"
          data-updatedlabel="@KnowledgeFormat.Updated(Model.UpdatedAt)"
          data-tagslabel="@(Model.Tags.Count > 0 ? string.Join(", ", Model.Tags.Select(t => "#" + t)) : "Không có thẻ")"
          data-excerpt="@(string.IsNullOrWhiteSpace(Model.Excerpt) ? "Chưa có nội dung." : Model.Excerpt)"
          data-editorurl="@Url.Action("Editor", "Knowledge", new { id = Model.Id })">
     <div class="note-card-top">
         <span class="summary-badge">@Model.CategoryName</span>
-        @if (Model.IsPinned)
+        @if (Model.IsShared)
+        {
+            <span class="note-pin" title="Quyền truy cập">@(Model.CanEdit ? "Được sửa" : "Chỉ xem")</span>
+        }
+        else if (Model.IsPinned)
         {
             <span class="note-pin" title="Ghi chú đã ghim">Đã ghim</span>
         }
@@ -34,9 +40,19 @@
     <div class="note-foot">
         <span>@KnowledgeFormat.Updated(Model.UpdatedAt)</span>
         <span class="row-actions">
-            <a class="row-btn" asp-action="Editor" asp-route-id="@Model.Id">Sửa</a>
-            <button type="button" class="row-btn danger" data-open="noteModal" data-mode="delete"
-                    data-title="Xóa ghi chú" data-id="@Model.Id" data-name="@Model.Title">Xóa</button>
+            @if (Model.CanEdit)
+            {
+                <a class="row-btn" asp-action="Editor" asp-route-id="@Model.Id">Sửa</a>
+            }
+            else
+            {
+                <a class="row-btn" asp-action="Editor" asp-route-id="@Model.Id">Xem</a>
+            }
+            @if (Model.CanDelete)
+            {
+                <button type="button" class="row-btn danger" data-open="noteModal" data-mode="delete"
+                        data-title="Xóa ghi chú" data-id="@Model.Id" data-name="@Model.Title">Xóa</button>
+            }
         </span>
     </div>
 </article>

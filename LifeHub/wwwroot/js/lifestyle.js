@@ -119,6 +119,7 @@ document.addEventListener("DOMContentLoaded", () => {
             titleEl.textContent = trigger.dataset.title || (
                 mode === "delete" ? "Xác nhận xóa" :
                 sectionName === "apply" ? "Áp dụng kế hoạch vào lịch" :
+                modal.id === "metricsModal" ? "Cập nhật chỉ số sức khỏe" :
                 mode === "edit" ? (modal.id === "sleepModal" ? "Chỉnh sửa giấc ngủ" : modal.id === "activityModal" ? "Chỉnh sửa hoạt động" : "Sửa kế hoạch") :
                 (modal.id === "sleepModal" ? "Ghi nhận giấc ngủ" : modal.id === "activityModal" ? "Ghi nhận hoạt động" : "Tạo kế hoạch sinh hoạt")
             );
@@ -198,7 +199,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.addEventListener("keydown", e => {
-        if (e.key === "Escape") document.querySelectorAll(".life-modal:not([hidden])").forEach(closeModal);
+        if (e.key === "Escape") { document.querySelectorAll(".life-modal:not([hidden])").forEach(closeModal); return; }
+        if ((e.key === "Enter" || e.key === " ") && document.activeElement && document.activeElement.classList.contains("is-clickable-card")) {
+            e.preventDefault();
+            document.activeElement.click();
+        }
     });
 
     // 3. KIỂM TRA DỮ LIỆU & GỬI FORM (kiểm tra trường bắt buộc trước khi gửi về Controller)

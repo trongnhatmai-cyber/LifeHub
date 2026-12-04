@@ -54,18 +54,33 @@ public sealed class DashboardService
         var projectTaskStats = activeProjectIds.Length == 0
             ? new Dictionary<int, (int Total, int Done)>()
             : (await _context.Tasks.AsNoTracking()
-                .Where(t => t.ProjectId.HasValue && activeProjectIds.Contains(t.ProjectId.Value))
+                .Where(t => t.ProjectId.HasValue && !t.ParentTaskId.HasValue && activeProjectIds.Contains(t.ProjectId.Value))
                 .Select(t => new { ProjectId = t.ProjectId!.Value, t.Status })
                 .ToListAsync())
             .GroupBy(t => t.ProjectId)
             .ToDictionary(g => g.Key, g => (Total: g.Count(), Done: g.Count(x => IsTaskDone(x.Status))));
 
+        var projectMilestoneStats = activeProjectIds.Length == 0
+            ? new Dictionary<int, (int Total, int Done)>()
+            : (await _context.ProjectMilestones.AsNoTracking()
+                .Where(m => activeProjectIds.Contains(m.ProjectId))
+                .Select(m => new { m.ProjectId, m.IsCompleted })
+                .ToListAsync())
+            .GroupBy(m => m.ProjectId)
+            .ToDictionary(g => g.Key, g => (Total: g.Count(), Done: g.Count(x => x.IsCompleted)));
+
         var projectProgressPercent = activeProjects.Count == 0
             ? 0
             : (int)Math.Round(activeProjects.Average(p =>
             {
-                if (projectTaskStats.TryGetValue(p.Id, out var stat) && stat.Total > 0)
-                    return stat.Done * 100.0 / stat.Total;
+                projectTaskStats.TryGetValue(p.Id, out var tStat);
+                projectMilestoneStats.TryGetValue(p.Id, out var mStat);
+                if (tStat.Total > 0 && mStat.Total > 0)
+                    return ((tStat.Done * 100.0 / tStat.Total) + (mStat.Done * 100.0 / mStat.Total)) / 2.0;
+                if (tStat.Total > 0)
+                    return tStat.Done * 100.0 / tStat.Total;
+                if (mStat.Total > 0)
+                    return mStat.Done * 100.0 / mStat.Total;
                 return Math.Clamp(p.ProgressPercent, 0, 100);
             }));
 

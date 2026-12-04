@@ -155,23 +155,64 @@
         </section>
     </div>
 
-    <!-- 8.5 HOẠT ĐỘNG GẦN ĐÂY (bản ghi thực tế) -->
+    <!-- 8.5 CHỈ SỐ SỨC KHỎE & TÂM TRẠNG -->
+    <section class="life-card" aria-labelledby="metricsTitle">
+        <div class="section-heading">
+            <div>
+                <h3 id="metricsTitle">Chỉ số cơ thể &amp; Tâm trạng (@dayWord)</h3>
+                <p>Theo dõi nước uống, cân nặng và trạng thái tinh thần mỗi ngày.</p>
+            </div>
+            <div class="row-actions">
+                <form asp-controller="Lifestyle" asp-action="AddWater" method="post" class="inline-form">
+                    <input type="hidden" name="date" value="@Model.DateKey" />
+                    <input type="hidden" name="deltaMl" value="250" />
+                    <button type="submit" class="life-btn small">+250 ml nước</button>
+                </form>
+                <button type="button" class="life-btn small primary"
+                        data-open="metricsModal" data-mode="create" data-title="Cập nhật chỉ số sức khỏe"
+                        data-logdate="@Model.DateKey"
+                        data-waterml="@(Model.Metrics.WaterMl?.ToString() ?? "")"
+                        data-weightkg="@(Model.Metrics.WeightKg?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+                        data-moodrate="@(Model.Metrics.MoodRate?.ToString() ?? "")">Cập nhật chỉ số</button>
+            </div>
+        </div>
+        <div class="life-metrics-grid">
+            <div class="life-metric-box">
+                <span class="life-metric-label">Nước uống @dayWord</span>
+                <strong>@Model.Metrics.WaterLabel</strong>
+                <small>@(Model.Metrics.AverageWater7d > 0 ? $"TB 7 ngày: {Model.Metrics.AverageWater7d:N0} ml/ngày" : "Mục tiêu khuyến nghị ~2.000 ml")</small>
+            </div>
+            <div class="life-metric-box">
+                <span class="life-metric-label">Cân nặng</span>
+                <strong>@Model.Metrics.WeightLabel</strong>
+                <small>@Model.Metrics.WeightNote</small>
+            </div>
+            <div class="life-metric-box">
+                <span class="life-metric-label">Tâm trạng @dayWord</span>
+                <strong>@Model.Metrics.MoodLabel</strong>
+                <small>@(Model.Metrics.AverageMood7d.HasValue ? $"TB 7 ngày: {Model.Metrics.AverageMood7d:0.0}/5" : "Chưa có dữ liệu 7 ngày")</small>
+            </div>
+        </div>
+    </section>
+
+    <!-- 8.6 HOẠT ĐỘNG GẦN ĐÂY (bản ghi thực tế) -->
     <section class="life-card" aria-labelledby="recentTitle">
         <div class="section-heading">
-            <div><h3 id="recentTitle">Hoạt động gần đây</h3><p>Chỉ gồm các hoạt động đã thực sự ghi nhận</p></div>
+            <div><h3 id="recentTitle">Hoạt động gần đây</h3><p>Nhấp vào từng mục để xem chi tiết</p></div>
             <a class="row-btn" asp-action="Activity">Xem tất cả →</a>
         </div>
         @foreach (var a in Model.Recent)
         {
-            <div class="life-row">
+            <div class="life-row is-clickable-card"
+                 role="button"
+                 tabindex="0"
+                 aria-label="Xem chi tiết hoạt động @a.Name"
+                 data-open="activityModal" data-mode="detail" data-editable="false"
+                 data-name="@a.Name" data-categorylabel="@a.CategoryLabel"
+                 data-datelabel="@a.DateLabel" data-durationlabel="@a.DurationLabel"
+                 data-notes="Xem chi tiết hoặc chỉnh sửa tại trang Hoạt động.">
                 <div class="life-row-info"><span class="life-row-title">@a.Name</span><div class="life-meta">@a.DateLabel · @a.CategoryLabel</div></div>
-                <div class="row-actions">
-                    <span class="life-tag">@a.DurationLabel</span>
-                    <button type="button" class="row-btn" data-open="activityModal" data-mode="detail" data-editable="false"
-                            data-name="@a.Name" data-categorylabel="@a.CategoryLabel"
-                            data-datelabel="@a.DateLabel" data-durationlabel="@a.DurationLabel"
-                            data-notes="Xem chi tiết hoặc chỉnh sửa tại trang Hoạt động.">Chi tiết</button>
-                </div>
+                <span class="life-tag">@a.DurationLabel</span>
             </div>
         }
         @if (!Model.Recent.Any())
@@ -181,6 +222,7 @@
     </section>
 
     <partial name="_ActivityModal" model="Model.PlanOptions" />
+    <partial name="_MetricsModal" />
 </div>
 
 @section Scripts {

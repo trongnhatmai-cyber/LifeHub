@@ -115,14 +115,34 @@
                     @foreach (var r in Model.SharedWithMe)
                     {
                         <tr>
-                            <td><strong>@r.ItemTitle</strong><div class="settings-sub">@r.ItemTypeLabel</div></td>
+                            <td>
+                                @if (r.ItemType == "document")
+                                {
+                                    <a asp-controller="Knowledge" asp-action="Download" asp-route-id="@r.ItemId"><strong>@r.ItemTitle</strong></a>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Knowledge" asp-action="Editor" asp-route-id="@r.ItemId"><strong>@r.ItemTitle</strong></a>
+                                }
+                                <div class="settings-sub">@r.ItemTypeLabel</div>
+                            </td>
                             <td>@r.PersonName<div class="settings-sub">@r.PersonEmail</div></td>
                             <td><span class="status @(r.Permission == "edit" ? "st-info" : "st-neutral")">@r.PermissionLabel</span></td>
                             <td>
-                                <form asp-controller="Settings" asp-action="RevokeShare" asp-route-id="@r.Id" method="post"
-                                      data-confirm="Rời khỏi mục được chia sẻ này?">
-                                    <button type="submit" class="settings-btn small">Rời khỏi</button>
-                                </form>
+                                <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;">
+                                    @if (r.ItemType == "document")
+                                    {
+                                        <a asp-controller="Knowledge" asp-action="Download" asp-route-id="@r.ItemId" class="settings-btn small">Tải xuống</a>
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="Knowledge" asp-action="Editor" asp-route-id="@r.ItemId" class="settings-btn small">@(r.Permission == "edit" ? "Mở sửa" : "Mở xem")</a>
+                                    }
+                                    <form asp-controller="Settings" asp-action="RevokeShare" asp-route-id="@r.Id" method="post"
+                                          data-confirm="Rời khỏi mục được chia sẻ này?">
+                                        <button type="submit" class="settings-btn small">Rời khỏi</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     }

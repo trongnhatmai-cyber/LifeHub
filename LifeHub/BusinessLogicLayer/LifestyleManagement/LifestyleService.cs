@@ -18,6 +18,7 @@ public sealed class LifestyleService
         var logs = await LoadLogsAsync(userId, day.AddDays(-35), day);
         var sleep = SleepStats(logs, day, await LastSleepFallbackAsync(userId, logs, day));
         var activity = ActivityStats(logs, day);
+        var metrics = await BuildHealthMetricsAsync(userId, logs, day);
         var (todayPlans, planOptions) = await LoadDayPlansAsync(userId, day, today);
         var planScheduled = todayPlans.Sum(p => p.Activities.Count);
         var planDone = todayPlans.Sum(p => p.Activities.Count(a => a.State == "done"));
@@ -36,6 +37,7 @@ public sealed class LifestyleService
             TodayPlans = todayPlans,
             Sleep = sleep,
             Activity = activity,
+            Metrics = metrics,
             Recent = logs.Where(l => (l.PhysicalActivityMinutes ?? 0) > 0)
                 .OrderByDescending(l => l.LogDate).Take(5).Select(ActivityItem).ToList(),
             PlanOptions = planOptions
@@ -889,6 +891,87 @@ public sealed class LifestyleService
 
         bool hasOtherData = log.SleepHours.HasValue || log.BedTime.HasValue || log.WakeTime.HasValue || log.WaterMl.HasValue || log.WeightKg.HasValue || log.MoodRate.HasValue;
         if (!hasOtherData) _context.LifestyleLogs.Remove(log);
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    private async Task<LifeHealthMetrics> BuildHealthMetricsAsync(int userId, List<LifestyleLog> logs, DateOnly day)
+    {
+        var dayLog = logs.FirstOrDefault(l => l.LogDate == day);
+        var weekLogs = logs.Where(l => l.LogDate > day.AddDays(-7) && l.LogDate <= day).ToList();
+        var waterDays = weekLogs.Where(l => l.WaterMl.HasValue && l.WaterMl.Value > 0).ToList();
+        var moodDays = weekLogs.Where(l => l.MoodRate.HasValue).ToList();
+
+        var latestWeightLog = logs.Where(l => l.LogDate <= day && l.WeightKg.HasValue)
+            .OrderByDescending(l => l.LogDate)
+            .FirstOrDefault()
+            ?? await _context.LifestyleLogs.AsNoTracking()
+                .Where(l => l.UserId == userId && l.LogDate <= day && l.WeightKg != null)
+                .OrderByDescending(l => l.LogDate)
+                .FirstOrDefaultAsync();
+
+        return new LifeHealthMetrics
+        {
+            WaterMl = dayLog?.WaterMl,
+            WeightKg = dayLog?.WeightKg,
+            MoodRate = dayLog?.MoodRate,
+            LatestWeightKg = latestWeightLog?.WeightKg,
+            LatestWeightDate = latestWeightLog?.LogDate,
+            AverageWater7d = waterDays.Count > 0 ? (int)Math.Round(waterDays.Average(l => l.WaterMl!.Value)) : 0,
+            AverageMood7d = moodDays.Count > 0 ? Math.Round(moodDays.Average(l => l.MoodRate!.Value), 1) : null
+        };
+    }
+
+    public async Task<string?> SaveMetricsAsync(int userId, SaveMetricsInput input)
+    {
+        if (input.LogDate == default)
+            return "Ngày ghi nhận không hợp lệ.";
+        if (input.WaterMl is < 0 or > 10000)
+            return "Lượng nước uống phải từ 0 đến 10.000 ml.";
+        if (input.WeightKg is < 20m or > 300m)
+            return "Cân nặng phải từ 20 đến 300 kg.";
+        if (input.MoodRate is < 1 or > 5)
+            return "Chỉ số tâm trạng phải từ 1 đến 5.";
+
+        var log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.UserId == userId && l.LogDate == input.LogDate);
+        if (log == null)
+        {
+            if (!input.WaterMl.HasValue && !input.WeightKg.HasValue && !input.MoodRate.HasValue)
+                return null;
+            log = new LifestyleLog { UserId = userId, LogDate = input.LogDate };
+            _context.LifestyleLogs.Add(log);
+        }
+
+        log.WaterMl = input.WaterMl;
+        log.WeightKg = input.WeightKg.HasValue ? Math.Round(input.WeightKg.Value, 2) : null;
+        log.MoodRate = input.MoodRate;
+
+        bool hasOtherData = log.SleepHours.HasValue || log.BedTime.HasValue || log.WakeTime.HasValue
+            || log.PhysicalActivityMinutes.HasValue || !string.IsNullOrWhiteSpace(log.ActivityType)
+            || log.WaterMl.HasValue || log.WeightKg.HasValue || log.MoodRate.HasValue;
+        if (!hasOtherData)
+            _context.LifestyleLogs.Remove(log);
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> AddWaterAsync(int userId, DateOnly day, int deltaMl)
+    {
+        if (deltaMl is <= 0 or > 2000)
+            return "Lượng nước thêm phải từ 1 đến 2000 ml.";
+
+        var log = await _context.LifestyleLogs.FirstOrDefaultAsync(l => l.UserId == userId && l.LogDate == day);
+        if (log == null)
+        {
+            log = new LifestyleLog { UserId = userId, LogDate = day, WaterMl = deltaMl };
+            _context.LifestyleLogs.Add(log);
+        }
+        else
+        {
+            log.WaterMl = Math.Min(10000, (log.WaterMl ?? 0) + deltaMl);
+        }
 
         await _context.SaveChangesAsync();
         return null;

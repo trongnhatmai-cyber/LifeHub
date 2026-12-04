@@ -181,4 +181,36 @@ public sealed class LifestyleController : Controller
             TempData["SuccessMessage"] = completed ? "Đã đánh dấu hoàn thành hoạt động." : "Đã bỏ đánh dấu hoàn thành hoạt động.";
         return BackToCaller(nameof(Index));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveMetrics(SaveMetricsInput input)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
+                ?? "Thông tin chỉ số sức khỏe chưa hợp lệ.";
+            return RedirectToAction(nameof(Index), new { date = input.LogDate.ToString("yyyy-MM-dd") });
+        }
+
+        var error = await _lifestyleService.SaveMetricsAsync(User.GetUserId(), input);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = "Đã cập nhật chỉ số sức khỏe trong ngày.";
+        return RedirectToAction(nameof(Index), new { date = input.LogDate.ToString("yyyy-MM-dd") });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddWater(DateOnly? date, int deltaMl = 250)
+    {
+        var targetDate = date ?? Today;
+        var error = await _lifestyleService.AddWaterAsync(User.GetUserId(), targetDate, deltaMl);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = $"Đã thêm +{deltaMl} ml nước uống.";
+        return RedirectToAction(nameof(Index), new { date = targetDate.ToString("yyyy-MM-dd") });
+    }
 }

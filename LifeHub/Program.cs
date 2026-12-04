@@ -234,6 +234,7 @@ app.MapControllerRoute(
 // Tài khoản Admin mặc định: có sẵn mỗi lần dotnet run (Development), không cần tham số.
 await DefaultAccountSeeder.EnsureAsync(app.Services, app.Configuration, app.Environment, app.Logger);
 await LifestylePlanSchemaInitializer.EnsureAsync(app.Services, app.Logger);
+await LifestylePlanSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 
 // Dữ liệu mẫu cho khu vực Admin: CHỈ chạy ở môi trường Development và khi có tham số
 // --MockData:Mode=seed | reset | remove  (xem AdminMockDataSeeder).

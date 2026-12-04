@@ -4,17 +4,17 @@
          role="button"
          tabindex="0"
          aria-label="Xem chi tiết tài liệu @Model.FileName"
-         data-open="documentModal" data-mode="detail" data-deletable="true"
+         data-open="documentModal" data-mode="detail" data-deletable="@(Model.CanDelete ? "true" : "false")"
          data-id="@Model.Id" data-name="@Model.FileName" data-badge="@Model.Badge"
          data-kindlabel="@Model.KindLabel" data-sizelabel="@Model.SizeLabel"
          data-uploadedlabel="@Model.UploadedAt.ToString("dd/MM/yyyy")"
-         data-linkedto="@(Model.LinkedTo ?? "Tài liệu cá nhân")"
+         data-linkedto="@(Model.IsShared ? $"Chia sẻ từ {Model.SharedByName}" : (Model.LinkedTo ?? "Tài liệu cá nhân"))"
          data-downloadurl="@Url.Action("Download", "Knowledge", new { id = Model.Id })">
     <div class="doc-head">
         <span class="file-badge ft-@Model.Kind" aria-hidden="true">@Model.Badge</span>
         <div class="doc-title">
             <h3 title="@Model.FileName">@Model.FileName</h3>
-            <small>@(Model.LinkedTo ?? "Tài liệu cá nhân")</small>
+            <small>@(Model.IsShared ? $"Chia sẻ từ {Model.SharedByName}" : (Model.LinkedTo ?? "Tài liệu cá nhân"))</small>
         </div>
     </div>
     <div class="doc-meta">
@@ -23,7 +23,10 @@
     </div>
     <div class="doc-actions">
         <a class="know-btn small primary" asp-action="Download" asp-route-id="@Model.Id">Tải xuống</a>
-        <button type="button" class="know-btn small danger" data-open="documentModal" data-mode="delete"
-                data-title="Xóa tài liệu" data-id="@Model.Id" data-name="@Model.FileName">Xóa</button>
+        @if (Model.CanDelete)
+        {
+            <button type="button" class="know-btn small danger" data-open="documentModal" data-mode="delete"
+                    data-title="Xóa tài liệu" data-id="@Model.Id" data-name="@Model.FileName">Xóa</button>
+        }
     </div>
 </article>

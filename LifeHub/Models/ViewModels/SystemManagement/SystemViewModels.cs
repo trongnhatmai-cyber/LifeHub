@@ -71,6 +71,7 @@ namespace LifeHub.Models.ViewModels.SystemManagement
     public class SharedItemRow
     {
         public int Id { get; set; }
+        public int ItemId { get; set; }
         public string ItemType { get; set; } = "note";                 // note / document
         public string ItemTitle { get; set; } = string.Empty;
         public string PersonName { get; set; } = string.Empty;         // người nhận (hoặc chủ sở hữu nếu là mục "được chia sẻ với tôi")

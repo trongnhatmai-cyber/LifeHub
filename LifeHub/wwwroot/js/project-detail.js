@@ -102,7 +102,16 @@
         var cards = page.querySelectorAll('[data-task-card]');
         var total = cards.length;
         var done = page.querySelectorAll('[data-task-card][data-status="done"]').length;
-        var pct = total === 0 ? 0 : Math.round(done * 100 / total);
+        var msDone = parseInt(page.dataset.msDone || '0', 10) || 0;
+        var msTotal = parseInt(page.dataset.msTotal || '0', 10) || 0;
+        var pct = 0;
+        if (total > 0 && msTotal > 0) {
+            pct = Math.round(((done * 100 / total) + (msDone * 100 / msTotal)) / 2);
+        } else if (total > 0) {
+            pct = Math.round(done * 100 / total);
+        } else if (msTotal > 0) {
+            pct = Math.round(msDone * 100 / msTotal);
+        }
 
         var pctEl = document.getElementById('statProgress');
         var barEl = document.getElementById('statProgressBar');
@@ -110,6 +119,15 @@
         if (pctEl) pctEl.textContent = pct + '%';
         if (barEl) barEl.style.width = pct + '%';
         if (doneEl) doneEl.textContent = done;
+
+        var ovPct = page.querySelector('[data-overview-progress]');
+        var ovBar = page.querySelector('[data-overview-progress-bar]');
+        var ovDone = page.querySelector('[data-overview-task-done]');
+        var ovTotal = page.querySelector('[data-overview-task-total]');
+        if (ovPct) ovPct.textContent = pct + '%';
+        if (ovBar) ovBar.style.width = pct + '%';
+        if (ovDone) ovDone.textContent = done;
+        if (ovTotal) ovTotal.textContent = total;
     }
 
     function syncMembers() {

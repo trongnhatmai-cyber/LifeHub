@@ -15,6 +15,13 @@
     var nextMilestone = d.Milestones.Where(x => !x.IsCompleted).OrderBy(x => x.DueDate).FirstOrDefault();
     var attentionTasks = allTasks.Where(t => t.StatusKey != "done" && (t.IsOverdue || t.PriorityKey == "urgent")).Take(5).ToList();
     var msDoneCount = d.Milestones.Count(x => x.IsCompleted);
+    var msTotalCount = d.Milestones.Count;
+    var msPct = msTotalCount == 0 ? 0 : (int)Math.Round(msDoneCount * 100.0 / msTotalCount);
+    var overviewMilestones = d.Milestones
+        .OrderBy(x => x.IsCompleted)
+        .ThenBy(x => x.DueDate)
+        .Take(4)
+        .ToList();
     var timeAgo = new Func<DateTime, string>(LifeHub.Models.ViewModels.ProjectManagement.ProjectDisplay.TimeAgo);
 }
 
@@ -24,7 +31,8 @@
 
 <div class="project-page" id="projectDetail"
      data-project-id="@d.Id" data-user-id="@d.CurrentUserId" data-user-name="@d.CurrentUserName"
-     data-can-manage="@canManageText" data-can-edit="@canEditText">
+     data-can-manage="@canManageText" data-can-edit="@canEditText"
+     data-ms-done="@msDoneCount" data-ms-total="@msTotalCount">
 
     <partial name="_Flash" />
 
@@ -111,12 +119,19 @@
                 <div class="section-heading">
                     <div>
                         <h3>Tiến độ công việc</h3>
-                        <p>@d.CompletedTasks/@d.TotalTasks nhiệm vụ đã hoàn thành.</p>
+                        <p>
+                            <span data-overview-task-done>@d.CompletedTasks</span>/<span data-overview-task-total>@d.TotalTasks</span> nhiệm vụ
+                            @if (msTotalCount > 0)
+                            {
+                                <text> · @msDoneCount/@msTotalCount cột mốc</text>
+                            }
+                            đã hoàn thành.
+                        </p>
                     </div>
                     <a href="#" class="project-link" data-ws-go="board">Mở bảng →</a>
                 </div>
-                <div class="project-progress-head"><span>Tiến độ dự án</span><span class="project-progress-value">@d.ProgressPercent%</span></div>
-                <div class="bar"><i style="width:@d.ProgressPercent%;"></i></div>
+                <div class="project-progress-head"><span>Tiến độ dự án</span><span class="project-progress-value" data-overview-progress>@d.ProgressPercent%</span></div>
+                <div class="bar"><i data-overview-progress-bar style="width:@d.ProgressPercent%;"></i></div>
 
                 <div class="project-meta-pair">
                     <div><strong>@d.StartDate.ToString("dd/MM/yyyy")</strong>Ngày bắt đầu</div>
@@ -143,19 +158,70 @@
             </section>
 
             <div class="project-stack">
-                <section class="project-card">
+                <section class="project-card project-milestones">
                     <div class="section-heading">
-                        <div><h3>Milestone tiếp theo</h3></div>
-                        <a href="#" class="project-link" data-ws-go="milestones">Xem tất cả →</a>
+                        <div>
+                            <h3>Cột mốc dự án</h3>
+                            <p>@(msTotalCount == 0 ? "Chưa có cột mốc nào" : $"{msDoneCount}/{msTotalCount} cột mốc đã hoàn thành ({msPct}%)")</p>
+                        </div>
+                        <div class="heading-actions">
+                            @if (d.CanManage)
+                            {
+                                <button type="button" class="project-btn small" data-modal-open="createMilestoneModal">+ Cột mốc</button>
+                            }
+                            <a href="#" class="project-link" data-ws-go="milestones">Xem tất cả →</a>
+                        </div>
                     </div>
-                    @if (nextMilestone == null)
+                    @if (msTotalCount == 0)
                     {
-                        <p class="project-attn-empty">Chưa có milestone nào đang chờ.</p>
+                        <p class="project-attn-empty">Chưa có cột mốc nào. Bấm "+ Cột mốc" để theo dõi các mốc quan trọng của dự án.</p>
                     }
                     else
                     {
-                        <div class="project-meta-pair" style="margin:0">
-                            <div><strong>@nextMilestone.Title</strong>@nextMilestone.DueDate.ToString("dd/MM/yyyy") · @nextMilestone.DueText</div>
+                        <div class="project-progress ms-progress" style="margin-bottom:14px"><div class="bar"><i style="width:@msPct%;"></i></div></div>
+
+                        @if (nextMilestone != null)
+                        {
+                            <div class="project-meta-pair" style="margin:0 0 12px">
+                                <div>
+                                    <strong>Tiếp theo: @nextMilestone.Title</strong>
+                                    <span class="@(nextMilestone.IsOverdue ? "is-overdue" : "")">@nextMilestone.DueDate.ToString("dd/MM/yyyy") · @nextMilestone.DueText</span>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="project-sub" style="margin:0 0 12px">✓ Tất cả @msTotalCount cột mốc đã hoàn thành.</p>
+                        }
+
+                        <div class="ms-list">
+                            @foreach (var ms in overviewMilestones)
+                            {
+                                var rowClass = "ms-row" + (ms.IsCompleted ? " is-done" : "") + (ms.IsOverdue ? " is-overdue" : "");
+                                var toggleLabel = ms.IsCompleted ? "Mở lại cột mốc" : "Đánh dấu hoàn thành";
+                                <div class="@rowClass">
+                                    <div class="ms-main">
+                                        @if (ms.CanToggle)
+                                        {
+                                            <form method="post" asp-action="ToggleMilestone" class="inline-form">
+                                                <input type="hidden" name="milestoneId" value="@ms.Id" />
+                                                <input type="hidden" name="projectId" value="@d.Id" />
+                                                <input type="hidden" name="returnTo" value="details" />
+                                                <button type="submit" class="ms-toggle" title="@toggleLabel" aria-label="@toggleLabel">@(ms.IsCompleted ? "✓" : "○")</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="ms-toggle ms-toggle-static">@(ms.IsCompleted ? "✓" : "○")</span>
+                                        }
+                                        <div>
+                                            <span class="ms-title">@ms.Title</span>
+                                            <small class="ms-meta">@ms.DueText</small>
+                                        </div>
+                                    </div>
+                                    <span class="ms-date">@ms.DueDate.ToString("dd/MM/yyyy")</span>
+                                </div>
+                            }
                         </div>
                     }
                 </section>
@@ -363,15 +429,10 @@
 
     <div class="ws-panel" role="tabpanel" id="panel-milestones" aria-labelledby="tab-milestones" data-ws-panel="milestones" hidden>
         <section class="project-card project-milestones" data-ms-scope>
-            @{
-                var msDone = d.Milestones.Count(x => x.IsCompleted);
-                var msPct = d.Milestones.Count == 0 ? 0 : (int)Math.Round(msDone * 100.0 / d.Milestones.Count);
-            }
-
             <div class="project-top project-milestones-head">
                 <div>
                     <h3>Cột mốc dự án</h3>
-                    <p class="project-sub"><strong data-ms-progress>@msDone/@d.Milestones.Count</strong> cột mốc đã hoàn thành. Bấm vào vòng tròn để đánh dấu.</p>
+                    <p class="project-sub"><strong data-ms-progress>@msDoneCount/@msTotalCount</strong> cột mốc đã hoàn thành. Bấm vào vòng tròn để đánh dấu.</p>
                 </div>
                 @if (d.CanManage)
                 {
@@ -406,7 +467,18 @@
                         <div class="ms-node-body">
                             <div class="ms-node-top">
                                 <span class="ms-node-title">@ms.Title</span>
-                                <span class="ms-date">@ms.DueDate.ToString("dd/MM/yyyy")</span>
+                                <div class="heading-actions">
+                                    <span class="ms-date">@ms.DueDate.ToString("dd/MM/yyyy")</span>
+                                    @if (ms.CanToggle)
+                                    {
+                                        <form method="post" asp-action="DeleteMilestone" class="inline-form" data-confirm="Xóa cột mốc &quot;@ms.Title&quot;?">
+                                            <input type="hidden" name="milestoneId" value="@ms.Id" />
+                                            <input type="hidden" name="projectId" value="@d.Id" />
+                                            <input type="hidden" name="returnTo" value="details" />
+                                            <button type="submit" class="project-btn small danger" title="Xóa cột mốc" aria-label="Xóa cột mốc">×</button>
+                                        </form>
+                                    }
+                                </div>
                             </div>
                             <small class="ms-node-meta" data-ms-meta>@ms.DueText</small>
                         </div>

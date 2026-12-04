@@ -59,7 +59,7 @@ namespace LifeHub.Controllers
                 return RedirectToAction(nameof(Notes));
             }
 
-            Page(model.IsNew ? "Ghi chú mới" : "Chỉnh sửa ghi chú", "Note");
+            Page(model.IsNew ? "Ghi chú mới" : model.IsReadOnly ? "Xem ghi chú được chia sẻ" : "Chỉnh sửa ghi chú", "Note");
             return View("~/Views/Knowledge/Editor.cshtml", model);
         }
 

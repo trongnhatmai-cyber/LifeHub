@@ -26,6 +26,10 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public List<string> Tags { get; set; } = new();
         public bool IsPinned { get; set; }
         public DateTime UpdatedAt { get; set; }
+        public bool IsShared { get; set; }
+        public bool CanEdit { get; set; } = true;
+        public bool CanDelete { get; set; } = true;
+        public string? SharedByName { get; set; }
     }
 
     public class KnowledgeCategoryNode
@@ -61,6 +65,9 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public string SizeLabel { get; set; } = "—";
         public DateTime UploadedAt { get; set; }
         public string? LinkedTo { get; set; }                // VD "Môn học: Lập trình Web"
+        public bool IsShared { get; set; }
+        public bool CanDelete { get; set; } = true;
+        public string? SharedByName { get; set; }
     }
 
     public class KnowledgeActivity
@@ -92,6 +99,7 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public int? CategoryId { get; set; }
         public string? Tag { get; set; }
         public List<KnowledgeNoteCard> Notes { get; set; } = new();
+        public List<KnowledgeNoteCard> SharedNotes { get; set; } = new();
         public int TotalCount { get; set; }
         public List<KnowledgeOption> CategoryOptions { get; set; } = new();
         public List<KnowledgeTagCount> Tags { get; set; } = new();
@@ -110,6 +118,9 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public bool IsPinned { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public List<KnowledgeOption> CategoryOptions { get; set; } = new();
+        public bool IsShared { get; set; }
+        public bool IsReadOnly { get; set; }
+        public string? SharedByName { get; set; }
     }
 
     // ---------------- Danh mục ----------------
@@ -127,6 +138,7 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public string? Q { get; set; }
         public string Kind { get; set; } = "all";
         public List<KnowledgeDocCard> Items { get; set; } = new();
+        public List<KnowledgeDocCard> SharedItems { get; set; } = new();
         public int TotalCount { get; set; }
         public Dictionary<string, int> KindCounts { get; set; } = new();
         public string StorageUsedText { get; set; } = "0 MB";

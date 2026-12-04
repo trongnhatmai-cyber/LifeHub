@@ -131,7 +131,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (field) field.classList.remove("invalid");
     });
 
-    const RESERVED = new Set(["open", "mode", "action", "title", "count", "deletable", "editorurl", "downloadurl", "notesurl"]);
+    const RESERVED = new Set(["open", "mode", "action", "title", "count", "deletable", "editable", "editorurl", "downloadurl", "notesurl"]);
 
     function fillDetail(modal, trigger) {
         lastTrigger = trigger;
@@ -147,7 +147,10 @@ document.addEventListener("DOMContentLoaded", () => {
             el.textContent = v && v.trim() ? v : "—";
         });
         const editorLink = modal.querySelector("[data-editor-link]");
-        if (editorLink) editorLink.href = d.editorurl || "#";
+        if (editorLink) {
+            editorLink.href = d.editorurl || "#";
+            editorLink.textContent = d.editable === "false" ? "Xem nội dung" : "Mở trình soạn thảo";
+        }
         const downloadLink = modal.querySelector("[data-download-link]");
         if (downloadLink) downloadLink.href = d.downloadurl || "#";
         const notesLink = modal.querySelector("[data-notes-link]");

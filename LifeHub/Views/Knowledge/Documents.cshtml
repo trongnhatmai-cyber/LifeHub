@@ -91,6 +91,24 @@
         }
     </section>
 
+    @if (Model.SharedItems.Count > 0)
+    {
+        <section class="know-card" style="margin-top:16px;" aria-labelledby="sharedDocsTitle">
+            <div class="section-heading">
+                <div>
+                    <h3 id="sharedDocsTitle">Tài liệu được chia sẻ với tôi</h3>
+                    <p>@Model.SharedItems.Count tài liệu từ người dùng khác (tải qua quyền chia sẻ)</p>
+                </div>
+            </div>
+            <div class="doc-grid">
+                @foreach (var d in Model.SharedItems)
+                {
+                    <partial name="_DocumentCard" model="d" />
+                }
+            </div>
+        </section>
+    }
+
     <partial name="_DocumentModal" model="Model.GoogleDriveConnected" />
 </div>
 

@@ -64,4 +64,16 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         [Required] public DateOnly FromDate { get; set; }
         [Required] public DateOnly ToDate { get; set; }
     }
+
+    /// <summary>Cập nhật nước uống, cân nặng và tâm trạng theo ngày vào bảng lifestyle_logs.</summary>
+    public class SaveMetricsInput
+    {
+        [Required] public DateOnly LogDate { get; set; }
+        [Range(0, 10000, ErrorMessage = "Lượng nước uống phải từ 0 đến 10.000 ml.")]
+        public int? WaterMl { get; set; }
+        [Range(20, 300, ErrorMessage = "Cân nặng phải từ 20 đến 300 kg.")]
+        public decimal? WeightKg { get; set; }
+        [Range(1, 5, ErrorMessage = "Tâm trạng phải từ 1 đến 5.")]
+        public int? MoodRate { get; set; }
+    }
 }
