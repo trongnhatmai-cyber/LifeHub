@@ -258,7 +258,7 @@
         body.textContent = "";
         var h = readHistory();
         if (h.length === 0) {
-            body.appendChild(el("p", "lh-search-empty", "Nhập từ khóa để tìm công việc, dự án, môn học, ghi chú, mục tiêu..."));
+            body.appendChild(el("p", "lh-search-empty", "Nhập từ khóa để tìm công việc, dự án, môn học, bài tập, ghi chú, tài liệu, sự kiện, mục tiêu, thói quen, giao dịch..."));
             return;
         }
         var label = el("div", "lh-search-label", "Tìm kiếm gần đây");

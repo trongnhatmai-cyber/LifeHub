@@ -14,12 +14,13 @@
 <div class="knowledge-page" data-module="editor">
     <partial name="_KnowledgeHeader" model='new KnowledgeHeaderModel {
         Label = "GHI CHÚ",
-        Title = Model.IsNew ? "Ghi chú mới" : "Chỉnh sửa ghi chú",
-        Description = "Viết nội dung, chọn danh mục và gắn thẻ để dễ tìm lại.",
+        Title = Model.IsNew ? "Ghi chú mới" : Model.IsReadOnly ? "Xem ghi chú được chia sẻ" : "Chỉnh sửa ghi chú",
+        Description = Model.IsShared ? $"Được chia sẻ bởi {Model.SharedByName} ({(Model.IsReadOnly ? "Chỉ xem" : "Được sửa")})." : "Viết nội dung, chọn danh mục và gắn thẻ để dễ tìm lại.",
         Active = "notes", Actions = "editor" }' />
 
-    <form asp-action="@(Model.IsNew ? "CreateNote" : "SaveNote")" method="post">
-        <div asp-validation-summary="All" class="form-error" role="alert"></div>
+    @* Tạo mới gửi tới CreateNote, chỉnh sửa gửi tới SaveNote (cùng prefix NoteInput và Tags). *@
+    <form asp-action="@(Model.IsNew ? "CreateNote" : "SaveNote")" method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
         @if (!Model.IsNew)
         {
             <input type="hidden" name="NoteInput.Id" value="@Model.Id" />
@@ -27,26 +28,30 @@
         <div class="editor-layout">
             <div class="know-card editor-main" data-editor>
                 <input class="editor-title" name="NoteInput.Title" value="@Model.Title" maxlength="200" required
+                       readonly="@(Model.IsReadOnly ? "readonly" : null)"
                        placeholder="Tiêu đề ghi chú" aria-label="Tiêu đề ghi chú" />
 
-                <div class="editor-bar" role="toolbar" aria-label="Định dạng văn bản">
-                    <button type="button" data-cmd="bold" title="In đậm (Ctrl+B)" aria-label="In đậm"><b>B</b></button>
-                    <button type="button" data-cmd="italic" title="In nghiêng (Ctrl+I)" aria-label="In nghiêng"><i>I</i></button>
-                    <button type="button" data-cmd="underline" title="Gạch chân (Ctrl+U)" aria-label="Gạch chân"><u>U</u></button>
-                    <span class="editor-sep" aria-hidden="true"></span>
-                    <button type="button" data-cmd="formatBlock" data-value="h2" title="Tiêu đề lớn" aria-label="Tiêu đề lớn">H1</button>
-                    <button type="button" data-cmd="formatBlock" data-value="h3" title="Tiêu đề nhỏ" aria-label="Tiêu đề nhỏ">H2</button>
-                    <button type="button" data-cmd="formatBlock" data-value="p" title="Đoạn văn thường" aria-label="Đoạn văn thường">¶</button>
-                    <span class="editor-sep" aria-hidden="true"></span>
-                    <button type="button" data-cmd="insertUnorderedList" title="Danh sách gạch đầu dòng" aria-label="Danh sách gạch đầu dòng">• Danh sách</button>
-                    <button type="button" data-cmd="insertOrderedList" title="Danh sách đánh số" aria-label="Danh sách đánh số">1. Danh sách</button>
-                    <button type="button" data-cmd="formatBlock" data-value="blockquote" title="Trích dẫn" aria-label="Trích dẫn">“ ”</button>
-                    <span class="editor-sep" aria-hidden="true"></span>
-                    <button type="button" data-cmd="removeFormat" title="Xóa định dạng" aria-label="Xóa định dạng">Xóa định dạng</button>
-                </div>
+                @if (!Model.IsReadOnly)
+                {
+                    <div class="editor-bar" role="toolbar" aria-label="Định dạng văn bản">
+                        <button type="button" data-cmd="bold" title="In đậm (Ctrl+B)" aria-label="In đậm"><b>B</b></button>
+                        <button type="button" data-cmd="italic" title="In nghiêng (Ctrl+I)" aria-label="In nghiêng"><i>I</i></button>
+                        <button type="button" data-cmd="underline" title="Gạch chân (Ctrl+U)" aria-label="Gạch chân"><u>U</u></button>
+                        <span class="editor-sep" aria-hidden="true"></span>
+                        <button type="button" data-cmd="formatBlock" data-value="h2" title="Tiêu đề lớn" aria-label="Tiêu đề lớn">H1</button>
+                        <button type="button" data-cmd="formatBlock" data-value="h3" title="Tiêu đề nhỏ" aria-label="Tiêu đề nhỏ">H2</button>
+                        <button type="button" data-cmd="formatBlock" data-value="p" title="Đoạn văn thường" aria-label="Đoạn văn thường">¶</button>
+                        <span class="editor-sep" aria-hidden="true"></span>
+                        <button type="button" data-cmd="insertUnorderedList" title="Danh sách gạch đầu dòng" aria-label="Danh sách gạch đầu dòng">• Danh sách</button>
+                        <button type="button" data-cmd="insertOrderedList" title="Danh sách đánh số" aria-label="Danh sách đánh số">1. Danh sách</button>
+                        <button type="button" data-cmd="formatBlock" data-value="blockquote" title="Trích dẫn" aria-label="Trích dẫn">“ ”</button>
+                        <span class="editor-sep" aria-hidden="true"></span>
+                        <button type="button" data-cmd="removeFormat" title="Xóa định dạng" aria-label="Xóa định dạng">Xóa định dạng</button>
+                    </div>
+                }
 
                 @* Nội dung được làm sạch ở service trước khi lưu. *@
-                <div class="editor-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nội dung ghi chú"
+                <div class="editor-area" contenteditable="@(Model.IsReadOnly ? "false" : "true")" role="textbox" aria-multiline="true" aria-label="Nội dung ghi chú"
                      data-placeholder="Bắt đầu viết ghi chú của bạn...">@Html.Raw(Model.ContentHtml)</div>
                 <input type="hidden" name="NoteInput.Content" />
 
@@ -61,53 +66,69 @@
 
             <aside class="editor-side" aria-label="Thông tin ghi chú">
                 <div class="know-card editor-actions">
-                    <button type="submit" class="know-btn primary">@(Model.IsNew ? "Lưu ghi chú" : "Lưu thay đổi")</button>
-                    <a asp-action="Notes" class="know-btn">Hủy</a>
-                    @if (!Model.IsNew)
+                    @if (!Model.IsReadOnly)
                     {
-                        <button type="button" class="know-btn ghost" data-open="deleteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Title" data-title="Xóa ghi chú">Xóa ghi chú</button>
+                        <button type="submit" class="know-btn primary">@(Model.IsNew ? "Lưu ghi chú" : "Lưu thay đổi")</button>
+                    }
+                    <a asp-action="Notes" class="know-btn">@(Model.IsReadOnly ? "Quay lại danh sách" : "Hủy")</a>
+                    @if (!Model.IsNew && !Model.IsShared)
+                    {
+                        <button type="button" class="know-btn ghost" data-open="noteModal" data-mode="delete" data-id="@Model.Id" data-name="@Model.Title" data-title="Xóa ghi chú">Xóa ghi chú</button>
                     }
                 </div>
 
-                <div class="know-card">
-                    <div class="field">
-                        <label for="noteCategory">Danh mục</label>
-                        <select id="noteCategory" name="NoteInput.CategoryId">
-                            <option value="">Chưa phân loại</option>
-                            @foreach (var option in Model.CategoryOptions)
-                            {
-                                <option value="@option.Id" selected="@(Model.CategoryId == option.Id)">@option.Label</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="noteTags">Thẻ (tag)</label>
-                        <div class="tag-input">
-                            @foreach (var tag in Model.Tags)
-                            {
-                                <span class="know-tag" data-tag="@tag">#@tag <button type="button" aria-label="Bỏ thẻ @tag">×</button></span>
-                            }
-                            <input id="noteTags" data-tag-entry placeholder="Gõ rồi nhấn Enter" autocomplete="off" />
-                            <input type="hidden" name="NoteInput.Tags" data-tag-value />
+                @if (Model.IsShared)
+                {
+                    <div class="know-card">
+                        <div class="field">
+                            <label>Thông tin chia sẻ</label>
+                            <small>Chủ sở hữu: <strong>@Model.SharedByName</strong></small>
+                            <small>Quyền của bạn: <strong>@(Model.IsReadOnly ? "Chỉ xem" : "Được sửa nội dung")</strong></small>
                         </div>
-                        <small>Nhấn Enter hoặc dấu phẩy để thêm thẻ.</small>
                     </div>
-                    <div class="field">
-                        <label>Ghim</label>
-                        <button type="button" class="pin-toggle" data-input="notePinned" aria-pressed="@(Model.IsPinned ? "true" : "false")">
-                            <span data-pin-label>@(Model.IsPinned ? "Đã ghim" : "Chưa ghim")</span>
-                            <span aria-hidden="true">Bấm để đổi</span>
-                        </button>
-                        <input type="hidden" id="notePinned" name="NoteInput.IsPinned" value="@(Model.IsPinned ? "true" : "false")" />
+                }
+                else
+                {
+                    <div class="know-card">
+                        <div class="field">
+                            <label for="noteCategory">Danh mục</label>
+                            <select id="noteCategory" name="NoteInput.CategoryId">
+                                <option value="">Chưa phân loại</option>
+                                @foreach (var option in Model.CategoryOptions)
+                                {
+                                    <option value="@option.Id" selected="@(Model.CategoryId == option.Id)">@option.Label</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="noteTags">Thẻ (tag)</label>
+                            <div class="tag-input">
+                                @foreach (var tag in Model.Tags)
+                                {
+                                    <span class="know-tag" data-tag="@tag">#@tag <button type="button" aria-label="Bỏ thẻ @tag">×</button></span>
+                                }
+                                <input id="noteTags" data-tag-entry placeholder="Gõ rồi nhấn Enter" autocomplete="off" />
+                                <input type="hidden" name="Tags" data-tag-value />
+                            </div>
+                            <small>Nhấn Enter hoặc dấu phẩy để thêm thẻ.</small>
+                        </div>
+                        <div class="field">
+                            <label>Ghim</label>
+                            <button type="button" class="pin-toggle" data-input="notePinned" aria-pressed="@(Model.IsPinned ? "true" : "false")">
+                                <span data-pin-label>@(Model.IsPinned ? "Đã ghim" : "Chưa ghim")</span>
+                                <span aria-hidden="true">Bấm để đổi</span>
+                            </button>
+                            <input type="hidden" id="notePinned" name="NoteInput.IsPinned" value="@(Model.IsPinned ? "true" : "false")" />
+                        </div>
                     </div>
-                </div>
+                }
             </aside>
         </div>
     </form>
 
     @if (!Model.IsNew)
     {
-        <partial name="_KnowledgeDeleteModal" model='"DeleteNote"' />
+        <partial name="_NoteModal" />
     }
 </div>
 

@@ -124,8 +124,15 @@
                                 <td>@i.DurationLabel</td>
                                 <td class="right">
                                     <span class="row-actions">
-                                        <button type="button" class="row-btn" data-open="activityModal" data-mode="edit" data-title="Sửa hoạt động" data-id="@i.Id" data-name="@i.Name" data-category="@i.CategoryKey" data-activitydate="@i.DateKey" data-starttime="@(i.StartTime?.ToString("HH:mm"))" data-durationmin="@i.Minutes" data-location="@i.Location" data-planactivityid="@i.PlanActivityId" data-notes="@i.Notes">Sửa</button>
-                                        <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-action="@Url.Action("DeleteActivity", "Lifestyle")" data-id="@i.Id" data-name="hoạt động &quot;@i.Name&quot; ngày @i.DateLabel">Xóa</button>
+                                        <button type="button" class="row-btn" data-open="activityModal" data-mode="detail" data-editable="true"
+                                                data-id="@i.Id" data-name="@i.Name" data-category="@i.CategoryKey"
+                                                data-categorylabel="@i.CategoryLabel"
+                                                data-activitydate="@i.DateKey" data-datelabel="@i.DateLabel"
+                                                data-starttime="@(i.StartTime?.ToString("HH:mm"))"
+                                                data-location="@i.Location"
+                                                data-planactivityid="@i.PlanActivityId"
+                                                data-durationmin="@i.Minutes" data-durationlabel="@i.DurationLabel"
+                                                data-notes="@(string.IsNullOrWhiteSpace(i.Notes) ? "Không có ghi chú" : i.Notes)">Chi tiết</button>
                                     </span>
                                 </td>
                             </tr>
@@ -140,8 +147,7 @@
         }
     </section>
 
-    <partial name="_LifeActivityModals" model="Model.PlanOptions" />
-    <partial name="_LifeDeleteModal" />
+    <partial name="_ActivityModal" model="Model.PlanOptions" />
 </div>
 
 @section Scripts {

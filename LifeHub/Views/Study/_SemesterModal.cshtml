@@ -1,0 +1,65 @@
+@* =====================================================================
+   MODAL HỌC KỲ (Dùng riêng cho menu con Học kỳ - Study/Semesters.cshtml)
+   Chuẩn phân hệ Work: gồm form Thêm / Chỉnh sửa và xác nhận Xóa trong cùng hộp thoại.
+   ===================================================================== *@
+<div class="study-modal" id="semesterModal" role="dialog" aria-modal="true" aria-labelledby="semesterModalTitle" hidden>
+    <div class="study-modal-backdrop" data-close></div>
+
+    <div class="study-modal-box">
+        @* Phần đầu hộp thoại: nhãn phân hệ, tiêu đề động và nút đóng *@
+        <header class="study-modal-head">
+            <div>
+                <span class="study-label">STUDY MANAGEMENT · SEMESTER</span>
+                <h2 id="semesterModalTitle" data-modal-title>Thêm học kỳ</h2>
+            </div>
+            <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* Chế độ Form: Thêm mới hoặc Chỉnh sửa học kỳ *@
+        <section data-study-section="form">
+            <form asp-controller="Study" asp-action="CreateSemester" method="post" data-validate="semester" novalidate>
+                <input type="hidden" name="Id" disabled />
+
+                <div class="study-form-grid">
+                    <div class="field full">
+                        <label for="semName">Tên học kỳ <span class="required">*</span></label>
+                        <input id="semName" name="Name" maxlength="100" required placeholder="VD: HK1 2026-2027" />
+                    </div>
+                    <div class="field">
+                        <label for="semStart">Ngày bắt đầu <span class="required">*</span></label>
+                        <input id="semStart" name="StartDate" type="date" required data-date-start />
+                    </div>
+                    <div class="field">
+                        <label for="semEnd">Ngày kết thúc <span class="required">*</span></label>
+                        <input id="semEnd" name="EndDate" type="date" required data-date-end />
+                    </div>
+                </div>
+
+                <p class="form-error" role="alert" hidden></p>
+
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn primary">Lưu học kỳ</button>
+                </footer>
+            </form>
+        </section>
+
+        @* Chế độ Xóa: Xác nhận xóa học kỳ *@
+        <section data-study-section="delete" hidden>
+            <div class="study-delete-content">
+                <span class="study-delete-icon">!</span>
+                <h3>Xóa học kỳ?</h3>
+                <p>Bạn có chắc chắn muốn xóa học kỳ <strong data-text="name"></strong>?</p>
+                <p>Thao tác này không thể hoàn tác. Hãy kiểm tra các môn học liên quan trước khi xóa.</p>
+            </div>
+
+            <form asp-controller="Study" asp-action="DeleteSemester" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

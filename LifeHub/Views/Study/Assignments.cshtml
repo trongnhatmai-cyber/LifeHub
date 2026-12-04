@@ -8,7 +8,7 @@
         {
             title,
             rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
-            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 })
+            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 ?? string.Empty })
         });
 
     ViewData["Title"] = "Bài tập và kỳ thi";
@@ -103,7 +103,7 @@
                                 <div class="row-actions">
                                     @if (!a.IsExam && !a.Score.HasValue)
                                     {
-                                        <form asp-action="ToggleSubmitted" method="post" data-simulate>
+                                        <form asp-action="ToggleSubmitted" method="post">
                                             <input type="hidden" name="Id" value="@a.Id" />
                                             <button type="submit" class="row-btn">@(a.IsSubmitted ? "Hoàn tác nộp" : "Đã nộp")</button>
                                         </form>
@@ -115,7 +115,7 @@
                                             data-weightpercent="@a.WeightPercent" data-maxscore="@a.MaxScore.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
                                             data-durationminutes="@a.DurationMinutes" data-location="@a.Location" data-assignmenttitle="@a.Title"
                                             data-contentid="@a.ContentDocId" data-attachmentname="@a.AttachmentName">Sửa</button>
-                                    <button type="button" class="row-btn" data-open="deleteModal" data-mode="delete" data-id="@a.Id" data-name="@a.Title">Xóa</button>
+                                    <button type="button" class="row-btn" data-open="assignmentModal" data-mode="delete" data-title="Xóa bài tập" data-id="@a.Id" data-name="@a.Title">Xóa</button>
                                 </div>
                             </td>
                         </tr>
@@ -126,28 +126,8 @@
         @if (!Model.Items.Any()) { <div class="study-empty">Không có bài tập phù hợp.</div> }
     </section>
 
+    @* Modal riêng cho menu con Bài tập & Kỳ thi (Thêm/Sửa, Xóa và Nhập điểm) *@
     <partial name="_AssignmentModal" model="Model.Courses" />
-
-    <div class="study-modal" id="scoreModal" role="dialog" aria-modal="true" aria-labelledby="scoreModalTitle" hidden>
-        <div class="study-modal-box">
-            <div class="study-modal-head">
-                <h3 id="scoreModalTitle">Nhập điểm</h3>
-                <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <p class="study-note">Bài: <strong data-text="name"></strong></p>
-            <form asp-action="RecordScore" method="post" data-simulate>
-                <input type="hidden" name="Id" />
-                <div class="field"><label for="scoreValue">Điểm đạt được</label><input id="scoreValue" name="Score" type="number" min="0" step="0.1" required /></div>
-                <p class="study-note">Bản mô phỏng giao diện: dữ liệu chưa được lưu.</p>
-                <div class="study-modal-foot">
-                    <button type="button" class="study-btn" data-close>Hủy</button>
-                    <button type="submit" class="study-btn primary">Lưu điểm</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <partial name="_StudyDeleteModal" model='"DeleteAssignment"' />
 </div>
 
 @section Scripts {

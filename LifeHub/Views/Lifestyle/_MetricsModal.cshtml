@@ -1,0 +1,49 @@
+@* Modal cập nhật chỉ số sức khỏe trong ngày: Nước uống (ml), Cân nặng (kg), Tâm trạng (1-5) *@
+<div class="life-modal" id="metricsModal" role="dialog" aria-modal="true" aria-labelledby="metricsModalTitle" hidden>
+    <div class="life-modal-backdrop" data-close></div>
+
+    <div class="life-modal-box">
+        <header class="life-modal-head">
+            <div>
+                <span class="life-label">LIFESTYLE · HEALTH METRICS</span>
+                <h2 id="metricsModalTitle" data-modal-title>Cập nhật chỉ số sức khỏe</h2>
+            </div>
+            <button type="button" class="life-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <section data-life-section="form">
+            <form asp-controller="Lifestyle" asp-action="SaveMetrics" method="post" data-validate="metrics" novalidate>
+                <div class="life-form-grid">
+                    <div class="field full">
+                        <label for="mDate">Ngày ghi nhận <span class="required">*</span></label>
+                        <input id="mDate" name="LogDate" type="date" required />
+                    </div>
+                    <div class="field">
+                        <label for="mWater">Lượng nước uống (ml)</label>
+                        <input id="mWater" name="WaterMl" type="number" min="0" max="10000" step="50" placeholder="VD: 2000" />
+                    </div>
+                    <div class="field">
+                        <label for="mWeight">Cân nặng (kg)</label>
+                        <input id="mWeight" name="WeightKg" type="number" min="20" max="300" step="0.1" placeholder="VD: 62.5" />
+                    </div>
+                    <div class="field full">
+                        <label for="mMood">Tâm trạng trong ngày</label>
+                        <select id="mMood" name="MoodRate">
+                            <option value="">Chưa đánh giá</option>
+                            <option value="5">5 - Rất tốt / Tràn năng lượng</option>
+                            <option value="4">4 - Tốt / Tích cực</option>
+                            <option value="3">3 - Bình thường</option>
+                            <option value="2">2 - Hơi mệt / Thiếu ngủ</option>
+                            <option value="1">1 - Căng thẳng / Mệt mỏi</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <footer class="life-modal-foot">
+                    <button type="button" class="life-btn" data-close>Hủy</button>
+                    <button type="submit" class="life-btn primary">Lưu chỉ số</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

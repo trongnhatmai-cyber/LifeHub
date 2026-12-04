@@ -13,7 +13,7 @@
         {
             title,
             rows = rows.Select(r => new[] { r.Item1, r.Item2 }),
-            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 })
+            links = (links ?? Array.Empty<(string, string?)>()).Select(l => new[] { l.Item1, l.Item2 ?? string.Empty })
         });
 
 }
@@ -57,7 +57,15 @@
         </div>
     </section>
 
-    <div class="course-grid">
+    <div class="study-filter-bar">
+        <p class="study-count" style="margin:0">Nhấp vào từng học kỳ để xem chi tiết, sửa, xóa hoặc đặt làm học kỳ hiện tại.</p>
+        <div class="view-toggle" data-target="#semesterGrid" role="group" aria-label="Kiểu hiển thị">
+            <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+            <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+        </div>
+    </div>
+
+    <div class="course-grid" id="semesterGrid">
         @foreach (var r in Model.Rows)
         {
             var s = r.Semester;
@@ -85,7 +93,7 @@
                     <a asp-action="Courses" asp-route-semesterId="@s.Id" class="study-btn small">Xem môn học</a>
                     <button type="button" class="study-btn small" data-open="semesterModal" data-mode="edit" data-action="@Url.Action("UpdateSemester")"
                             data-title="Chỉnh sửa học kỳ" data-id="@s.Id" data-name="@s.Name" data-startdate="@Iso(s.StartDate)" data-enddate="@Iso(s.EndDate)">Sửa</button>
-                    <button type="button" class="study-btn small" data-open="deleteModal" data-mode="delete" data-id="@s.Id" data-name="@s.Name">Xóa</button>
+                    <button type="button" class="study-btn small" data-open="semesterModal" data-mode="delete" data-title="Xóa học kỳ" data-id="@s.Id" data-name="@s.Name">Xóa</button>
                     @if (!r.IsCurrent)
                     {
                         <form asp-action="SetCurrentSemester" method="post">
@@ -103,29 +111,8 @@
         <div class="study-empty">Chưa có học kỳ nào. Bấm "+ Thêm học kỳ" để bắt đầu.</div>
     }
 
-    <div class="study-modal" id="semesterModal" role="dialog" aria-modal="true" aria-labelledby="semesterModalTitle" hidden>
-        <div class="study-modal-box">
-            <div class="study-modal-head">
-                <h3 id="semesterModalTitle" data-modal-title>Thêm học kỳ</h3>
-                <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <form asp-action="CreateSemester" method="post" data-validate="semester">
-                <input type="hidden" name="Id" disabled />
-                <div class="study-form-grid">
-                    <div class="field full"><label for="semName">Tên học kỳ</label><input id="semName" name="Name" maxlength="100" required placeholder="VD: HK1 2026-2027" /></div>
-                    <div class="field"><label for="semStart">Ngày bắt đầu</label><input id="semStart" name="StartDate" type="date" required /></div>
-                    <div class="field"><label for="semEnd">Ngày kết thúc</label><input id="semEnd" name="EndDate" type="date" required /></div>
-                </div>
-                <p class="form-error" role="alert" hidden></p>
-                <div class="study-modal-foot">
-                    <button type="button" class="study-btn" data-close>Hủy</button>
-                    <button type="submit" class="study-btn primary">Lưu học kỳ</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <partial name="_StudyDeleteModal" model='"DeleteSemester"' />
+    @* Modal riêng cho menu con Học kỳ (chuẩn Work: thêm/sửa + xác nhận xóa) *@
+    <partial name="_SemesterModal" />
 </div>
 
 @section Scripts {

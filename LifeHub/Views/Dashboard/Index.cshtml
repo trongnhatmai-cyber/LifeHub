@@ -274,7 +274,9 @@
             <span class="module-note">
                 @(Model.MonthlyBudget > 0
                     ? $"Đã dùng {Model.BudgetUsedPercent}% ngân sách tháng"
-                    : "Chưa đặt ngân sách tháng")
+                    : (Model.MonthExpense > 0 || Model.MonthIncome > 0)
+                        ? $"Chi tháng này: {Model.MonthExpense:N0} ₫"
+                        : "Chưa đặt ngân sách tháng")
             </span>
         </a>
 
@@ -314,7 +316,14 @@
                 {
                     <li>
                         <span class="act-dot act-@a.Kind" aria-hidden="true"></span>
-                        <span class="act-text">@a.Text</span>
+                        @if (!string.IsNullOrEmpty(a.Link))
+                        {
+                            <a href="@a.Link" class="act-text">@a.Text</a>
+                        }
+                        else
+                        {
+                            <span class="act-text">@a.Text</span>
+                        }
                         <span class="dash-tag">@KindLabel(a.Kind)</span>
                         <span class="act-time">@a.TimeAgo</span>
                     </li>

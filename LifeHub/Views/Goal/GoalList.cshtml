@@ -55,14 +55,39 @@
             <button type="submit" class="goal-btn">Tìm</button>
         </form>
 
-        <p class="goal-count">Hiển thị @Model.Items.Count / @Model.TotalCount mục tiêu</p>
+        <div class="goal-list-head">
+            <p class="goal-count" style="margin:0">Hiển thị @Model.Items.Count / @Model.TotalCount mục tiêu (nhấp vào thẻ để xem chi tiết)</p>
+            <div class="view-toggle" data-target="#goalListGrid" role="group" aria-label="Kiểu hiển thị">
+                <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+                <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+            </div>
+        </div>
 
-        <div class="goal-list">
+        <div class="goal-list" id="goalListGrid">
             @foreach (var g in Model.Items)
             {
                 var cls = g.Status == "completed" ? "is-done" : g.Status == "paused" ? "is-paused" : g.IsOverdue ? "is-late" : "";
                 var barCls = g.Status == "completed" ? "done" : g.IsOverdue ? "late" : "";
-                <article class="goal-item @cls">
+                <article class="goal-item is-clickable-card @cls"
+                         role="button"
+                         tabindex="0"
+                         aria-label="Xem chi tiết mục tiêu @g.Title"
+                         data-open="goalModal" data-mode="detail" data-editable="true"
+                         data-editaction="@Url.Action("UpdateGoal", "Goal")"
+                         data-deleteaction="@Url.Action("DeleteGoal", "Goal")"
+                         data-id="@g.Id" data-name="@g.Title" data-goaltitle="@g.Title" data-description="@g.Description"
+                         data-category="@g.Category" data-categorylabel="@g.CategoryLabel"
+                         data-goaltype="@g.GoalType" data-goaltypelabel="@g.GoalTypeLabel"
+                         data-status="@g.Status" data-statuslabel="@g.StatusLabel" data-statuscss="@g.StatusCss"
+                         data-startdate="@(g.StartDate?.ToString("yyyy-MM-dd"))"
+                         data-startdatelabel="@(g.StartDate.HasValue ? g.StartDate.Value.ToString("dd/MM/yyyy") : "Chưa đặt")"
+                         data-targetdate="@(g.TargetDate?.ToString("yyyy-MM-dd"))"
+                         data-targetdatelabel="@(g.TargetDate.HasValue ? g.TargetDate.Value.ToString("dd/MM/yyyy") : "Chưa đặt hạn")"
+                         data-progresspercent="@g.Progress" data-progresslabel="@g.Progress%"
+                         data-krcountlabel="@g.KeyResultCount Key Results"
+                         data-haskr="@(g.HasKeyResults ? "true" : "false")"
+                         data-reviewurl="@Url.Action("GoalReview", "Goal", new { id = g.Id })"
+                         data-krurl="@Url.Action("KeyResult", "Goal", new { goalId = g.Id })">
                     <div class="goal-item-top">
                         <div class="goal-tags">
                             <span class="goal-tag">@g.CategoryLabel</span>
@@ -70,11 +95,11 @@
                         </div>
                         <span class="status st-@g.StatusCss">@g.StatusLabel</span>
                     </div>
-                    <h3><a asp-action="GoalReview" asp-route-id="@g.Id">@g.Title</a></h3>
+                    <h3>@g.Title</h3>
                     @if (!string.IsNullOrWhiteSpace(g.Description)) { <p class="goal-item-desc">@g.Description</p> }
 
                     <div class="goal-item-progress">
-                        <div class="goal-item-progress-top"><span>Tiến độ@(g.HasKeyResults ? "" : "")</span><strong>@g.Progress%</strong></div>
+                        <div class="goal-item-progress-top"><span>Tiến độ</span><strong>@g.Progress%</strong></div>
                         <div class="bar @barCls"><i style="width:@g.Progress%"></i></div>
                     </div>
 
@@ -85,30 +110,7 @@
                     </div>
 
                     <div class="card-actions">
-                        <button type="button" class="row-btn"
-                                data-open="goalModal" data-mode="edit" data-title="Chỉnh sửa mục tiêu"
-                                data-action="@Url.Action("UpdateGoal", "Goal")"
-                                data-id="@g.Id" data-goaltitle="@g.Title" data-description="@g.Description"
-                                data-category="@g.Category" data-goaltype="@g.GoalType" data-status="@g.Status"
-                                data-startdate="@(g.StartDate?.ToString("yyyy-MM-dd"))" data-targetdate="@(g.TargetDate?.ToString("yyyy-MM-dd"))"
-                                data-progresspercent="@g.Progress" data-haskr="@(g.HasKeyResults ? "true" : "false")">Sửa</button>
-
-                        @if (g.Status == "active")
-                        {
-                            <form asp-action="SetGoalStatus" method="post"><input type="hidden" name="id" value="@g.Id" /><input type="hidden" name="status" value="paused" /><button type="submit" class="row-btn">Tạm dừng</button></form>
-                            <form asp-action="SetGoalStatus" method="post"><input type="hidden" name="id" value="@g.Id" /><input type="hidden" name="status" value="completed" /><button type="submit" class="row-btn">Hoàn thành</button></form>
-                        }
-                        else if (g.Status == "paused")
-                        {
-                            <form asp-action="SetGoalStatus" method="post"><input type="hidden" name="id" value="@g.Id" /><input type="hidden" name="status" value="active" /><button type="submit" class="row-btn">Tiếp tục</button></form>
-                        }
-                        else
-                        {
-                            <form asp-action="SetGoalStatus" method="post"><input type="hidden" name="id" value="@g.Id" /><input type="hidden" name="status" value="active" /><button type="submit" class="row-btn">Mở lại</button></form>
-                        }
                         <a class="row-btn" asp-action="GoalReview" asp-route-id="@g.Id">Đánh giá</a>
-                        <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete"
-                                data-action="@Url.Action("DeleteGoal", "Goal")" data-id="@g.Id" data-name="@g.Title">Xóa</button>
                     </div>
                 </article>
             }
@@ -123,7 +125,7 @@
         }
     </section>
 
-    <partial name="_GoalModals" model="noGoals" />
+    <partial name="_GoalModal" />
 </div>
 
 @section Scripts {

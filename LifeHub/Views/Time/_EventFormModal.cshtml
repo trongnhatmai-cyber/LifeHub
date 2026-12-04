@@ -1,13 +1,11 @@
-@* Hộp thoại tạo / sửa / nhân bản sự kiện, dùng chung Tổng quan, Lịch cá nhân, Sự kiện.
-   Form MÔ PHỎNG (data-simulate): kiểm tra rồi báo "chưa lưu", vì Event.EndTime của Back-end mới là DateOnly.
-   Tên input trùng thuộc tính của SaveEventInput. *@
+@* Hộp thoại tạo / sửa / nhân bản sự kiện, dùng chung Tổng quan, Lịch cá nhân, Sự kiện. *@
 <div class="time-modal" id="eventFormModal" role="dialog" aria-modal="true" aria-labelledby="eventFormTitle" hidden>
     <div class="time-modal-box">
         <div class="time-modal-head">
             <h3 id="eventFormTitle" data-modal-title>Tạo sự kiện</h3>
             <button type="button" class="time-modal-close" data-close aria-label="Đóng">&times;</button>
         </div>
-        <form data-simulate novalidate>
+        <form asp-controller="Time" asp-action="SaveEvent" method="post" novalidate>
             <input type="hidden" name="Id" disabled />
             <div class="time-form-grid">
                 <p class="form-section">THÔNG TIN SỰ KIỆN</p>

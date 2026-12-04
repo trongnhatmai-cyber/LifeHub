@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models.KnowledgeManagement;
 using LifeHub.Models.TaskManagement;
@@ -16,11 +17,478 @@ public sealed class KnowledgeService
     private readonly GoogleDriveService _drive;
     private readonly FileExtensionContentTypeProvider _contentTypes = new();
     private readonly HtmlSanitizer _htmlSanitizer = new();
+    private static readonly CultureInfo Vi = new("vi-VN");
 
     public KnowledgeService(ApplicationDbContext context, GoogleDriveService drive)
     {
         _context = context;
         _drive = drive;
+    }
+
+    // =====================================================================
+    // TIỆN ÍCH NỘI BỘ (Làm sạch HTML, dựng cây danh mục, gắn thẻ Tag)
+    // =====================================================================
+    private string SanitizeHtml(string? html)
+        => string.IsNullOrWhiteSpace(html) ? string.Empty : _htmlSanitizer.Sanitize(html).Trim();
+
+    private static (List<KnowledgeCategoryNode> Tree, List<KnowledgeOption> Options) BuildCategoryTree(
+        List<NoteCategory> rows,
+        Dictionary<int, int> ownCounts)
+    {
+        var map = rows.ToDictionary(
+            r => r.Id,
+            r => new KnowledgeCategoryNode
+            {
+                Id = r.Id,
+                ParentId = r.ParentId,
+                Name = r.Name,
+                OwnCount = ownCounts.TryGetValue(r.Id, out var c) ? c : 0
+            });
+
+        var roots = new List<KnowledgeCategoryNode>();
+        foreach (var node in map.Values)
+        {
+            if (node.ParentId.HasValue && node.ParentId.Value != node.Id && map.TryGetValue(node.ParentId.Value, out var parent))
+                parent.Children.Add(node);
+            else
+                roots.Add(node);
+        }
+
+        int CalcTotal(KnowledgeCategoryNode n, HashSet<int> visited)
+        {
+            if (!visited.Add(n.Id)) return 0;
+            n.TotalCount = n.OwnCount + n.Children.Sum(child => CalcTotal(child, visited));
+            return n.TotalCount;
+        }
+        foreach (var root in roots) CalcTotal(root, new HashSet<int>());
+
+        var options = new List<KnowledgeOption>();
+        void Walk(KnowledgeCategoryNode n, string prefix, HashSet<int> visited)
+        {
+            if (!visited.Add(n.Id)) return;
+            var label = prefix + n.Name;
+            options.Add(new KnowledgeOption { Id = n.Id, Label = label });
+            foreach (var child in n.Children) Walk(child, label + " / ", visited);
+        }
+        var optVisited = new HashSet<int>();
+        foreach (var root in roots) Walk(root, string.Empty, optVisited);
+
+        return (roots, options);
+    }
+
+    private async Task<List<KnowledgeNoteCard>> MapNoteCardsAsync(int userId)
+    {
+        var categories = await _context.NoteCategories.AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .OrderBy(c => c.Name)
+            .ToDictionaryAsync(c => c.Id, c => c.Name);
+
+        var notes = await _context.Notes.AsNoTracking()
+            .Where(n => n.UserId == userId)
+            .OrderByDescending(n => n.IsPinned)
+            .ThenByDescending(n => n.UpdatedAt ?? n.CreatedAt)
+            .ToListAsync();
+
+        var noteIds = notes.Select(n => n.Id).ToList();
+        var tagLookup = noteIds.Count == 0
+            ? new Dictionary<int, List<string>>()
+            : (await (from nt in _context.NoteTags.AsNoTracking()
+                      join t in _context.Tags.AsNoTracking() on nt.TagId equals t.Id
+                      where noteIds.Contains(nt.NoteId) && t.UserId == userId
+                      select new { nt.NoteId, t.Name }).ToListAsync())
+                .GroupBy(x => x.NoteId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+
+        var noteCards = notes.Select(n =>
+        {
+            var html = SanitizeHtml(n.Content);
+            var text = KnowledgeFormat.HtmlToText(html);
+            return new KnowledgeNoteCard
+            {
+                Id = n.Id,
+                Title = n.Title,
+                ContentHtml = html,
+                Excerpt = text.Length > 160 ? text[..160].TrimEnd() + "…" : text,
+                CategoryId = n.CategoryId,
+                CategoryName = n.CategoryId.HasValue && categories.TryGetValue(n.CategoryId.Value, out var catName)
+                    ? catName : "Chưa phân loại",
+                Tags = tagLookup.TryGetValue(n.Id, out var tags) ? tags : new List<string>(),
+                IsPinned = n.IsPinned,
+                UpdatedAt = n.UpdatedAt ?? n.CreatedAt
+            };
+        }).ToList();
+        return noteCards;
+    }
+
+    private static KnowledgeDocCard MapDocCard(
+        Document d,
+        IReadOnlyDictionary<int, string> courseNames,
+        IReadOnlyDictionary<int, string> projectNames,
+        bool isShared = false,
+        string? sharedByName = null)
+    {
+        var ext = (d.FileType ?? Path.GetExtension(d.FileName).TrimStart('.')).Trim().ToUpperInvariant();
+        var (kind, kindLabel, badge) = ext switch
+        {
+            "PDF" => ("pdf", "PDF", "PDF"),
+            "DOC" or "DOCX" => ("word", "Word", ext),
+            "XLS" or "XLSX" => ("excel", "Excel", ext),
+            "PPT" or "PPTX" => ("ppt", "PowerPoint", ext),
+            "PNG" or "JPG" or "JPEG" or "GIF" or "WEBP" => ("image", "Hình ảnh", "IMG"),
+            _ => ("other", "Khác", string.IsNullOrEmpty(ext) ? "FILE" : ext)
+        };
+
+        string sizeLabel = "—";
+        if (d.FileSizeKb.HasValue)
+        {
+            sizeLabel = d.FileSizeKb.Value >= 1024
+                ? (d.FileSizeKb.Value / 1024m).ToString("0.0", Vi) + " MB"
+                : d.FileSizeKb.Value + " KB";
+        }
+
+        string? linkedTo = null;
+        if (d.CourseId.HasValue)
+            linkedTo = courseNames.TryGetValue(d.CourseId.Value, out var cn) ? "Môn học: " + cn : "Môn học";
+        else if (d.ProjectId.HasValue)
+            linkedTo = projectNames.TryGetValue(d.ProjectId.Value, out var pn) ? "Dự án: " + pn : "Dự án";
+
+        return new KnowledgeDocCard
+        {
+            Id = d.Id,
+            FileName = d.FileName,
+            Kind = kind,
+            KindLabel = kindLabel,
+            Badge = badge,
+            SizeLabel = sizeLabel,
+            UploadedAt = d.UploadedAt,
+            LinkedTo = linkedTo,
+            IsShared = isShared,
+            CanDelete = !isShared,
+            SharedByName = sharedByName
+        };
+    }
+
+    private async Task<List<KnowledgeNoteCard>> MapSharedNoteCardsAsync(int userId)
+    {
+        var shares = await _context.SharedItems.AsNoTracking()
+            .Where(s => s.SharedWithUserId == userId && s.ItemType == "note")
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync();
+        if (shares.Count == 0) return new List<KnowledgeNoteCard>();
+
+        var noteIds = shares.Select(s => s.ItemId).Distinct().ToArray();
+        var notes = await _context.Notes.AsNoTracking()
+            .Where(n => noteIds.Contains(n.Id))
+            .ToDictionaryAsync(n => n.Id);
+        var ownerIds = shares.Select(s => s.OwnerId).Distinct().ToArray();
+        var owners = await _context.Users.AsNoTracking()
+            .Where(u => ownerIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName);
+
+        var result = new List<KnowledgeNoteCard>();
+        foreach (var s in shares)
+        {
+            if (!notes.TryGetValue(s.ItemId, out var n)) continue;
+            var html = SanitizeHtml(n.Content);
+            var text = KnowledgeFormat.HtmlToText(html);
+            var ownerName = owners.GetValueOrDefault(s.OwnerId, "Người dùng");
+            result.Add(new KnowledgeNoteCard
+            {
+                Id = n.Id,
+                Title = n.Title,
+                ContentHtml = html,
+                Excerpt = text.Length > 160 ? text[..160].TrimEnd() + "…" : text,
+                CategoryId = n.CategoryId,
+                CategoryName = $"Chia sẻ từ {ownerName}",
+                Tags = new List<string>(),
+                IsPinned = false,
+                UpdatedAt = n.UpdatedAt ?? n.CreatedAt,
+                IsShared = true,
+                CanEdit = s.Permission == "edit",
+                CanDelete = false,
+                SharedByName = ownerName
+            });
+        }
+        return result;
+    }
+
+    private async Task<List<KnowledgeDocCard>> MapSharedDocCardsAsync(int userId)
+    {
+        var shares = await _context.SharedItems.AsNoTracking()
+            .Where(s => s.SharedWithUserId == userId && s.ItemType == "document")
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync();
+        if (shares.Count == 0) return new List<KnowledgeDocCard>();
+
+        var docIds = shares.Select(s => s.ItemId).Distinct().ToArray();
+        var docs = await _context.Documents.AsNoTracking()
+            .Where(d => docIds.Contains(d.Id))
+            .ToDictionaryAsync(d => d.Id);
+        var ownerIds = shares.Select(s => s.OwnerId).Distinct().ToArray();
+        var owners = await _context.Users.AsNoTracking()
+            .Where(u => ownerIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName);
+
+        var emptyNames = new Dictionary<int, string>();
+        var result = new List<KnowledgeDocCard>();
+        foreach (var s in shares)
+        {
+            if (!docs.TryGetValue(s.ItemId, out var d)) continue;
+            var ownerName = owners.GetValueOrDefault(s.OwnerId, "Người dùng");
+            result.Add(MapDocCard(d, emptyNames, emptyNames, isShared: true, sharedByName: ownerName));
+        }
+        return result;
+    }
+
+    private async Task<List<KnowledgeDocCard>> MapDocumentCardsAsync(int userId)
+    {
+        var docs = await _context.Documents.AsNoTracking()
+            .Where(d => d.UserId == userId)
+            .OrderByDescending(d => d.UploadedAt)
+            .ToListAsync();
+
+        var courseNames = await _context.Courses.AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .ToDictionaryAsync(c => c.Id, c => c.CourseName);
+        var projectNames = await _context.Projects.AsNoTracking()
+            .Where(p => p.CreatedBy == userId)
+            .ToDictionaryAsync(p => p.Id, p => p.Name);
+
+        return docs.Select(d => MapDocCard(d, courseNames, projectNames)).ToList();
+    }
+
+    private async System.Threading.Tasks.Task SyncNoteTagsAsync(int userId, int noteId, string? tagsRaw)
+    {
+        var existingLinks = await _context.NoteTags.Where(nt => nt.NoteId == noteId).ToListAsync();
+        if (existingLinks.Count > 0)
+            _context.NoteTags.RemoveRange(existingLinks);
+
+        var tagNames = (tagsRaw ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.TrimStart('#').Trim())
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => t.Length > 50 ? t[..50] : t)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (tagNames.Count == 0)
+        {
+            await _context.SaveChangesAsync();
+            return;
+        }
+
+        var userTags = await _context.Tags.Where(t => t.UserId == userId).ToListAsync();
+        var addedTagIds = new HashSet<int>();
+
+        foreach (var name in tagNames)
+        {
+            var tag = userTags.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (tag == null)
+            {
+                tag = new LifeHub.Models.TaskManagement.Tag { UserId = userId, Name = name };
+                _context.Tags.Add(tag);
+                await _context.SaveChangesAsync();
+                userTags.Add(tag);
+            }
+            if (addedTagIds.Add(tag.Id))
+            {
+                _context.NoteTags.Add(new NoteTag { NoteId = noteId, TagId = tag.Id });
+            }
+        }
+
+        await _context.SaveChangesAsync();
+    }
+
+    // =====================================================================
+    // DỮ LIỆU CHO 5 MÀN HÌNH KIẾN THỨC (GET)
+    // =====================================================================
+    public async Task<KnowledgeOverviewPageViewModel> GetOverviewPageAsync(int userId)
+    {
+        var notes = await MapNoteCardsAsync(userId);
+        var docs = await MapDocumentCardsAsync(userId);
+        var catRows = await _context.NoteCategories.AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.Name).ToListAsync();
+        var ownCounts = notes.Where(n => n.CategoryId.HasValue).GroupBy(n => n.CategoryId!.Value).ToDictionary(g => g.Key, g => g.Count());
+        var (tree, _) = BuildCategoryTree(catRows, ownCounts);
+
+        var activities = notes.Take(3)
+            .Select(n => new KnowledgeActivity { Icon = n.IsPinned ? "i-check" : "i-file", Text = $"Đã cập nhật ghi chú “{n.Title}”", When = n.UpdatedAt })
+            .Concat(docs.Take(2).Select(d => new KnowledgeActivity { Icon = "i-folder", Text = $"Đã tải lên tài liệu “{d.FileName}”", When = d.UploadedAt }))
+            .OrderByDescending(a => a.When)
+            .Take(5)
+            .ToList();
+
+        return new KnowledgeOverviewPageViewModel
+        {
+            TotalNotes = notes.Count,
+            PinnedCount = notes.Count(n => n.IsPinned),
+            CategoryCount = catRows.Count,
+            DocumentCount = docs.Count,
+            PinnedNotes = notes.Where(n => n.IsPinned).Take(4).ToList(),
+            RecentNotes = notes.OrderByDescending(n => n.UpdatedAt).Take(5).ToList(),
+            TopCategories = tree,
+            RecentDocuments = docs.Take(4).ToList(),
+            Activities = activities,
+            GoogleDriveConnected = await _drive.IsConnectedAsync(userId)
+        };
+    }
+
+    public async Task<KnowledgeNotesPageViewModel> GetNotesPageAsync(int userId, string? q, int? categoryId, string? tag)
+    {
+        var all = await MapNoteCardsAsync(userId);
+        var catRows = await _context.NoteCategories.AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.Name).ToListAsync();
+        var ownCounts = all.Where(n => n.CategoryId.HasValue).GroupBy(n => n.CategoryId!.Value).ToDictionary(g => g.Key, g => g.Count());
+        var (_, options) = BuildCategoryTree(catRows, ownCounts);
+
+        IEnumerable<KnowledgeNoteCard> filtered = all;
+        if (categoryId.HasValue)
+        {
+            var ids = new HashSet<int> { categoryId.Value };
+            bool added;
+            do
+            {
+                added = false;
+                foreach (var r in catRows)
+                    if (r.ParentId.HasValue && ids.Contains(r.ParentId.Value) && ids.Add(r.Id)) added = true;
+            } while (added);
+            filtered = filtered.Where(n => n.CategoryId.HasValue && ids.Contains(n.CategoryId.Value));
+        }
+
+        if (!string.IsNullOrWhiteSpace(tag))
+            filtered = filtered.Where(n => n.Tags.Any(t => t.Equals(tag.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var key = q.Trim();
+            filtered = filtered.Where(n =>
+                n.Title.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                KnowledgeFormat.HtmlToText(n.ContentHtml).Contains(key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var sharedAll = await MapSharedNoteCardsAsync(userId);
+        IEnumerable<KnowledgeNoteCard> sharedFiltered = sharedAll;
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var key = q.Trim();
+            sharedFiltered = sharedFiltered.Where(n =>
+                n.Title.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                KnowledgeFormat.HtmlToText(n.ContentHtml).Contains(key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return new KnowledgeNotesPageViewModel
+        {
+            Q = q,
+            CategoryId = categoryId,
+            Tag = tag,
+            TotalCount = all.Count,
+            Notes = filtered.OrderByDescending(n => n.IsPinned).ThenByDescending(n => n.UpdatedAt).ToList(),
+            SharedNotes = sharedFiltered.OrderByDescending(n => n.UpdatedAt).ToList(),
+            CategoryOptions = options,
+            Tags = all.SelectMany(n => n.Tags)
+                .GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new KnowledgeTagCount { Name = g.Key, Count = g.Count() })
+                .OrderByDescending(t => t.Count).ThenBy(t => t.Name).ToList()
+        };
+    }
+
+    public async Task<KnowledgeEditorPageViewModel?> GetEditorPageAsync(int userId, int? id)
+    {
+        var catRows = await _context.NoteCategories.AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.Name).ToListAsync();
+        var (_, options) = BuildCategoryTree(catRows, new Dictionary<int, int>());
+        var model = new KnowledgeEditorPageViewModel { CategoryOptions = options };
+
+        if (id.HasValue)
+        {
+            var note = await _context.Notes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id.Value);
+            if (note == null) return null;
+
+            bool isOwner = note.UserId == userId;
+            if (!isOwner)
+            {
+                var share = await _context.SharedItems.AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.ItemType == "note" && s.ItemId == note.Id && s.SharedWithUserId == userId);
+                if (share == null) return null;
+
+                var ownerName = await _context.Users.AsNoTracking()
+                    .Where(u => u.Id == share.OwnerId)
+                    .Select(u => u.FullName)
+                    .FirstOrDefaultAsync() ?? "Người dùng";
+
+                model.IsShared = true;
+                model.IsReadOnly = share.Permission != "edit";
+                model.SharedByName = ownerName;
+                model.CategoryOptions = new List<KnowledgeOption>();
+            }
+
+            var tags = isOwner
+                ? await (from nt in _context.NoteTags.AsNoTracking()
+                         join t in _context.Tags.AsNoTracking() on nt.TagId equals t.Id
+                         where nt.NoteId == note.Id && t.UserId == userId
+                         select t.Name).ToListAsync()
+                : new List<string>();
+
+            model.Id = note.Id;
+            model.Title = note.Title;
+            model.ContentHtml = SanitizeHtml(note.Content);
+            model.CategoryId = isOwner ? note.CategoryId : null;
+            model.Tags = tags;
+            model.IsPinned = note.IsPinned;
+            model.UpdatedAt = note.UpdatedAt ?? note.CreatedAt;
+        }
+
+        return model;
+    }
+
+    public async Task<KnowledgeCategoriesPageViewModel> GetCategoriesPageAsync(int userId)
+    {
+        var catRows = await _context.NoteCategories.AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.Name).ToListAsync();
+        var ownCounts = await _context.Notes.AsNoTracking()
+            .Where(n => n.UserId == userId && n.CategoryId != null)
+            .GroupBy(n => n.CategoryId!.Value)
+            .Select(g => new { CategoryId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.CategoryId, x => x.Count);
+        var (tree, options) = BuildCategoryTree(catRows, ownCounts);
+
+        return new KnowledgeCategoriesPageViewModel
+        {
+            Tree = tree,
+            Options = options,
+            CategoryCount = catRows.Count,
+            TotalNotes = tree.Sum(n => n.TotalCount)
+        };
+    }
+
+    public async Task<KnowledgeDocumentsPageViewModel> GetDocumentsPageAsync(int userId, string? q, string? kind)
+    {
+        var all = await MapDocumentCardsAsync(userId);
+        var key = string.IsNullOrWhiteSpace(kind) ? "all" : kind.Trim().ToLowerInvariant();
+        if (key is not ("all" or "pdf" or "word" or "excel" or "ppt" or "image" or "other")) key = "all";
+
+        IEnumerable<KnowledgeDocCard> filtered = all;
+        if (key != "all") filtered = filtered.Where(d => d.Kind == key);
+        if (!string.IsNullOrWhiteSpace(q))
+            filtered = filtered.Where(d => d.FileName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        var totalKb = await _context.Documents.AsNoTracking()
+            .Where(d => d.UserId == userId && d.FileSizeKb != null)
+            .SumAsync(d => d.FileSizeKb ?? 0);
+
+        var sharedAll = await MapSharedDocCardsAsync(userId);
+        IEnumerable<KnowledgeDocCard> sharedFiltered = sharedAll;
+        if (key != "all") sharedFiltered = sharedFiltered.Where(d => d.Kind == key);
+        if (!string.IsNullOrWhiteSpace(q))
+            sharedFiltered = sharedFiltered.Where(d => d.FileName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        return new KnowledgeDocumentsPageViewModel
+        {
+            Q = q,
+            Kind = key,
+            TotalCount = all.Count,
+            Items = filtered.OrderByDescending(d => d.UploadedAt).ToList(),
+            SharedItems = sharedFiltered.OrderByDescending(d => d.UploadedAt).ToList(),
+            KindCounts = all.GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Count()),
+            StorageUsedText = (totalKb / 1024m).ToString("0.0", Vi) + " MB",
+            GoogleDriveConnected = await _drive.IsConnectedAsync(userId)
+        };
     }
 
     public async Task<KnowledgeViewModel> GetOverviewAsync(int userId, SaveKnowledgeNoteInput? noteInput = null)
@@ -79,381 +547,143 @@ public sealed class KnowledgeService
         };
     }
 
-    public async Task<KnowledgeOverviewPageViewModel> GetOverviewPageAsync(int userId)
-    {
-        var notes = await _context.Notes.AsNoTracking().Where(n => n.UserId == userId)
-            .OrderByDescending(n => n.UpdatedAt ?? n.CreatedAt).ToListAsync();
-        var noteCards = await ToNoteCardsAsync(userId, notes);
-        var categoryRows = await LoadCategoriesAsync(userId);
-        var categories = await LoadCategoryTreeAsync(userId);
-        var documents = await LoadDriveDocumentsAsync(userId);
-        var docCards = await ToDocumentCardsAsync(userId, documents);
-        var activities = notes.Select(n => new KnowledgeActivity
-            {
-                Icon = n.IsPinned ? "i-check" : "i-file",
-                Text = n.UpdatedAt.HasValue && n.UpdatedAt.Value > n.CreatedAt
-                    ? $"Đã chỉnh sửa ghi chú “{n.Title}”" : $"Đã tạo ghi chú “{n.Title}”",
-                When = n.UpdatedAt ?? n.CreatedAt
-            })
-            .Concat(documents.Select(d => new KnowledgeActivity
-            {
-                Icon = "i-folder", Text = $"Đã tải lên tài liệu “{d.FileName}”", When = d.UploadedAt
-            }))
-            .OrderByDescending(a => a.When).Take(8).ToList();
-
-        return new KnowledgeOverviewPageViewModel
-        {
-            TotalNotes = notes.Count,
-            PinnedCount = notes.Count(n => n.IsPinned),
-            CategoryCount = categoryRows.Count,
-            DocumentCount = documents.Count,
-            PinnedNotes = noteCards.Where(n => n.IsPinned).OrderByDescending(n => n.UpdatedAt).Take(4).ToList(),
-            RecentNotes = noteCards.OrderByDescending(n => n.UpdatedAt).Take(5).ToList(),
-            TopCategories = categories.Where(c => !c.ParentId.HasValue).Take(8).ToList(),
-            RecentDocuments = docCards.OrderByDescending(d => d.UploadedAt).Take(4).ToList(),
-            Activities = activities,
-            GoogleDriveConnected = await _drive.IsConnectedAsync(userId)
-        };
-    }
-
-    public async Task<KnowledgeNotesPageViewModel> GetNotesPageAsync(int userId, string? q, int? categoryId, string? tag)
-    {
-        var rows = await _context.Notes.AsNoTracking().Where(n => n.UserId == userId)
-            .OrderByDescending(n => n.UpdatedAt ?? n.CreatedAt).ToListAsync();
-        var cards = await ToNoteCardsAsync(userId, rows);
-        var categories = await LoadCategoriesAsync(userId);
-        var options = BuildCategoryOptions(categories);
-        var tagCounts = cards.SelectMany(n => n.Tags).GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new KnowledgeTagCount { Name = g.Key, Count = g.Count() })
-            .OrderByDescending(t => t.Count).ThenBy(t => t.Name).ToList();
-
-        IEnumerable<KnowledgeNoteCard> filtered = cards;
-        if (categoryId.HasValue)
-        {
-            var descendantIds = CategoryDescendants(categories, categoryId.Value);
-            filtered = filtered.Where(n => n.CategoryId.HasValue && descendantIds.Contains(n.CategoryId.Value));
-        }
-        if (!string.IsNullOrWhiteSpace(tag))
-            filtered = filtered.Where(n => n.Tags.Contains(tag.Trim(), StringComparer.OrdinalIgnoreCase));
-        if (!string.IsNullOrWhiteSpace(q))
-        {
-            var query = q.Trim();
-            filtered = filtered.Where(n => n.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || KnowledgeFormat.HtmlToText(n.ContentHtml).Contains(query, StringComparison.OrdinalIgnoreCase));
-        }
-
-        return new KnowledgeNotesPageViewModel
-        {
-            Q = q, CategoryId = categoryId, Tag = tag,
-            TotalCount = cards.Count, Notes = filtered.OrderByDescending(n => n.IsPinned)
-                .ThenByDescending(n => n.UpdatedAt).ToList(),
-            CategoryOptions = options, Tags = tagCounts
-        };
-    }
-
-    public async Task<KnowledgeEditorPageViewModel?> GetEditorPageAsync(int userId, int? noteId)
-    {
-        var model = new KnowledgeEditorPageViewModel
-        {
-            CategoryOptions = BuildCategoryOptions(await LoadCategoriesAsync(userId))
-        };
-        if (!noteId.HasValue) return model;
-
-        var note = await _context.Notes.AsNoTracking()
-            .FirstOrDefaultAsync(n => n.Id == noteId.Value && n.UserId == userId);
-        if (note == null) return null;
-        var tags = await (from link in _context.NoteTags.AsNoTracking()
-                          join t in _context.Tags.AsNoTracking() on link.TagId equals t.Id
-                          where link.NoteId == note.Id && t.UserId == userId
-                          orderby t.Name
-                          select t.Name).ToListAsync();
-        model.Id = note.Id;
-        model.Title = note.Title;
-        model.ContentHtml = _htmlSanitizer.Sanitize(note.Content ?? string.Empty);
-        model.CategoryId = note.CategoryId;
-        model.Tags = tags;
-        model.IsPinned = note.IsPinned;
-        model.UpdatedAt = note.UpdatedAt ?? note.CreatedAt;
-        return model;
-    }
-
-    public async Task<KnowledgeCategoriesPageViewModel> GetCategoriesPageAsync(int userId)
-    {
-        var rows = await LoadCategoriesAsync(userId);
-        var counts = await _context.Notes.AsNoTracking().Where(n => n.UserId == userId && n.CategoryId.HasValue)
-            .GroupBy(n => n.CategoryId!.Value).Select(g => new { Id = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Id, x => x.Count);
-        var tree = BuildCategoryTree(rows, counts);
-        return new KnowledgeCategoriesPageViewModel
-        {
-            Tree = tree,
-            Options = BuildCategoryOptions(rows),
-            CategoryCount = rows.Count,
-            TotalNotes = await _context.Notes.CountAsync(n => n.UserId == userId)
-        };
-    }
-
-    public async Task<KnowledgeDocumentsPageViewModel> GetDocumentsPageAsync(int userId, string? q, string? kind)
-    {
-        var key = (kind ?? "all").Trim().ToLowerInvariant();
-        if (key is not ("all" or "pdf" or "word" or "excel" or "ppt" or "image" or "other")) key = "all";
-        var documents = await LoadDriveDocumentsAsync(userId);
-        var cards = await ToDocumentCardsAsync(userId, documents);
-        var counts = cards.GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Count());
-        foreach (var kindKey in new[] { "pdf", "word", "excel", "ppt", "image", "other" })
-            counts.TryAdd(kindKey, 0);
-        IEnumerable<KnowledgeDocCard> filtered = cards;
-        if (key != "all") filtered = filtered.Where(d => d.Kind == key);
-        if (!string.IsNullOrWhiteSpace(q))
-            filtered = filtered.Where(d => d.FileName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase));
-        var usedMb = documents.Sum(d => d.FileSizeKb ?? 0) / 1024m;
-        return new KnowledgeDocumentsPageViewModel
-        {
-            Q = q, Kind = key, Items = filtered.OrderByDescending(d => d.UploadedAt).ToList(),
-            TotalCount = cards.Count, KindCounts = counts,
-            StorageUsedText = usedMb.ToString("0.0", CultureInfo.InvariantCulture) + " MB",
-            GoogleDriveConnected = await _drive.IsConnectedAsync(userId)
-        };
-    }
-
-    private async Task<List<NoteCategory>> LoadCategoriesAsync(int userId) => await _context.NoteCategories
-        .AsNoTracking().Where(c => c.UserId == userId).OrderBy(c => c.Name).ToListAsync();
-
-    private async Task<List<KnowledgeCategoryNode>> LoadCategoryTreeAsync(int userId)
-    {
-        var categories = await LoadCategoriesAsync(userId);
-        var counts = await _context.Notes.AsNoTracking().Where(n => n.UserId == userId && n.CategoryId.HasValue)
-            .GroupBy(n => n.CategoryId!.Value).Select(g => new { Id = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Id, x => x.Count);
-        return BuildCategoryTree(categories, counts);
-    }
-
-    private static List<KnowledgeCategoryNode> BuildCategoryTree(List<NoteCategory> categories, Dictionary<int, int> counts)
-    {
-        var nodes = categories.ToDictionary(c => c.Id, c => new KnowledgeCategoryNode
-        {
-            Id = c.Id, ParentId = c.ParentId, Name = c.Name, OwnCount = counts.GetValueOrDefault(c.Id)
-        });
-        var roots = new List<KnowledgeCategoryNode>();
-        foreach (var node in nodes.Values)
-        {
-            if (node.ParentId.HasValue && nodes.TryGetValue(node.ParentId.Value, out var parent)) parent.Children.Add(node);
-            else roots.Add(node);
-        }
-        int Count(KnowledgeCategoryNode node)
-        {
-            node.Children = node.Children.OrderBy(c => c.Name).ToList();
-            node.TotalCount = node.OwnCount + node.Children.Sum(Count);
-            return node.TotalCount;
-        }
-        roots = roots.OrderBy(c => c.Name).ToList();
-        foreach (var root in roots) Count(root);
-        return roots;
-    }
-
-    private static List<KnowledgeOption> BuildCategoryOptions(List<NoteCategory> categories)
-    {
-        var children = categories.GroupBy(c => c.ParentId ?? 0).ToDictionary(g => g.Key, g => g.OrderBy(c => c.Name).ToList());
-        var result = new List<KnowledgeOption>();
-        var visited = new HashSet<int>();
-        void Walk(int? parentId, string prefix)
-        {
-            if (!children.TryGetValue(parentId ?? 0, out var rows)) return;
-            foreach (var row in rows)
-            {
-                if (!visited.Add(row.Id)) continue;
-                var label = prefix + row.Name;
-                result.Add(new KnowledgeOption { Id = row.Id, Label = label });
-                Walk(row.Id, label + " / ");
-            }
-        }
-        Walk(null, string.Empty);
-        return result;
-    }
-
-    private static HashSet<int> CategoryDescendants(List<NoteCategory> categories, int id)
-    {
-        var result = new HashSet<int>();
-        var pending = new Stack<int>();
-        pending.Push(id);
-        while (pending.Count > 0)
-        {
-            var current = pending.Pop();
-            if (!result.Add(current)) continue;
-            foreach (var child in categories.Where(c => c.ParentId == current)) pending.Push(child.Id);
-        }
-        return result;
-    }
-
-    private async Task<List<KnowledgeNoteCard>> ToNoteCardsAsync(int userId, List<Note> notes)
-    {
-        if (notes.Count == 0) return new List<KnowledgeNoteCard>();
-        var ids = notes.Select(n => n.Id).ToArray();
-        var categoryIds = notes.Where(n => n.CategoryId.HasValue).Select(n => n.CategoryId!.Value).Distinct().ToArray();
-        var categoryNames = await _context.NoteCategories.AsNoTracking()
-            .Where(c => c.UserId == userId && categoryIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name);
-        var tags = await (from link in _context.NoteTags.AsNoTracking()
-                          join t in _context.Tags.AsNoTracking() on link.TagId equals t.Id
-                          where ids.Contains(link.NoteId) && t.UserId == userId
-                          select new { link.NoteId, t.Name }).ToListAsync();
-        return notes.Select(n =>
-        {
-            var content = _htmlSanitizer.Sanitize(n.Content ?? string.Empty);
-            var text = KnowledgeFormat.HtmlToText(content);
-            return new KnowledgeNoteCard
-            {
-                Id = n.Id, Title = n.Title, ContentHtml = content,
-                Excerpt = text.Length > 160 ? text[..160].TrimEnd() + "…" : text,
-                CategoryId = n.CategoryId,
-                CategoryName = n.CategoryId.HasValue && categoryNames.TryGetValue(n.CategoryId.Value, out var name) ? name : "Chưa phân loại",
-                Tags = tags.Where(t => t.NoteId == n.Id).Select(t => t.Name).OrderBy(t => t).ToList(),
-                IsPinned = n.IsPinned, UpdatedAt = n.UpdatedAt ?? n.CreatedAt
-            };
-        }).ToList();
-    }
-
-    private async Task<List<Document>> LoadDriveDocumentsAsync(int userId) => await _context.Documents.AsNoTracking()
-        .Where(d => d.UserId == userId && d.FilePath.StartsWith("drive:"))
-        .OrderByDescending(d => d.UploadedAt).ToListAsync();
-
-    private async Task<List<KnowledgeDocCard>> ToDocumentCardsAsync(int userId, List<Document> documents)
-    {
-        if (documents.Count == 0) return new List<KnowledgeDocCard>();
-        var courseIds = documents.Where(d => d.CourseId.HasValue).Select(d => d.CourseId!.Value).Distinct().ToArray();
-        var projectIds = documents.Where(d => d.ProjectId.HasValue).Select(d => d.ProjectId!.Value).Distinct().ToArray();
-        var taskIds = documents.Where(d => d.TaskId.HasValue).Select(d => d.TaskId!.Value).Distinct().ToArray();
-        var courses = await _context.Courses.AsNoTracking().Where(c => c.UserId == userId && courseIds.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, c => c.CourseName);
-        var projects = await _context.Projects.AsNoTracking().Where(p => p.CreatedBy == userId && projectIds.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, p => p.Name);
-        var tasks = await _context.Tasks.AsNoTracking().Where(t => t.UserId == userId && taskIds.Contains(t.Id))
-            .ToDictionaryAsync(t => t.Id, t => t.Title);
-        return documents.Select(d =>
-        {
-            var kind = DocumentKind(d.FileType, d.FileName);
-            return new KnowledgeDocCard
-            {
-                Id = d.Id, FileName = d.FileName, Kind = kind.Key, KindLabel = kind.Label,
-                Badge = kind.Badge,
-                SizeLabel = d.FileSizeKb.HasValue ? d.FileSizeKb.Value >= 1024
-                    ? (d.FileSizeKb.Value / 1024m).ToString("0.0", CultureInfo.InvariantCulture) + " MB"
-                    : d.FileSizeKb.Value + " KB" : "—",
-                UploadedAt = d.UploadedAt,
-                LinkedTo = d.CourseId.HasValue && courses.TryGetValue(d.CourseId.Value, out var course) ? "Môn học: " + course
-                    : d.ProjectId.HasValue && projects.TryGetValue(d.ProjectId.Value, out var project) ? "Dự án: " + project
-                    : d.TaskId.HasValue && tasks.TryGetValue(d.TaskId.Value, out var task) ? "Công việc: " + task : null
-            };
-        }).ToList();
-    }
-
-    private static (string Key, string Label, string Badge) DocumentKind(string? rawType, string fileName)
-    {
-        var ext = (Path.GetExtension(fileName).TrimStart('.').Length > 0 ? Path.GetExtension(fileName).TrimStart('.') : rawType ?? "")
-            .ToLowerInvariant();
-        return ext switch
-        {
-            "pdf" => ("pdf", "PDF", "PDF"),
-            "doc" or "docx" => ("word", "Word", "DOC"),
-            "xls" or "xlsx" or "csv" => ("excel", "Excel", "XLS"),
-            "ppt" or "pptx" => ("ppt", "PowerPoint", "PPT"),
-            "png" or "jpg" or "jpeg" or "gif" or "webp" => ("image", "Hình ảnh", "IMG"),
-            _ => ("other", "Khác", ext.Length is > 0 and <= 5 ? ext.ToUpperInvariant() : "FILE")
-        };
-    }
-
-    public async Task<string?> CreateNoteAsync(int userId, SaveKnowledgeNoteInput input)
-    {
-        input.Id = 0;
-        return await SaveNoteAsync(userId, input);
-    }
-
-    public async Task<string?> SaveNoteAsync(int userId, SaveKnowledgeNoteInput input)
+    // =====================================================================
+    // THAO TÁC GHI CHÚ (TẠO, CẬP NHẬT, XÓA)
+    // =====================================================================
+    public async Task<string?> CreateNoteAsync(int userId, SaveKnowledgeNoteInput input, string? tagsRaw = null)
     {
         var title = input.Title?.Trim();
-        if (string.IsNullOrWhiteSpace(title)) return "Vui lòng nhập tiêu đề ghi chú.";
-        var tagNames = (input.Tags ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (tagNames.Any(t => t.Length > 50)) return "Mỗi thẻ không được dài quá 50 ký tự.";
-        if (tagNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 10) return "Mỗi ghi chú chỉ được gắn tối đa 10 thẻ.";
+        if (string.IsNullOrWhiteSpace(title))
+            return "Vui lòng nhập tiêu đề ghi chú.";
+
+        var effectiveTags = tagsRaw ?? input.Tags;
         if (input.CategoryId.HasValue && !await _context.NoteCategories.AnyAsync(c =>
                 c.Id == input.CategoryId.Value && c.UserId == userId))
             return "Danh mục đã chọn không tồn tại hoặc không thuộc tài khoản của bạn.";
 
-        var note = input.Id > 0
-            ? await _context.Notes.FirstOrDefaultAsync(n => n.Id == input.Id && n.UserId == userId)
-            : null;
-        if (input.Id > 0 && note == null) return "Không tìm thấy ghi chú hoặc bạn không có quyền chỉnh sửa ghi chú này.";
-
         var now = DateTime.UtcNow;
-        note ??= new Note { UserId = userId, CreatedAt = now };
-        note.Title = title;
-        note.Content = _htmlSanitizer.Sanitize(input.Content ?? string.Empty);
-        note.CategoryId = input.CategoryId;
-        note.IsPinned = input.IsPinned;
-        note.UpdatedAt = now;
-        if (note.Id == 0) _context.Notes.Add(note);
+        var note = new Note
+        {
+            UserId = userId,
+            CategoryId = input.CategoryId,
+            Title = title,
+            Content = SanitizeHtml(input.Content),
+            IsPinned = input.IsPinned,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        _context.Notes.Add(note);
         await _context.SaveChangesAsync();
-        await SaveNoteTagsAsync(userId, note.Id, input.Tags);
+        await SyncNoteTagsAsync(userId, note.Id, effectiveTags);
         return null;
     }
 
-    private async System.Threading.Tasks.Task SaveNoteTagsAsync(int userId, int noteId, string? rawTags)
+    public async Task<string?> SaveNoteAsync(int userId, SaveKnowledgeNoteInput input, string? tagsRaw = null)
     {
-        var names = (rawTags ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var oldLinks = await _context.NoteTags.Where(x => x.NoteId == noteId).ToListAsync();
-        _context.NoteTags.RemoveRange(oldLinks);
-        await _context.SaveChangesAsync();
+        var title = input.Title?.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+            return "Vui lòng nhập tiêu đề ghi chú.";
 
-        foreach (var name in names)
+        var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == input.Id);
+        if (note == null) return "Không tìm thấy ghi chú cần cập nhật.";
+
+        bool isOwner = note.UserId == userId;
+        if (!isOwner)
         {
-            var tag = await _context.Tags.FirstOrDefaultAsync(t => t.UserId == userId && t.Name.ToLower() == name.ToLower());
-            if (tag == null)
-            {
-                tag = new Tag { UserId = userId, Name = name };
-                _context.Tags.Add(tag);
-                await _context.SaveChangesAsync();
-            }
-            _context.NoteTags.Add(new NoteTag { NoteId = noteId, TagId = tag.Id });
+            var share = await _context.SharedItems.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.ItemType == "note" && s.ItemId == note.Id && s.SharedWithUserId == userId);
+            if (share == null || share.Permission != "edit")
+                return "Bạn chỉ có quyền xem ghi chú được chia sẻ này.";
+
+            note.Title = title;
+            note.Content = SanitizeHtml(input.Content);
+            note.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            return null;
         }
+
+        if (input.CategoryId.HasValue && !await _context.NoteCategories.AnyAsync(c =>
+                c.Id == input.CategoryId.Value && c.UserId == userId))
+            return "Danh mục đã chọn không tồn tại hoặc không thuộc tài khoản của bạn.";
+
+        note.Title = title;
+        note.Content = SanitizeHtml(input.Content);
+        note.CategoryId = input.CategoryId;
+        note.IsPinned = input.IsPinned;
+        note.UpdatedAt = DateTime.UtcNow;
+
         await _context.SaveChangesAsync();
+        await SyncNoteTagsAsync(userId, note.Id, tagsRaw ?? input.Tags);
+        return null;
     }
 
     public async Task<string?> DeleteNoteAsync(int userId, int noteId)
     {
         var note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == noteId && n.UserId == userId);
-        if (note == null) return "Không tìm thấy ghi chú hoặc ghi chú đã được xóa.";
-        var links = await _context.NoteTags.Where(x => x.NoteId == noteId).ToListAsync();
-        _context.NoteTags.RemoveRange(links);
+        if (note == null) return "Không tìm thấy ghi chú cần xóa.";
+
+        var tags = await _context.NoteTags.Where(nt => nt.NoteId == noteId).ToListAsync();
+        if (tags.Count > 0) _context.NoteTags.RemoveRange(tags);
+
+        var shares = await _context.SharedItems.Where(s => s.ItemType == "note" && s.ItemId == noteId).ToListAsync();
+        if (shares.Count > 0) _context.SharedItems.RemoveRange(shares);
+
         _context.Notes.Remove(note);
         await _context.SaveChangesAsync();
         return null;
     }
 
-    public async Task<string?> SaveCategoryAsync(int userId, SaveKnowledgeCategoryInput input)
+    // =====================================================================
+    // THAO TÁC DANH MỤC GHI CHÚ (TẠO, CẬP NHẬT, XÓA)
+    // =====================================================================
+    public async Task<string?> SaveCategoryAsync(int userId, int? id, string? name, int? parentId)
     {
-        var name = input.Name?.Trim();
-        if (string.IsNullOrWhiteSpace(name)) return "Vui lòng nhập tên danh mục.";
-        if (input.ParentId.HasValue && !await _context.NoteCategories.AnyAsync(c => c.Id == input.ParentId && c.UserId == userId))
-            return "Danh mục cha không tồn tại hoặc không thuộc tài khoản của bạn.";
-        var category = input.Id > 0
-            ? await _context.NoteCategories.FirstOrDefaultAsync(c => c.Id == input.Id && c.UserId == userId)
-            : null;
-        if (input.Id > 0 && category == null) return "Không tìm thấy danh mục hoặc bạn không có quyền chỉnh sửa danh mục này.";
-        if (category != null)
-        {
-            if (input.ParentId == category.Id) return "Danh mục không thể làm danh mục cha của chính nó.";
-            var descendants = CategoryDescendants(await LoadCategoriesAsync(userId), category.Id);
-            if (input.ParentId.HasValue && descendants.Contains(input.ParentId.Value))
-                return "Không thể chuyển danh mục vào bên trong danh mục con của chính nó.";
-        }
-        if (await _context.NoteCategories.AnyAsync(c => c.UserId == userId && c.ParentId == input.ParentId
-            && c.Name.ToLower() == name.ToLower() && c.Id != input.Id))
-            return "Đã có danh mục cùng tên ở cùng cấp.";
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return "Vui lòng nhập tên danh mục.";
+        if (trimmed.Length > 100)
+            return "Tên danh mục không được vượt quá 100 ký tự.";
 
-        category ??= new NoteCategory { UserId = userId };
-        category.Name = name;
-        category.ParentId = input.ParentId;
-        if (category.Id == 0) _context.NoteCategories.Add(category);
+        var categories = await _context.NoteCategories.Where(c => c.UserId == userId).ToListAsync();
+
+        if (parentId.HasValue && !categories.Any(c => c.Id == parentId.Value))
+            return "Danh mục cha không hợp lệ.";
+
+        bool duplicate = categories.Any(c =>
+            (!id.HasValue || c.Id != id.Value) &&
+            c.ParentId == parentId &&
+            string.Equals(c.Name, trimmed, StringComparison.OrdinalIgnoreCase));
+        if (duplicate)
+            return "Tên danh mục đã tồn tại trong cùng cấp.";
+
+        if (!id.HasValue || id.Value <= 0)
+        {
+            _context.NoteCategories.Add(new NoteCategory
+            {
+                UserId = userId,
+                Name = trimmed,
+                ParentId = parentId
+            });
+            await _context.SaveChangesAsync();
+            return null;
+        }
+
+        var target = categories.FirstOrDefault(c => c.Id == id.Value);
+        if (target == null) return "Không tìm thấy danh mục cần sửa.";
+        if (parentId == target.Id) return "Danh mục không thể là danh mục cha của chính nó.";
+
+        // Kiểm tra vòng lặp danh mục cha-con
+        int? cursor = parentId;
+        var guard = new HashSet<int>();
+        while (cursor.HasValue && guard.Add(cursor.Value))
+        {
+            if (cursor.Value == target.Id)
+                return "Không thể chọn danh mục con làm danh mục cha (tạo vòng lặp).";
+            cursor = categories.FirstOrDefault(c => c.Id == cursor.Value)?.ParentId;
+        }
+
+        target.Name = trimmed;
+        target.ParentId = parentId;
         await _context.SaveChangesAsync();
         return null;
     }
@@ -461,35 +691,25 @@ public sealed class KnowledgeService
     public async Task<string?> DeleteCategoryAsync(int userId, int categoryId)
     {
         var category = await _context.NoteCategories.FirstOrDefaultAsync(c => c.Id == categoryId && c.UserId == userId);
-        if (category == null) return "Không tìm thấy danh mục hoặc danh mục đã được xóa.";
+        if (category == null) return "Không tìm thấy danh mục cần xóa.";
+
+        // Đẩy các danh mục con lên cấp cha của danh mục bị xóa để tránh vướng khóa ngoại
         var children = await _context.NoteCategories.Where(c => c.UserId == userId && c.ParentId == categoryId).ToListAsync();
-        foreach (var child in children) child.ParentId = category.ParentId;
+        foreach (var child in children)
+            child.ParentId = category.ParentId;
+
         var notes = await _context.Notes.Where(n => n.UserId == userId && n.CategoryId == categoryId).ToListAsync();
-        foreach (var note in notes) note.CategoryId = null;
+        foreach (var note in notes)
+            note.CategoryId = null;
+
         _context.NoteCategories.Remove(category);
         await _context.SaveChangesAsync();
         return null;
     }
 
-    public async Task<string?> DeleteDocumentAsync(int userId, int documentId)
-    {
-        var document = await _context.Documents.FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId);
-        if (document == null || !document.FilePath.StartsWith("drive:", StringComparison.Ordinal))
-            return "Không tìm thấy tài liệu thuộc thư viện Google Drive của bạn.";
-        try
-        {
-            if (!await _drive.DeleteFileAsync(userId, document.FilePath[6..]))
-                return "Google Drive chưa xác nhận xóa tệp. Bản ghi trong thư viện vẫn được giữ lại.";
-        }
-        catch (HttpRequestException)
-        {
-            return "Không thể xóa tệp trên Google Drive. Hãy kiểm tra kết nối rồi thử lại.";
-        }
-        _context.Documents.Remove(document);
-        await _context.SaveChangesAsync();
-        return null;
-    }
-
+    // =====================================================================
+    // THAO TÁC TÀI LIỆU (TẢI LÊN, TẢI XUỐNG, XÓA)
+    // =====================================================================
     public async Task<string?> UploadDocumentAsync(int userId, IFormFile? file, string? description)
     {
         if (!await _drive.IsConnectedAsync(userId)) return "Hãy kết nối Google Drive trước khi tải tệp lên.";
@@ -537,10 +757,39 @@ public sealed class KnowledgeService
     public async Task<(byte[]? Content, string? FileName, string? FileType)> DownloadDocumentAsync(int userId, int documentId)
     {
         var document = await _context.Documents.AsNoTracking()
-            .FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId);
+            .FirstOrDefaultAsync(d => d.Id == documentId);
         if (document == null || !document.FilePath.StartsWith("drive:", StringComparison.Ordinal))
             return (null, null, null);
-        var bytes = await _drive.DownloadAsync(userId, document.FilePath[6..]);
+
+        if (document.UserId != userId)
+        {
+            var hasShare = await _context.SharedItems.AsNoTracking()
+                .AnyAsync(s => s.ItemType == "document" && s.ItemId == documentId && s.SharedWithUserId == userId);
+            if (!hasShare)
+                return (null, null, null);
+        }
+
+        var bytes = await _drive.DownloadAsync(document.UserId, document.FilePath[6..]);
         return (bytes, document.FileName, document.FileType);
+    }
+
+    public async Task<string?> DeleteDocumentAsync(int userId, int documentId)
+    {
+        var document = await _context.Documents.FirstOrDefaultAsync(d => d.Id == documentId && d.UserId == userId);
+        if (document == null) return "Không tìm thấy tài liệu cần xóa.";
+
+        if (document.FilePath.StartsWith("drive:", StringComparison.Ordinal))
+        {
+            try { await _drive.DeleteFileAsync(userId, document.FilePath[6..]); }
+            catch (HttpRequestException) { /* Vẫn cho xóa bản ghi thư viện nếu Drive tạm thời không phản hồi */ }
+            catch (InvalidOperationException) { }
+        }
+
+        var shares = await _context.SharedItems.Where(s => s.ItemType == "document" && s.ItemId == documentId).ToListAsync();
+        if (shares.Count > 0) _context.SharedItems.RemoveRange(shares);
+
+        _context.Documents.Remove(document);
+        await _context.SaveChangesAsync();
+        return null;
     }
 }

@@ -29,12 +29,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!page) return;
 
     // ================================================================
-    // 1. THÔNG BÁO NHỎ (TOAST)
+    // 1. THÔNG BÁO NHỎ (TOAST - dùng toast toàn cục chuẩn LifeHub)
     // ================================================================
     let toastEl = document.getElementById("knowToast");
     let toastTimer = null;
 
-    function toast(message) {
+    function toast(message, type = "info") {
+        if (!message) return;
+        if (window.LifeHub && typeof window.LifeHub.toast === "function") {
+            window.LifeHub.toast(message, type);
+            return;
+        }
         if (!toastEl) {
             toastEl = document.createElement("div");
             toastEl.className = "know-toast";
@@ -47,13 +52,45 @@ document.addEventListener("DOMContentLoaded", () => {
         toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3800);
     }
 
+    const SERVER_UNAVAILABLE = "Không thể lưu thay đổi: phân hệ Kiến thức chưa kích hoạt API cập nhật/xóa tương ứng trên máy chủ.";
+
     // ================================================================
-    // 2. MODAL
+    // 2. MODAL THỐNG NHẤT (#noteModal, #categoryModal, #documentModal)
     // ================================================================
+    const MODAL_ALIAS = {
+        uploadModal: { id: "documentModal", section: "upload" }
+    };
+    let lastTrigger = null;
+
+    function resolveModalTarget(openId, mode) {
+        if (MODAL_ALIAS[openId]) {
+            return { modal: document.getElementById(MODAL_ALIAS[openId].id), section: MODAL_ALIAS[openId].section };
+        }
+        const modal = document.getElementById(openId);
+        let section = mode || "form";
+        if (openId === "noteModal") section = mode === "delete" ? "delete" : "detail";
+        else if (openId === "documentModal") section = (mode === "detail" || mode === "upload" || mode === "delete") ? mode : "upload";
+        else if (openId === "categoryModal") section = (mode === "detail" || mode === "delete") ? mode : "form";
+        return { modal, section };
+    }
+
+    function switchKnowSection(modal, target) {
+        const sections = modal.querySelectorAll("[data-know-section]");
+        if (!sections.length) return modal;
+        let active = modal;
+        sections.forEach(sec => {
+            const match = sec.dataset.knowSection === target;
+            sec.hidden = !match;
+            if (match) active = sec;
+        });
+        return active;
+    }
+
     function openModal(modal) {
         modal.hidden = false;
         document.body.classList.add("know-modal-open");
-        const first = modal.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)");
+        const activeSection = modal.querySelector("[data-know-section]:not([hidden])") || modal;
+        const first = activeSection.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)");
         if (first) first.focus();
     }
 
@@ -64,13 +101,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Ô có required -> .field có dấu * đỏ
-    document.querySelectorAll(".know-modal [required]").forEach(el => {
-        const field = el.closest(".field");
-        if (field) field.classList.add("required");
-    });
+    if (window.LifeHub && typeof window.LifeHub.markRequiredLabels === "function") {
+        window.LifeHub.markRequiredLabels(page);
+    }
 
     function clearInvalid(form) {
+        if (window.LifeHub && typeof window.LifeHub.clearFormErrors === "function") {
+            window.LifeHub.clearFormErrors(form);
+        }
         form.querySelectorAll(".field.invalid").forEach(f => f.classList.remove("invalid"));
     }
 
@@ -92,14 +130,46 @@ document.addEventListener("DOMContentLoaded", () => {
         if (field) field.classList.remove("invalid");
     });
 
-    const RESERVED = new Set(["open", "mode", "action", "title", "count"]);
+    const RESERVED = new Set(["open", "mode", "action", "title", "count", "deletable", "editable", "editorurl", "downloadurl", "notesurl"]);
 
-    function prepareForm(modal, trigger) {
-        const mode = trigger.dataset.mode || "create";
-        const form = modal.querySelector("form");
+    function fillDetail(modal, trigger) {
+        lastTrigger = trigger;
+        switchKnowSection(modal, "detail");
+        const d = trigger.dataset;
+        const titleEl = modal.querySelector("[data-modal-title]");
+        if (titleEl) {
+            titleEl.textContent = modal.id === "noteModal" ? "Chi tiết ghi chú" :
+                modal.id === "documentModal" ? "Chi tiết tài liệu" : "Chi tiết danh mục";
+        }
+        modal.querySelectorAll("[data-text]").forEach(el => {
+            const v = d[el.dataset.text];
+            el.textContent = v && v.trim() ? v : "—";
+        });
+        const editorLink = modal.querySelector("[data-editor-link]");
+        if (editorLink) {
+            editorLink.href = d.editorurl || "#";
+            editorLink.textContent = d.editable === "false" ? "Xem nội dung" : "Mở trình soạn thảo";
+        }
+        const downloadLink = modal.querySelector("[data-download-link]");
+        if (downloadLink) downloadLink.href = d.downloadurl || "#";
+        const notesLink = modal.querySelector("[data-notes-link]");
+        if (notesLink) notesLink.href = d.notesurl || "#";
+        modal.querySelectorAll("[data-if-deletable]").forEach(el => { el.hidden = d.deletable === "false"; });
+    }
+
+    function prepareForm(modal, trigger, sectionName, explicitMode) {
+        const mode = explicitMode || trigger.dataset.mode || "create";
+        const activeSection = switchKnowSection(modal, sectionName);
+        const form = activeSection ? activeSection.querySelector("form") : modal.querySelector("form");
 
         const titleEl = modal.querySelector("[data-modal-title]");
-        if (titleEl && trigger.dataset.title) titleEl.textContent = trigger.dataset.title;
+        if (titleEl) {
+            titleEl.textContent = trigger.dataset.title || (
+                mode === "delete" ? "Xác nhận xóa" :
+                mode === "edit" ? "Chỉnh sửa danh mục" :
+                sectionName === "upload" ? "Tải tài liệu lên" : "Tạo danh mục"
+            );
+        }
 
         if (form) {
             if (!form.dataset.defaultAction) form.dataset.defaultAction = form.getAttribute("action") || "";
@@ -117,7 +187,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (field) field.value = value;
             });
 
-            // Khi sửa danh mục: không cho chọn chính nó làm danh mục cha.
             const parent = form.querySelector('select[name="ParentId"]');
             if (parent) {
                 Array.from(parent.options).forEach(o => { o.disabled = mode === "edit" && o.value && o.value === trigger.dataset.id; });
@@ -128,11 +197,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (error) error.hidden = true;
         }
 
-        Object.entries(trigger.dataset).forEach(([key, value]) => {
-            modal.querySelectorAll(`[data-text="${key}"]`).forEach(el => { el.textContent = value; });
+        modal.querySelectorAll("[data-text]").forEach(el => {
+            el.textContent = trigger.dataset[el.dataset.text] || "—";
         });
 
-        // Cảnh báo khi xóa danh mục đang chứa ghi chú.
         const warn = modal.querySelector("[data-warn]");
         if (warn) {
             const count = parseInt(trigger.dataset.count || "0", 10);
@@ -145,22 +213,79 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("click", event => {
         const opener = event.target.closest("[data-open]");
         if (opener) {
-            const modal = document.getElementById(opener.dataset.open);
-            if (modal) { prepareForm(modal, opener); openModal(modal); }
+            if (opener.classList.contains("is-clickable-card")) {
+                const innerInteractive = event.target.closest("a, button");
+                if (innerInteractive && innerInteractive !== opener) return;
+            }
+            const mode = opener.dataset.mode || (opener.dataset.open === "uploadModal" ? "upload" : "create");
+            const { modal, section } = resolveModalTarget(opener.dataset.open, mode);
+            if (modal) {
+                if (section === "detail") fillDetail(modal, opener);
+                else prepareForm(modal, opener, section, mode);
+                openModal(modal);
+            }
             return;
         }
+
+        const editBtn = event.target.closest("[data-edit-detail]");
+        if (editBtn && lastTrigger) {
+            const modal = editBtn.closest(".know-modal");
+            const fake = document.createElement("i");
+            Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.title = "Chỉnh sửa danh mục";
+            prepareForm(modal, fake, "form", "edit");
+            openModal(modal);
+            return;
+        }
+
+        const addSubBtn = event.target.closest("[data-add-subcat]");
+        if (addSubBtn && lastTrigger) {
+            const modal = addSubBtn.closest(".know-modal");
+            const fake = document.createElement("i");
+            fake.dataset.parentid = lastTrigger.dataset.id || "";
+            fake.dataset.title = "Tạo danh mục con";
+            prepareForm(modal, fake, "form", "create");
+            openModal(modal);
+            return;
+        }
+
+        const delBtn = event.target.closest("[data-delete-detail]");
+        if (delBtn && lastTrigger) {
+            const modal = delBtn.closest(".know-modal");
+            prepareForm(modal, lastTrigger, "delete", "delete");
+            openModal(modal);
+            return;
+        }
+
+        const backBtn = event.target.closest("[data-back-detail]");
+        if (backBtn && lastTrigger) {
+            const modal = backBtn.closest(".know-modal");
+            fillDetail(modal, lastTrigger);
+            openModal(modal);
+            return;
+        }
+
         const closer = event.target.closest("[data-close]");
         if (closer) {
             const modal = closer.closest(".know-modal");
             if (modal) closeModal(modal);
             return;
         }
-        if (event.target.classList.contains("know-modal")) closeModal(event.target);
+        if (event.target.classList.contains("know-modal") || event.target.classList.contains("know-modal-backdrop")) {
+            const modal = event.target.closest(".know-modal");
+            if (modal) closeModal(modal);
+        }
     });
 
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
             document.querySelectorAll(".know-modal:not([hidden])").forEach(closeModal);
+            return;
+        }
+        if ((event.key === "Enter" || event.key === " ") && document.activeElement && document.activeElement.classList.contains("is-clickable-card")) {
+            event.preventDefault();
+            document.activeElement.click();
+            return;
         }
         // "/" đưa con trỏ vào ô tìm kiếm (khi không đang gõ ở ô khác)
         if (event.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
@@ -356,10 +481,10 @@ document.addEventListener("DOMContentLoaded", () => {
         ["dragleave", "drop"].forEach(name => zone.addEventListener(name, e => { e.preventDefault(); zone.classList.remove("is-over"); }));
         zone.addEventListener("drop", event => {
             const file = event.dataTransfer && event.dataTransfer.files[0];
-            const modal = document.getElementById("uploadModal");
+            const modal = document.getElementById("documentModal") || document.getElementById("uploadModal");
             const input = modal && modal.querySelector('input[type="file"]');
             if (!modal) return;
-            prepareForm(modal, zone);
+            prepareForm(modal, zone, "upload", "upload");
             if (!file || !input) { openModal(modal); return; }   // chưa kết nối Drive: chỉ mở hộp thoại kết nối
             const transfer = new DataTransfer();
             transfer.items.add(file);
@@ -376,13 +501,39 @@ document.addEventListener("DOMContentLoaded", () => {
         const file = input.files && input.files[0];
         if (file && file.size > max) {
             input.value = "";
-            toast("Tệp quá lớn, tối đa " + input.dataset.maxMb + " MB.");
+            toast("Tệp quá lớn, tối đa " + input.dataset.maxMb + " MB.", "error");
         }
     });
 
     // ================================================================
-    // 9. FORM LỌC
+    // 9. KIỂM TRA DỮ LIỆU & GỬI FORM KIẾN THỨC
     // ================================================================
+    document.querySelectorAll(".know-modal form, .knowledge-page form[data-simulate]").forEach(form => {
+        form.addEventListener("submit", event => {
+            const error = errorBox(form);
+            clearInvalid(form);
+
+            if (window.LifeHub && typeof window.LifeHub.validateForm === "function") {
+                if (!window.LifeHub.validateForm(form)) {
+                    event.preventDefault();
+                    error.textContent = "Vui lòng điền đầy đủ và chính xác các trường bắt buộc được đánh dấu (*).";
+                    error.hidden = false;
+                    return;
+                }
+            } else if (!form.checkValidity()) {
+                event.preventDefault();
+                error.textContent = "Vui lòng kiểm tra lại thông tin bắt buộc.";
+                error.hidden = false;
+                return;
+            }
+            error.hidden = true;
+
+            if (form.hasAttribute("data-simulate")) {
+                event.preventDefault();
+                toast(SERVER_UNAVAILABLE, "error");
+            }
+        });
+    });
 
     // Nút chỉ báo thông tin (VD: "Xem" tài liệu khi chưa có trình xem trước)
     document.addEventListener("click", event => {

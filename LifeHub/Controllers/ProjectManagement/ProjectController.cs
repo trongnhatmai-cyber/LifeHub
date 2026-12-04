@@ -47,8 +47,26 @@ namespace LifeHub.Controllers
             var roles=await _context.ProjectRoles.AsNoTracking().ToDictionaryAsync(r=>r.Id,r=>r.Name);
             var names=await _context.Users.AsNoTracking().ToDictionaryAsync(u=>u.Id,u=>u.FullName);
             var recentActivities=(await _context.ProjectActivities.AsNoTracking().Where(a=>pids.Contains(a.ProjectId)).OrderByDescending(a=>a.CreatedAt).Take(6).ToListAsync()).Select(a=>new ProjectActivityItem {ProjectId=a.ProjectId,ProjectName=projects.First(p=>p.Id==a.ProjectId).Name,ActorName=names.GetValueOrDefault(a.UserId,"Thành viên"),Text=a.Detail??a.Action,CreatedAt=a.CreatedAt}).ToList();
-            var cards=projects.Select(p=>new ProjectCardItem {Id=p.Id,Key=$"LIFE-{p.Id}",Name=p.Name,Description=p.Description??"",Role=p.CreatedBy==uid?"Manager":roles.TryGetValue(members.FirstOrDefault(m=>m.ProjectId==p.Id&&m.UserId==uid)?.ProjectRoleId??0,out var role)?role:"Viewer",MemberCount=members.Count(m=>m.ProjectId==p.Id),ProgressPercent=p.ProgressPercent,Status=DisplayStatus(p.Status),DueDate=p.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MaxValue,TotalTasks=tasks.Count(t=>t.ProjectId==p.Id),CompletedTasks=tasks.Count(t=>t.ProjectId==p.Id&&t.Status=="done"),MemberNames=members.Where(m=>m.ProjectId==p.Id).Select(m=>names.GetValueOrDefault(m.UserId,"Thành viên")).Take(4).ToList(),LastActivityAt=p.UpdatedAt??p.CreatedAt}).ToList();
-            return new ProjectViewModel {TotalProjects=cards.Count,ActiveProjects=cards.Count(c=>c.StatusKey=="running"),CompletedProjects=cards.Count(c=>c.StatusKey=="completed"),TotalTeamMembers=members.Select(m=>m.UserId).Distinct().Count(),Projects=cards,RecentProjects=cards.Take(6).ToList(),StatusFilters=new(){new(){Key="all",Label="Tất cả",Count=cards.Count},new(){Key="running",Label="Đang chạy",Count=cards.Count(c=>c.StatusKey=="running")},new(){Key="planning",Label="Lên kế hoạch",Count=cards.Count(c=>c.StatusKey=="planning")},new(){Key="paused",Label="Tạm dừng",Count=cards.Count(c=>c.StatusKey=="paused")},new(){Key="completed",Label="Hoàn thành",Count=cards.Count(c=>c.StatusKey=="completed")},},RecentMilestones=milestones.Where(m=>!m.IsCompleted).Take(8).Select(m=>new ProjectMilestoneItem {Id=m.Id,ProjectId=m.ProjectId,ProjectName=projects.First(p=>p.Id==m.ProjectId).Name,Title=m.Title,DueDate=m.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,IsCompleted=m.IsCompleted,CanToggle=cards.Any(c=>c.Id==m.ProjectId&&c.Role=="Manager")}).ToList(),RecentActivities=recentActivities};
+            var cards=projects.Select(p=>{
+                var topTasks=tasks.Where(t=>t.ProjectId==p.Id&&!t.ParentTaskId.HasValue).ToList();
+                var pMilestones=milestones.Where(m=>m.ProjectId==p.Id).ToList();
+                var doneTasks=topTasks.Count(t=>t.Status=="done");
+                var doneMs=pMilestones.Count(m=>m.IsCompleted);
+                var pMembers=members.Where(m=>m.ProjectId==p.Id).Select(m=>m.UserId).Append(p.CreatedBy).Distinct().ToList();
+                return new ProjectCardItem {
+                    Id=p.Id,Key=$"LIFE-{p.Id}",Name=p.Name,Description=p.Description??"",
+                    Role=p.CreatedBy==uid?"Manager":roles.TryGetValue(members.FirstOrDefault(m=>m.ProjectId==p.Id&&m.UserId==uid)?.ProjectRoleId??0,out var role)?role:"Viewer",
+                    MemberCount=pMembers.Count,
+                    ProgressPercent=ComputeProgressPercent(topTasks.Count,doneTasks,pMilestones.Count,doneMs,p.Status),
+                    Status=DisplayStatus(p.Status),
+                    DueDate=p.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MaxValue,
+                    TotalTasks=topTasks.Count,CompletedTasks=doneTasks,
+                    MemberNames=pMembers.Select(id=>names.GetValueOrDefault(id,"Thành viên")).Take(4).ToList(),
+                    LastActivityAt=p.UpdatedAt??p.CreatedAt
+                };
+            }).ToList();
+            var allMemberIds=members.Select(m=>m.UserId).Concat(projects.Select(p=>p.CreatedBy)).Distinct().Count();
+            return new ProjectViewModel {TotalProjects=cards.Count,ActiveProjects=cards.Count(c=>c.StatusKey=="running"),CompletedProjects=cards.Count(c=>c.StatusKey=="completed"),TotalTeamMembers=allMemberIds,Projects=cards,RecentProjects=cards.Take(6).ToList(),StatusFilters=new(){new(){Key="all",Label="Tất cả",Count=cards.Count},new(){Key="running",Label="Đang chạy",Count=cards.Count(c=>c.StatusKey=="running")},new(){Key="planning",Label="Lên kế hoạch",Count=cards.Count(c=>c.StatusKey=="planning")},new(){Key="paused",Label="Tạm dừng",Count=cards.Count(c=>c.StatusKey=="paused")},new(){Key="completed",Label="Hoàn thành",Count=cards.Count(c=>c.StatusKey=="completed")},},RecentMilestones=milestones.Where(m=>!m.IsCompleted).Take(8).Select(m=>new ProjectMilestoneItem {Id=m.Id,ProjectId=m.ProjectId,ProjectName=projects.First(p=>p.Id==m.ProjectId).Name,Title=m.Title,DueDate=m.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,IsCompleted=m.IsCompleted,CanToggle=cards.Any(c=>c.Id==m.ProjectId&&c.Role=="Manager")}).ToList(),RecentActivities=recentActivities};
         }
 
         // GET /Project/Details/3
@@ -65,20 +83,48 @@ namespace LifeHub.Controllers
             var memberRows=await _context.ProjectMembers.AsNoTracking().Where(m=>m.ProjectId==id).ToListAsync();
             var roleNames=await _context.ProjectRoles.AsNoTracking().ToDictionaryAsync(r=>r.Id,r=>r.Name);
             var memberIds=memberRows.Select(m=>m.UserId).Append(project.CreatedBy).Append(uid).Concat(pendingInvitations.Select(i=>i.InvitedBy)).Distinct().ToArray();
-            var userNames=await _context.Users.AsNoTracking().Where(u=>memberIds.Contains(u.Id)).ToDictionaryAsync(u=>u.Id,u=>u.FullName);
+            var usersMap=await _context.Users.AsNoTracking().Where(u=>memberIds.Contains(u.Id)).ToDictionaryAsync(u=>u.Id,u=>new { u.FullName, u.Email });
+            var userNames=usersMap.ToDictionary(kv=>kv.Key,kv=>kv.Value.FullName);
             var taskRows=await _context.Tasks.AsNoTracking().Where(t=>t.ProjectId==id).OrderBy(t=>t.SortOrder).ThenByDescending(t=>t.CreatedAt).ToListAsync();
+            var rootTaskRows=taskRows.Where(t=>!t.ParentTaskId.HasValue).ToList();
             var taskIds=taskRows.Select(t=>t.Id).ToArray();
             var comments=await _context.TaskComments.AsNoTracking().Where(c=>taskIds.Contains(c.TaskId)).OrderBy(c=>c.CreatedAt).ToListAsync();
             var milestones=await _context.ProjectMilestones.AsNoTracking().Where(m=>m.ProjectId==id).OrderBy(m=>m.DueDate).ToListAsync();
             var activity=await _context.ProjectActivities.AsNoTracking().Where(a=>a.ProjectId==id).OrderByDescending(a=>a.CreatedAt).Take(30).ToListAsync();
             var myMembership=memberRows.FirstOrDefault(m=>m.UserId==uid);
             var role=project.CreatedBy==uid?"Manager":myMembership==null?"Viewer":roleNames.GetValueOrDefault(myMembership.ProjectRoleId,"Viewer");
-            var columns=new[]{("todo","Cần làm"),("in_progress","Đang làm"),("review","Chờ duyệt"),("done","Hoàn thành")}.Select(col=>new BoardColumnItem {Key=col.Item1,Title=col.Item2,Tasks=taskRows.Where(t=>t.Status==col.Item1).Select(t=>new TaskCardItem {Id=t.Id,ProjectId=id,Key=$"LIFE-{t.Id}",Title=t.Title,Description=t.Description??"",StatusKey=t.Status,StatusLabel=TaskStatusLabel(t.Status),PriorityKey=t.Priority,PriorityLabel=t.Priority,AssigneeId=t.AssignedTo,AssigneeName=t.AssignedTo.HasValue?userNames.GetValueOrDefault(t.AssignedTo.Value,"Thành viên"):"Chưa giao",AssigneeInitial=t.AssignedTo.HasValue?userNames.GetValueOrDefault(t.AssignedTo.Value,"?").FirstOrDefault().ToString():"",ReporterName=userNames.GetValueOrDefault(t.UserId,"Thành viên"),DueDate=t.Deadline,IsOverdue=t.Deadline<DateTime.Now&&t.Status!="done",AssignedAt=t.CreatedAt,CreatedAt=t.CreatedAt,UpdatedAt=t.UpdatedAt??t.CreatedAt,CompletedAt=t.CompletedAt,SubTasks=taskRows.Where(s=>s.ParentTaskId==t.Id).Select(s=>new SubTaskItem {Id=s.Id,Title=s.Title,IsDone=s.Status=="done"}).ToList(),Comments=comments.Where(c=>c.TaskId==t.Id).Select(c=>new LifeHub.Models.ViewModels.ProjectManagement.TaskCommentItem {Id=c.Id,AuthorName=userNames.GetValueOrDefault(c.UserId,"Thành viên"),Text=c.Content,CreatedAt=c.CreatedAt}).ToList()}).ToList()}).ToList();
-            return View(new ProjectDetailViewModel {Id=id,Key=$"LIFE-{id}",Name=project.Name,Description=project.Description??"",Status=DisplayStatus(project.Status),StartDate=project.StartDate.ToDateTime(TimeOnly.MinValue),DueDate=project.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MaxValue,ProgressPercent=project.ProgressPercent,TotalTasks=taskRows.Count,CompletedTasks=taskRows.Count(t=>t.Status=="done"),CurrentUserId=uid,CurrentUserName=userNames.GetValueOrDefault(uid,""),CurrentRole=role,CanManage=canManage,CanEdit=role.Equals("Manager",StringComparison.OrdinalIgnoreCase)||role.Equals("Member",StringComparison.OrdinalIgnoreCase),Columns=columns,Members=memberRows.Select(m=>new ProjectMemberItem {UserId=m.UserId,Name=userNames.GetValueOrDefault(m.UserId,"Thành viên"),Email=_context.Users.Where(u=>u.Id==m.UserId).Select(u=>u.Email).FirstOrDefault()??"",Role=roleNames.GetValueOrDefault(m.ProjectRoleId,"Member"),IsCurrentUser=m.UserId==uid,OpenTaskCount=taskRows.Count(t=>t.AssignedTo==m.UserId&&t.Status!="done")}).ToList(),Invitations=pendingInvitations.Select(i=>new ProjectInvitationItem{Id=i.Id,Email=i.InvitedEmail,Role=roleNames.GetValueOrDefault(i.ProjectRoleId,"Member"),InvitedByName=userNames.GetValueOrDefault(i.InvitedBy,"Thành viên"),CreatedAt=i.CreatedAt,CanAccept=i.InvitedUserId==uid||i.InvitedUserId==null&&i.InvitedEmail.Equals(userEmail,StringComparison.OrdinalIgnoreCase)}).ToList(),Milestones=milestones.Select(m=>new ProjectMilestoneItem {Id=m.Id,ProjectId=id,ProjectName=project.Name,Title=m.Title,DueDate=m.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,IsCompleted=m.IsCompleted,CanToggle=canManage}).ToList(),Activities=activity.Select(a=>new ProjectActivityItem {ActorName=userNames.GetValueOrDefault(a.UserId,"Thành viên"),Text=a.Detail??a.Action,CreatedAt=a.CreatedAt}).ToList()});
+            var columns=new[]{("todo","Cần làm"),("in_progress","Đang làm"),("review","Chờ duyệt"),("done","Hoàn thành")}.Select(col=>new BoardColumnItem {Key=col.Item1,Title=col.Item2,Tasks=rootTaskRows.Where(t=>t.Status==col.Item1).Select(t=>new TaskCardItem {Id=t.Id,ProjectId=id,Key=$"LIFE-{t.Id}",Title=t.Title,Description=t.Description??"",StatusKey=t.Status,StatusLabel=TaskStatusLabel(t.Status),PriorityKey=t.Priority,PriorityLabel=TaskPriorityLabel(t.Priority),AssigneeId=t.AssignedTo,AssigneeName=t.AssignedTo.HasValue?userNames.GetValueOrDefault(t.AssignedTo.Value,"Thành viên"):"Chưa giao",AssigneeInitial=t.AssignedTo.HasValue?userNames.GetValueOrDefault(t.AssignedTo.Value,"?").FirstOrDefault().ToString():"",ReporterName=userNames.GetValueOrDefault(t.UserId,"Thành viên"),DueDate=t.Deadline,IsOverdue=t.Deadline<DateTime.Now&&t.Status!="done",AssignedAt=t.CreatedAt,CreatedAt=t.CreatedAt,UpdatedAt=t.UpdatedAt??t.CreatedAt,CompletedAt=t.CompletedAt,SubTasks=taskRows.Where(s=>s.ParentTaskId==t.Id).Select(s=>new SubTaskItem {Id=s.Id,Title=s.Title,IsDone=s.Status=="done"}).ToList(),Comments=comments.Where(c=>c.TaskId==t.Id).Select(c=>new LifeHub.Models.ViewModels.ProjectManagement.TaskCommentItem {Id=c.Id,AuthorName=userNames.GetValueOrDefault(c.UserId,"Thành viên"),Text=c.Content,CreatedAt=c.CreatedAt}).ToList()}).ToList()}).ToList();
+            var memberItems=memberRows.Select(m=>new ProjectMemberItem {UserId=m.UserId,Name=userNames.GetValueOrDefault(m.UserId,"Thành viên"),Email=usersMap.TryGetValue(m.UserId,out var u)?u.Email:"",Role=m.UserId==project.CreatedBy?"Manager":roleNames.GetValueOrDefault(m.ProjectRoleId,"Member"),IsCurrentUser=m.UserId==uid,OpenTaskCount=rootTaskRows.Count(t=>t.AssignedTo==m.UserId&&t.Status!="done")}).ToList();
+            if(memberItems.All(m=>m.UserId!=project.CreatedBy))
+            {
+                memberItems.Insert(0,new ProjectMemberItem {UserId=project.CreatedBy,Name=userNames.GetValueOrDefault(project.CreatedBy,"Trưởng nhóm"),Email=usersMap.TryGetValue(project.CreatedBy,out var owner)?owner.Email:"",Role="Manager",IsCurrentUser=project.CreatedBy==uid,OpenTaskCount=rootTaskRows.Count(t=>t.AssignedTo==project.CreatedBy&&t.Status!="done")});
+            }
+            var completedTasks=rootTaskRows.Count(t=>t.Status=="done");
+            var completedMilestones=milestones.Count(m=>m.IsCompleted);
+            var computedProgress=ComputeProgressPercent(rootTaskRows.Count,completedTasks,milestones.Count,completedMilestones,project.Status);
+            return View(new ProjectDetailViewModel {Id=id,Key=$"LIFE-{id}",Name=project.Name,Description=project.Description??"",Status=DisplayStatus(project.Status),StartDate=project.StartDate.ToDateTime(TimeOnly.MinValue),DueDate=project.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MaxValue,ProgressPercent=computedProgress,TotalTasks=rootTaskRows.Count,CompletedTasks=completedTasks,CurrentUserId=uid,CurrentUserName=userNames.GetValueOrDefault(uid,""),CurrentRole=role,CanManage=canManage,CanEdit=role.Equals("Manager",StringComparison.OrdinalIgnoreCase)||role.Equals("Member",StringComparison.OrdinalIgnoreCase),Columns=columns,Members=memberItems,Invitations=pendingInvitations.Select(i=>new ProjectInvitationItem{Id=i.Id,Email=i.InvitedEmail,Role=roleNames.GetValueOrDefault(i.ProjectRoleId,"Member"),InvitedByName=userNames.GetValueOrDefault(i.InvitedBy,"Thành viên"),CreatedAt=i.CreatedAt,CanAccept=i.InvitedUserId==uid||i.InvitedUserId==null&&i.InvitedEmail.Equals(userEmail,StringComparison.OrdinalIgnoreCase)}).ToList(),Milestones=milestones.Select(m=>new ProjectMilestoneItem {Id=m.Id,ProjectId=id,ProjectName=project.Name,Title=m.Title,DueDate=m.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,IsCompleted=m.IsCompleted,CanToggle=canManage}).ToList(),Activities=activity.Select(a=>new ProjectActivityItem {ActorName=userNames.GetValueOrDefault(a.UserId,"Thành viên"),Text=a.Detail??a.Action,CreatedAt=a.CreatedAt}).ToList()});
         }
 
         private static string DisplayStatus(string status)=>status.ToLowerInvariant() switch {"completed"=>ProjectStatuses.Completed,"paused"=>ProjectStatuses.Paused,"planning"=>ProjectStatuses.Planning,_=>ProjectStatuses.Running};
         private static string TaskStatusLabel(string status)=>status switch {"in_progress"=>"Đang làm","review"=>"Chờ duyệt","done"=>"Hoàn thành",_=>"Cần làm"};
+        private static string TaskPriorityLabel(string priority)=>priority.ToLowerInvariant() switch {"urgent"=>"Khẩn cấp","high"=>"Cao","low"=>"Thấp",_=>"Trung bình"};
+        private static int ComputeProgressPercent(int totalTasks,int doneTasks,int totalMilestones,int doneMilestones,string? status)
+        {
+            if(totalTasks>0&&totalMilestones>0)
+                return (int)Math.Round(((doneTasks*100.0/totalTasks)+(doneMilestones*100.0/totalMilestones))/2.0);
+            if(totalTasks>0) return (int)Math.Round(doneTasks*100.0/totalTasks);
+            if(totalMilestones>0) return (int)Math.Round(doneMilestones*100.0/totalMilestones);
+            return string.Equals(status,"completed",StringComparison.OrdinalIgnoreCase)?100:0;
+        }
+        private void SyncProjectProgress(int projectId)
+        {
+            var project=_context.Projects.FirstOrDefault(p=>p.Id==projectId);
+            if(project==null) return;
+            var topTasks=_context.Tasks.AsNoTracking().Where(t=>t.ProjectId==projectId&&!t.ParentTaskId.HasValue).Select(t=>t.Status).ToList();
+            var milestones=_context.ProjectMilestones.AsNoTracking().Where(m=>m.ProjectId==projectId).Select(m=>m.IsCompleted).ToList();
+            project.ProgressPercent=ComputeProgressPercent(topTasks.Count,topTasks.Count(s=>s=="done"),milestones.Count,milestones.Count(x=>x),project.Status);
+            project.UpdatedAt=DateTime.Now;
+        }
 
         // =====================================================================
         // Các action POST kiểm tra vai trò và phạm vi project trước khi ghi dữ liệu.
@@ -93,6 +139,77 @@ namespace LifeHub.Controllers
             {TempData["ErrorMessage"]="Hãy kiểm tra tên, ngày bắt đầu, hạn chót và trạng thái dự án.";return RedirectToAction(nameof(All));}
             var p=new LifeHub.Models.ProjectManagement.Project{CreatedBy=uid,Name=name,Description=description,StartDate=DateOnly.FromDateTime(startDate.Value),DueDate=DateOnly.FromDateTime(dueDate.Value),Status=status=="Lên kế hoạch"?"planning":"running",CreatedAt=DateTime.Now};
             _context.Projects.Add(p);_context.SaveChanges();AddActivity(p.Id,uid,"project_created","Đã tạo dự án.");_context.SaveChanges();return RedirectToAction(nameof(Details),new{id=p.Id});
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Edit(int id, string name, string? description, DateTime? startDate, DateTime? dueDate, string? status)
+        {
+            var uid = User.GetUserId();
+            if (!IsManager(id, uid)) return NotFound();
+            var p = _context.Projects.FirstOrDefault(x => x.Id == id);
+            if (p == null) return NotFound();
+
+            name = name?.Trim() ?? string.Empty;
+            description = description?.Trim();
+            var mappedStatus = string.IsNullOrWhiteSpace(status) ? p.Status : NormalizeStatus(status);
+            if (name.Length is < 1 or > 100 || description?.Length > 1000 || !startDate.HasValue || !dueDate.HasValue || startDate.Value.Date > dueDate.Value.Date || mappedStatus == null)
+            {
+                TempData["ErrorMessage"] = "Thông tin chỉnh sửa dự án không hợp lệ (kiểm tra tên, ngày bắt đầu và hạn chót).";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            p.Name = name;
+            p.Description = description;
+            p.StartDate = DateOnly.FromDateTime(startDate.Value);
+            p.DueDate = DateOnly.FromDateTime(dueDate.Value);
+            p.Status = mappedStatus;
+            p.UpdatedAt = DateTime.Now;
+            AddActivity(id, uid, "project_updated", $"Đã cập nhật thông tin dự án \"{name}\".");
+            _context.SaveChanges();
+            TempData["SuccessMessage"] = "Đã cập nhật thông tin dự án.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id)
+        {
+            var uid = User.GetUserId();
+            var p = _context.Projects.FirstOrDefault(x => x.Id == id);
+            if (p == null || (p.CreatedBy != uid && !IsManager(id, uid)))
+            {
+                TempData["ErrorMessage"] = "Bạn không có quyền xóa dự án này hoặc dự án không tồn tại.";
+                return RedirectToAction(nameof(All));
+            }
+
+            // Gỡ liên kết ghi chú & tài liệu trước khi xóa các bảng con của dự án (DeleteBehavior.Restrict)
+            var notes = _context.Notes.Where(n => n.ProjectId == id).ToList();
+            foreach (var n in notes) n.ProjectId = null;
+            var docs = _context.Documents.Where(d => d.ProjectId == id).ToList();
+            foreach (var d in docs) d.ProjectId = null;
+
+            var tasks = _context.Tasks.Where(t => t.ProjectId == id).ToList();
+            var taskIds = tasks.Select(t => t.Id).ToList();
+            if (taskIds.Count > 0)
+            {
+                _context.TaskTags.RemoveRange(_context.TaskTags.Where(tt => taskIds.Contains(tt.TaskId)));
+                _context.TaskComments.RemoveRange(_context.TaskComments.Where(tc => taskIds.Contains(tc.TaskId)));
+                var subTasks = tasks.Where(t => t.ParentTaskId.HasValue).ToList();
+                var rootTasks = tasks.Where(t => !t.ParentTaskId.HasValue).ToList();
+                _context.Tasks.RemoveRange(subTasks);
+                _context.Tasks.RemoveRange(rootTasks);
+            }
+
+            _context.ProjectMilestones.RemoveRange(_context.ProjectMilestones.Where(m => m.ProjectId == id));
+            _context.ProjectActivities.RemoveRange(_context.ProjectActivities.Where(a => a.ProjectId == id));
+            _context.ProjectInvitations.RemoveRange(_context.ProjectInvitations.Where(i => i.ProjectId == id));
+            _context.ProjectMembers.RemoveRange(_context.ProjectMembers.Where(m => m.ProjectId == id));
+            _context.Projects.Remove(p);
+            _context.SaveChanges();
+
+            TempData["SuccessMessage"] = $"Đã xóa dự án \"{p.Name}\".";
+            return RedirectToAction(nameof(All));
         }
 
         [HttpPost]
@@ -166,12 +283,12 @@ namespace LifeHub.Controllers
             {TempData["ProjectMessage"]="Người được giao phải là thành viên có quyền thực hiện nhiệm vụ trong dự án.";TempData["ProjectMessageType"]="error";return RedirectToAction(nameof(Details),new{id=projectId});}
             if(parentTaskId.HasValue&&!_context.Tasks.Any(t=>t.Id==parentTaskId&&t.ProjectId==projectId))return NotFound();
             var task=new LifeHub.Models.TaskManagement.Task{UserId=uid,ProjectId=projectId,ParentTaskId=parentTaskId,AssignedTo=assigneeId,Title=title,Description=description?.Trim(),Status=status,Priority=priority,Deadline=dueDate,CreatedAt=DateTime.Now,CompletedAt=status=="done"?DateTime.Now:null};
-            _context.Tasks.Add(task);_context.SaveChanges();AddActivity(projectId,uid,"task_created",$"Đã tạo nhiệm vụ: {title}".Substring(0,Math.Min(255,$"Đã tạo nhiệm vụ: {title}".Length)),"task",task.Id);_context.SaveChanges();return RedirectToAction(nameof(Details),"Project",new{id=projectId},parentTaskId.HasValue?$"task-{parentTaskId}":null);
+            _context.Tasks.Add(task);_context.SaveChanges();AddActivity(projectId,uid,"task_created",$"Đã tạo nhiệm vụ: {title}".Substring(0,Math.Min(255,$"Đã tạo nhiệm vụ: {title}".Length)),"task",task.Id);SyncProjectProgress(projectId);_context.SaveChanges();return RedirectToAction(nameof(Details),"Project",new{id=projectId},parentTaskId.HasValue?$"task-{parentTaskId}":null);
         }
 
         [HttpPost]
         public IActionResult MoveTask(int projectId, int taskId, string status, int? openTask, string? reason)
-        {var uid=User.GetUserId();if(!CanEdit(projectId,uid))return NotFound();var task=_context.Tasks.FirstOrDefault(t=>t.Id==taskId&&t.ProjectId==projectId);if(task==null)return NotFound();var manager=IsManager(projectId,uid);if(!manager&&(task.AssignedTo.HasValue&&task.AssignedTo!=uid||task.Status=="done"||status=="done"))return Forbid();if(status is not ("todo" or "in_progress" or "review" or "done")||reason?.Length>500)return BadRequest();if(!string.IsNullOrWhiteSpace(reason))_context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment{TaskId=taskId,UserId=uid,Content=reason.Trim(),CreatedAt=DateTime.Now});task.Status=status;task.CompletedAt=status=="done"?DateTime.Now:null;task.UpdatedAt=DateTime.Now;AddActivity(projectId,uid,string.IsNullOrWhiteSpace(reason)?"task_status":"task_rework",$"Đã cập nhật trạng thái nhiệm vụ #{taskId}: {status}","task",taskId);_context.SaveChanges();return RedirectToAction(nameof(Details),"Project",new{id=projectId},openTask.HasValue?$"task-{openTask}":null);}
+        {var uid=User.GetUserId();if(!CanEdit(projectId,uid))return NotFound();var task=_context.Tasks.FirstOrDefault(t=>t.Id==taskId&&t.ProjectId==projectId);if(task==null)return NotFound();var manager=IsManager(projectId,uid);if(!manager&&(task.AssignedTo.HasValue&&task.AssignedTo!=uid||task.Status=="done"||status=="done"))return Forbid();if(status is not ("todo" or "in_progress" or "review" or "done")||reason?.Length>500)return BadRequest();if(!string.IsNullOrWhiteSpace(reason))_context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment{TaskId=taskId,UserId=uid,Content=reason.Trim(),CreatedAt=DateTime.Now});task.Status=status;task.CompletedAt=status=="done"?DateTime.Now:null;task.UpdatedAt=DateTime.Now;AddActivity(projectId,uid,string.IsNullOrWhiteSpace(reason)?"task_status":"task_rework",$"Đã cập nhật trạng thái nhiệm vụ #{taskId}: {status}","task",taskId);_context.SaveChanges();SyncProjectProgress(projectId);_context.SaveChanges();return RedirectToAction(nameof(Details),"Project",new{id=projectId},openTask.HasValue?$"task-{openTask}":null);}
 
         [HttpPost]
         public IActionResult AddTaskComment(int projectId, int taskId, string? content)
@@ -215,15 +332,67 @@ namespace LifeHub.Controllers
 
         [HttpPost]
         public IActionResult DeleteTask(int projectId, int taskId)
-        {var uid=User.GetUserId();if(!IsManager(projectId,uid))return NotFound();var task=_context.Tasks.FirstOrDefault(t=>t.Id==taskId&&t.ProjectId==projectId);if(task==null)return NotFound();var children=_context.Tasks.Where(t=>t.ProjectId==projectId&&t.ParentTaskId==taskId).ToList();if(children.Any(c=>_context.Tasks.Any(x=>x.ParentTaskId==c.Id)))return BadRequest();foreach(var c in children){_context.TaskComments.RemoveRange(_context.TaskComments.Where(x=>x.TaskId==c.Id));_context.Tasks.Remove(c);}_context.TaskComments.RemoveRange(_context.TaskComments.Where(x=>x.TaskId==taskId));_context.Tasks.Remove(task);AddActivity(projectId,uid,"task_deleted",$"Đã xóa nhiệm vụ #{taskId}.");_context.SaveChanges();return RedirectToAction(nameof(Details),new{id=projectId});}
+        {var uid=User.GetUserId();if(!IsManager(projectId,uid))return NotFound();var task=_context.Tasks.FirstOrDefault(t=>t.Id==taskId&&t.ProjectId==projectId);if(task==null)return NotFound();var children=_context.Tasks.Where(t=>t.ProjectId==projectId&&t.ParentTaskId==taskId).ToList();if(children.Any(c=>_context.Tasks.Any(x=>x.ParentTaskId==c.Id)))return BadRequest();foreach(var c in children){_context.TaskComments.RemoveRange(_context.TaskComments.Where(x=>x.TaskId==c.Id));_context.Tasks.Remove(c);}_context.TaskComments.RemoveRange(_context.TaskComments.Where(x=>x.TaskId==taskId));_context.Tasks.Remove(task);AddActivity(projectId,uid,"task_deleted",$"Đã xóa nhiệm vụ #{taskId}.");_context.SaveChanges();SyncProjectProgress(projectId);_context.SaveChanges();return RedirectToAction(nameof(Details),new{id=projectId});}
 
         [HttpPost]
         public IActionResult AddMilestone(int projectId, string title, DateTime dueDate, string? returnTo)
-        {var uid=User.GetUserId();if(!IsManager(projectId,uid))return NotFound();title=title?.Trim()??"";if(title.Length is <1 or >150||dueDate==default)return BadRequest();_context.ProjectMilestones.Add(new LifeHub.Models.ProjectManagement.ProjectMilestone{ProjectId=projectId,Title=title,DueDate=DateOnly.FromDateTime(dueDate)});var activity=$"Đã thêm cột mốc: {title}";AddActivity(projectId,uid,"milestone_added",activity.Substring(0,Math.Min(activity.Length,255)));_context.SaveChanges();return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});}
+        {
+            var uid=User.GetUserId();
+            if(!IsManager(projectId,uid))return NotFound();
+            title=title?.Trim()??"";
+            if(title.Length is <1 or >150||dueDate==default)
+            {
+                TempData["ProjectMessage"]="Vui lòng nhập tên cột mốc và hạn hoàn thành hợp lệ.";
+                TempData["ProjectMessageType"]="error";
+                return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});
+            }
+            _context.ProjectMilestones.Add(new LifeHub.Models.ProjectManagement.ProjectMilestone{ProjectId=projectId,Title=title,DueDate=DateOnly.FromDateTime(dueDate)});
+            var activity=$"Đã thêm cột mốc: {title}";
+            AddActivity(projectId,uid,"milestone_added",activity.Substring(0,Math.Min(activity.Length,255)));
+            _context.SaveChanges();
+            SyncProjectProgress(projectId);
+            _context.SaveChanges();
+            TempData["ProjectMessage"]=$"Đã thêm cột mốc \"{title}\".";
+            TempData["ProjectMessageType"]="success";
+            return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});
+        }
 
         [HttpPost]
         public IActionResult ToggleMilestone(int milestoneId, int projectId, string? returnTo)
-        {var uid=User.GetUserId();if(!IsManager(projectId,uid))return NotFound();var m=_context.ProjectMilestones.FirstOrDefault(x=>x.Id==milestoneId&&x.ProjectId==projectId);if(m==null)return NotFound();m.IsCompleted=!m.IsCompleted;var activity=$"Đã {(m.IsCompleted?"hoàn thành":"mở lại")} cột mốc: {m.Title}";AddActivity(projectId,uid,"milestone_status",activity.Substring(0,Math.Min(activity.Length,255)));_context.SaveChanges();return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});}
+        {
+            var uid=User.GetUserId();
+            if(!IsManager(projectId,uid))return NotFound();
+            var m=_context.ProjectMilestones.FirstOrDefault(x=>x.Id==milestoneId&&x.ProjectId==projectId);
+            if(m==null)return NotFound();
+            m.IsCompleted=!m.IsCompleted;
+            var activity=$"Đã {(m.IsCompleted?"hoàn thành":"mở lại")} cột mốc: {m.Title}";
+            AddActivity(projectId,uid,"milestone_status",activity.Substring(0,Math.Min(activity.Length,255)));
+            _context.SaveChanges();
+            SyncProjectProgress(projectId);
+            _context.SaveChanges();
+            TempData["ProjectMessage"]=m.IsCompleted?$"Đã hoàn thành cột mốc \"{m.Title}\".":$"Đã mở lại cột mốc \"{m.Title}\".";
+            TempData["ProjectMessageType"]="success";
+            return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});
+        }
+
+        [HttpPost]
+        public IActionResult DeleteMilestone(int milestoneId, int projectId, string? returnTo)
+        {
+            var uid=User.GetUserId();
+            if(!IsManager(projectId,uid))return NotFound();
+            var m=_context.ProjectMilestones.FirstOrDefault(x=>x.Id==milestoneId&&x.ProjectId==projectId);
+            if(m==null)return NotFound();
+            var title=m.Title;
+            _context.ProjectMilestones.Remove(m);
+            var activity=$"Đã xóa cột mốc: {title}";
+            AddActivity(projectId,uid,"milestone_deleted",activity.Substring(0,Math.Min(activity.Length,255)));
+            _context.SaveChanges();
+            SyncProjectProgress(projectId);
+            _context.SaveChanges();
+            TempData["ProjectMessage"]=$"Đã xóa cột mốc \"{title}\".";
+            TempData["ProjectMessageType"]="success";
+            return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});
+        }
 
         private LifeHub.Models.ProjectManagement.Project? VisibleProject(int projectId,int uid)=>_context.Projects.FirstOrDefault(p=>p.Id==projectId&&(p.CreatedBy==uid||_context.ProjectMembers.Any(m=>m.ProjectId==p.Id&&m.UserId==uid)));
         private bool IsManager(int projectId,int uid)=>_context.Projects.Any(p=>p.Id==projectId&&p.CreatedBy==uid)||

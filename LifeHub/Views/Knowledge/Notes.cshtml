@@ -77,7 +77,25 @@
         }
     </section>
 
-    <partial name="_KnowledgeDeleteModal" model='"DeleteNote"' />
+    @if (Model.SharedNotes.Count > 0)
+    {
+        <section class="know-card" style="margin-top:16px;" aria-labelledby="sharedNotesTitle">
+            <div class="section-heading">
+                <div>
+                    <h3 id="sharedNotesTitle">Ghi chú được chia sẻ với tôi</h3>
+                    <p>@Model.SharedNotes.Count ghi chú từ người dùng khác</p>
+                </div>
+            </div>
+            <div class="note-grid">
+                @foreach (var n in Model.SharedNotes)
+                {
+                    <partial name="_NoteCard" model="n" />
+                }
+            </div>
+        </section>
+    }
+
+    <partial name="_NoteModal" />
 </div>
 
 @section Scripts {

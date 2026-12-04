@@ -51,82 +51,166 @@ public sealed class LifestyleController : Controller
         return View(await _lifestyleService.GetPlanPageAsync(User.GetUserId(), id, Today));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveSleep(SaveSleepInput input)
+    private IActionResult BackToCaller(string fallbackAction)
     {
-        var error = ModelState.IsValid
-            ? await _lifestyleService.SaveSleepAsync(User.GetUserId(), input)
-            : ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault() ?? "Thông tin giấc ngủ chưa hợp lệ.";
-        SetResult(error, input.Id > 0 ? "Đã cập nhật giấc ngủ." : "Đã lưu giấc ngủ.");
-        return RedirectToAction(nameof(Sleep));
+        var referer = Request.Headers.Referer.ToString();
+        if (Uri.TryCreate(referer, UriKind.Absolute, out var uri) && string.Equals(uri.Host, Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+            return LocalRedirect(uri.PathAndQuery);
+        return RedirectToAction(fallbackAction);
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveActivity(SaveActivityInput input)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveSleep(int? id, DateOnly sleepDate, TimeOnly bedTime, TimeOnly wakeTime, int? sleepQuality, string? notes)
     {
-        var error = ModelState.IsValid
-            ? await _lifestyleService.SaveActivityAsync(User.GetUserId(), input)
-            : ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault() ?? "Thông tin hoạt động chưa hợp lệ.";
-        SetResult(error, input.Id > 0 ? "Đã cập nhật hoạt động." : "Đã lưu hoạt động.");
-        return RedirectToAction(nameof(Activity));
+        var error = await _lifestyleService.SaveSleepAsync(User.GetUserId(), id, sleepDate, bedTime, wakeTime, sleepQuality, notes);
+        if (error == null)
+            TempData["SuccessMessage"] = id is > 0 ? "Đã cập nhật bản ghi giấc ngủ." : "Đã ghi nhận giấc ngủ.";
+        else
+            TempData["ErrorMessage"] = error;
+        return BackToCaller(nameof(Sleep));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SavePlan(SavePlanInput input)
-    {
-        var error = ModelState.IsValid
-            ? await _lifestyleService.SavePlanAsync(User.GetUserId(), input)
-            : ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault() ?? "Thông tin kế hoạch chưa hợp lệ.";
-        SetResult(error, input.Id > 0 ? "Đã cập nhật kế hoạch." : "Đã tạo kế hoạch.");
-        return RedirectToAction(nameof(Plan), new { id = input.Id > 0 ? input.Id : (int?)null });
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> TogglePlan(int id)
-    {
-        var error = await _lifestyleService.SetPlanActiveAsync(User.GetUserId(), id);
-        SetResult(error, "Đã cập nhật trạng thái kế hoạch.");
-        return RedirectToAction(nameof(Plan), new { id });
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeletePlan(int id)
-    {
-        var error = await _lifestyleService.DeletePlanAsync(User.GetUserId(), id);
-        SetResult(error, "Đã xóa kế hoạch.");
-        return RedirectToAction(nameof(Plan));
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteSleep(int id)
     {
         var error = await _lifestyleService.DeleteSleepAsync(User.GetUserId(), id);
-        SetResult(error, "Đã xóa bản ghi giấc ngủ.");
-        return RedirectToAction(nameof(Sleep));
+        if (error == null)
+            TempData["SuccessMessage"] = "Đã xóa bản ghi giấc ngủ.";
+        else
+            TempData["ErrorMessage"] = error;
+        return BackToCaller(nameof(Sleep));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveActivity(int? id, string? name, string? category, DateOnly activityDate, int durationMin, string? notes, int? planActivityId, TimeOnly? startTime, string? location)
+    {
+        var error = await _lifestyleService.SaveActivityAsync(User.GetUserId(), id, name, category, activityDate, durationMin, notes, planActivityId, startTime, location);
+        if (error == null)
+            TempData["SuccessMessage"] = id is > 0 ? "Đã cập nhật hoạt động thể chất." : "Đã ghi nhận hoạt động thể chất.";
+        else
+            TempData["ErrorMessage"] = error;
+        return BackToCaller(nameof(Activity));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteActivity(int id)
     {
         var error = await _lifestyleService.DeleteActivityAsync(User.GetUserId(), id);
-        SetResult(error, "Đã xóa bản ghi hoạt động.");
-        return RedirectToAction(nameof(Activity));
+        if (error == null)
+            TempData["SuccessMessage"] = "Đã xóa hoạt động thể chất.";
+        else
+            TempData["ErrorMessage"] = error;
+        return BackToCaller(nameof(Activity));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SavePlan(SavePlanInput input)
+    {
+        var (planId, error) = await _lifestyleService.SavePlanAsync(User.GetUserId(), input);
+        if (error != null)
+        {
+            TempData["ErrorMessage"] = error;
+            return input.Id > 0
+                ? RedirectToAction(nameof(Plan), new { id = input.Id })
+                : RedirectToAction(nameof(Plan));
+        }
+
+        TempData["SuccessMessage"] = input.Id > 0
+            ? "Đã cập nhật kế hoạch sinh hoạt."
+            : "Đã tạo kế hoạch sinh hoạt mới.";
+        return RedirectToAction(nameof(Plan), new { id = planId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ApplyPlan(ApplyPlanInput input)
     {
-        var result = ModelState.IsValid
-            ? await _lifestyleService.ApplyPlanAsync(User.GetUserId(), input)
-            : (Error: ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault() ?? "Khoảng thời gian chưa hợp lệ.", Created: 0);
-        if (result.Error == null) TempData["SuccessMessage"] = $"Đã thêm {result.Created} mục vào lịch cá nhân.";
-        else TempData["ErrorMessage"] = result.Error;
+        var (created, skipped, error) = await _lifestyleService.ApplyPlanAsync(User.GetUserId(), input);
+        if (error != null)
+        {
+            TempData["ErrorMessage"] = error;
+            return RedirectToAction(nameof(Plan), new { id = input.PlanId });
+        }
+
+        TempData["SuccessMessage"] = created > 0
+            ? (skipped > 0
+                ? $"Đã thêm {created} mục lịch vào Lịch cá nhân (bỏ qua {skipped} mục đã tồn tại)."
+                : $"Đã thêm {created} mục lịch vào Lịch cá nhân.")
+            : "Tất cả mục lịch trong khoảng ngày đã chọn đều đã tồn tại (hoặc không khớp ngày thực hiện).";
         return RedirectToAction(nameof(Plan), new { id = input.PlanId });
     }
 
-    private void SetResult(string? error, string success)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TogglePlan(int id)
     {
-        if (error == null) TempData["SuccessMessage"] = success;
-        else TempData["ErrorMessage"] = error;
+        var (isActive, error) = await _lifestyleService.TogglePlanAsync(User.GetUserId(), id);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = isActive ? "Đã tiếp tục áp dụng kế hoạch." : "Đã tạm dừng kế hoạch.";
+        return RedirectToAction(nameof(Plan), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeletePlan(int id)
+    {
+        var error = await _lifestyleService.DeletePlanAsync(User.GetUserId(), id);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = "Đã xóa kế hoạch sinh hoạt.";
+        return RedirectToAction(nameof(Plan));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TogglePlanActivity(int planActivityId, DateOnly? date)
+    {
+        var targetDate = date ?? Today;
+        var (completed, error) = await _lifestyleService.TogglePlanActivityAsync(User.GetUserId(), planActivityId, targetDate);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = completed ? "Đã đánh dấu hoàn thành hoạt động." : "Đã bỏ đánh dấu hoàn thành hoạt động.";
+        return BackToCaller(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveMetrics(SaveMetricsInput input)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault()
+                ?? "Thông tin chỉ số sức khỏe chưa hợp lệ.";
+            return RedirectToAction(nameof(Index), new { date = input.LogDate.ToString("yyyy-MM-dd") });
+        }
+
+        var error = await _lifestyleService.SaveMetricsAsync(User.GetUserId(), input);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = "Đã cập nhật chỉ số sức khỏe trong ngày.";
+        return RedirectToAction(nameof(Index), new { date = input.LogDate.ToString("yyyy-MM-dd") });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddWater(DateOnly? date, int deltaMl = 250)
+    {
+        var targetDate = date ?? Today;
+        var error = await _lifestyleService.AddWaterAsync(User.GetUserId(), targetDate, deltaMl);
+        if (error != null)
+            TempData["ErrorMessage"] = error;
+        else
+            TempData["SuccessMessage"] = $"Đã thêm +{deltaMl} ml nước uống.";
+        return RedirectToAction(nameof(Index), new { date = targetDate.ToString("yyyy-MM-dd") });
     }
 }

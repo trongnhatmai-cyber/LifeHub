@@ -11,71 +11,47 @@ namespace LifeHub.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "source_page",
-                table: "Feedbacks",
-                type: "nvarchar(100)",
-                maxLength: 100,
-                nullable: true);
+            migrationBuilder.Sql("""
+                IF COL_LENGTH(N'Feedbacks', N'source_page') IS NULL
+                    EXEC(N'ALTER TABLE [Feedbacks] ADD [source_page] nvarchar(100) NULL');
 
-            migrationBuilder.CreateTable(
-                name: "feedback_activities",
-                columns: table => new
-                {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    feedback_id = table.Column<int>(type: "int", nullable: false),
-                    actor_user_id = table.Column<int>(type: "int", nullable: true),
-                    kind = table.Column<int>(type: "int", nullable: false),
-                    message = table.Column<string>(type: "nvarchar(max)", maxLength: 5000, nullable: false),
-                    created_at = table.Column<DateTime>(type: "datetime2", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_feedback_activities", x => x.id);
-                    table.ForeignKey(
-                        name: "FK_feedback_activities_Feedbacks_feedback_id",
-                        column: x => x.feedback_id,
-                        principalTable: "Feedbacks",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_feedback_activities_users_actor_user_id",
-                        column: x => x.actor_user_id,
-                        principalTable: "users",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                IF OBJECT_ID(N'[feedback_activities]', N'U') IS NULL
+                    EXEC(N'CREATE TABLE [feedback_activities] (
+                        [id] int NOT NULL IDENTITY(1,1),
+                        [feedback_id] int NOT NULL,
+                        [actor_user_id] int NULL,
+                        [kind] int NOT NULL,
+                        [message] nvarchar(max) NOT NULL,
+                        [created_at] datetime2 NOT NULL,
+                        CONSTRAINT [PK_feedback_activities] PRIMARY KEY ([id]),
+                        CONSTRAINT [FK_feedback_activities_Feedbacks_feedback_id] FOREIGN KEY ([feedback_id]) REFERENCES [Feedbacks] ([id]) ON DELETE CASCADE,
+                        CONSTRAINT [FK_feedback_activities_users_actor_user_id] FOREIGN KEY ([actor_user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION
+                    )');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Feedbacks_status_created_at",
-                table: "Feedbacks",
-                columns: new[] { "status", "created_at" });
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Feedbacks_status_created_at' AND object_id = OBJECT_ID(N'Feedbacks'))
+                    EXEC(N'CREATE INDEX [IX_Feedbacks_status_created_at] ON [Feedbacks] ([status], [created_at])');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_feedback_activities_actor_user_id",
-                table: "feedback_activities",
-                column: "actor_user_id");
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_feedback_activities_actor_user_id' AND object_id = OBJECT_ID(N'feedback_activities'))
+                    EXEC(N'CREATE INDEX [IX_feedback_activities_actor_user_id] ON [feedback_activities] ([actor_user_id])');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_feedback_activities_feedback_id_created_at",
-                table: "feedback_activities",
-                columns: new[] { "feedback_id", "created_at" });
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_feedback_activities_feedback_id_created_at' AND object_id = OBJECT_ID(N'feedback_activities'))
+                    EXEC(N'CREATE INDEX [IX_feedback_activities_feedback_id_created_at] ON [feedback_activities] ([feedback_id], [created_at])');
+                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "feedback_activities");
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'[feedback_activities]', N'U') IS NOT NULL
+                    EXEC(N'DROP TABLE [feedback_activities]');
 
-            migrationBuilder.DropIndex(
-                name: "IX_Feedbacks_status_created_at",
-                table: "Feedbacks");
+                IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Feedbacks_status_created_at' AND object_id = OBJECT_ID(N'Feedbacks'))
+                    EXEC(N'DROP INDEX [IX_Feedbacks_status_created_at] ON [Feedbacks]');
 
-            migrationBuilder.DropColumn(
-                name: "source_page",
-                table: "Feedbacks");
+                IF COL_LENGTH(N'Feedbacks', N'source_page') IS NOT NULL
+                    EXEC(N'ALTER TABLE [Feedbacks] DROP COLUMN [source_page]');
+                """);
         }
     }
 }

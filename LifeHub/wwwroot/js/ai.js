@@ -75,7 +75,7 @@
             return;
         }
 
-        if (e.target.closest("[data-close]") || e.target.classList.contains("ai-modal")) {
+        if (e.target.closest("[data-close]") || e.target.classList.contains("ai-modal") || e.target.classList.contains("ai-modal-backdrop")) {
             closeAllModals();
         }
     });
@@ -142,7 +142,7 @@
 
     page.querySelectorAll("[data-prompt]").forEach(function (btn) {
         btn.addEventListener("click", function () {
-            if (!msgInput) return;
+            if (!msgInput || msgInput.disabled) return;
             msgInput.value = btn.getAttribute("data-prompt") || "";
             if (clientError) clientError.hidden = true;
             autoResizeTextarea(msgInput);
@@ -253,6 +253,10 @@
                     return;
                 }
 
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+
                 // Validation server trả lại trực tiếp trang form thay vì redirect.
                 return response.text().then(function (html) {
                     document.open();
@@ -261,6 +265,7 @@
                 });
             }).catch(function () {
                 if (thinkingTimer) clearInterval(thinkingTimer);
+                thinking.element.remove();
                 if (pendingMessage) pendingMessage.remove();
                 msgInput.disabled = false;
                 msgInput.value = val;
@@ -309,6 +314,10 @@
                 return;
             }
 
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+
             return response.text().then(function (html) {
                 document.open();
                 document.write(html);
@@ -329,10 +338,17 @@
         });
     }
 
-    // 6. Kiểm tra hợp lệ tiếng Việt cho form trong Modal
+    // 6. Kiểm tra hợp lệ tiếng Việt cho form trong Modal qua helper dùng chung
+    if (window.LifeHub && typeof window.LifeHub.markRequiredLabels === "function") {
+        window.LifeHub.markRequiredLabels(page);
+    }
     var renameForm = page.querySelector('[data-validate="rename-conv"]');
     if (renameForm) {
         renameForm.addEventListener("submit", function (e) {
+            if (window.LifeHub && typeof window.LifeHub.validateForm === "function" && !window.LifeHub.validateForm(renameForm)) {
+                e.preventDefault();
+                return;
+            }
             var titleEl = renameForm.querySelector('input[name="Title"]');
             var errEl = renameForm.querySelector("[data-form-error]");
             var val = titleEl ? titleEl.value.trim() : "";

@@ -15,7 +15,10 @@ namespace LifeHub.BusinessLogicLayer.AI
             _configuration = configuration;
         }
 
-        public async Task<string> GenerateReplyAsync(string prompt)
+        public Task<string> GenerateReplyAsync(string prompt) =>
+            GenerateReplyAsync(new[] { new AiChatPromptMessage("user", prompt) });
+
+        public async Task<string> GenerateReplyAsync(IReadOnlyList<AiChatPromptMessage> messages)
         {
             var model = _configuration["Ollama:Model"] ?? "qwen3.5:4b";
 
@@ -24,10 +27,7 @@ namespace LifeHub.BusinessLogicLayer.AI
                 new
                 {
                     model,
-                    messages = new[]
-                    {
-                new { role = "user", content = prompt }
-                    },
+                    messages = messages.Select(m => new { role = m.Role, content = m.Content }).ToArray(),
                     stream = false
                 });
 

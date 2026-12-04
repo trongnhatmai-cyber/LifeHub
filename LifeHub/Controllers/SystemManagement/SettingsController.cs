@@ -312,6 +312,7 @@ namespace LifeHub.Controllers
             SharedItemRow Row(SharedItem x, int personId) => new()
             {
                 Id = x.Id,
+                ItemId = x.ItemId,
                 ItemType = x.ItemType,
                 ItemTitle = (x.ItemType == "document" ? docTitles.GetValueOrDefault(x.ItemId) : noteTitles.GetValueOrDefault(x.ItemId)) ?? "(đã xóa)",
                 PersonName = people.TryGetValue(personId, out var p) ? p.FullName : "Người dùng",

@@ -1,0 +1,69 @@
+@* =====================================================================
+   MODAL GHI CHÚ THỐNG NHẤT (Dùng cho Knowledge/Index, Knowledge/Notes, Knowledge/Editor)
+   Chuẩn phân hệ Work: 1 hộp thoại duy nhất #noteModal với 2 chế độ bên trong:
+     - detail : Xem nhanh ghi chú (kèm nút Mở trình soạn thảo để chỉnh sửa, và nút Xóa)
+     - delete : Xác nhận xóa ghi chú (DeleteNote)
+   ===================================================================== *@
+<div class="know-modal" id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle" hidden>
+    <div class="know-modal-backdrop" data-close></div>
+
+    <div class="know-modal-box">
+        <header class="know-modal-head">
+            <div>
+                <span class="know-label">KNOWLEDGE · NOTE</span>
+                <h2 id="noteModalTitle" data-modal-title>Chi tiết ghi chú</h2>
+            </div>
+            <button type="button" class="know-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ---------- CHẾ ĐỘ 1: XEM CHI TIẾT GHI CHÚ ---------- *@
+        <section data-know-section="detail" hidden>
+            <div class="detail-banner">
+                <strong data-text="name">—</strong>
+                <span class="summary-badge" data-text="pinlabel">—</span>
+            </div>
+
+            <div class="know-detail-information">
+                <div class="know-detail-field">
+                    <span>Danh mục</span>
+                    <strong data-text="categorylabel">—</strong>
+                </div>
+                <div class="know-detail-field">
+                    <span>Cập nhật lần cuối</span>
+                    <strong data-text="updatedlabel">—</strong>
+                </div>
+                <div class="know-detail-field full">
+                    <span>Thẻ gắn (Tags)</span>
+                    <strong data-text="tagslabel">—</strong>
+                </div>
+                <div class="know-detail-field full">
+                    <span>Tóm tắt nội dung</span>
+                    <strong data-text="excerpt">—</strong>
+                </div>
+            </div>
+
+            <footer class="know-modal-foot">
+                <button type="button" class="know-btn danger-outline" data-delete-detail data-if-deletable>Xóa</button>
+                <button type="button" class="know-btn" data-close>Đóng</button>
+                <a class="know-btn primary" data-editor-link href="#">Mở trình soạn thảo</a>
+            </footer>
+        </section>
+
+        @* ---------- CHẾ ĐỘ 2: XÁC NHẬN XÓA GHI CHÚ ---------- *@
+        <section data-know-section="delete" hidden>
+            <div class="know-delete-content">
+                <span class="know-delete-icon">!</span>
+                <h3>Xóa ghi chú?</h3>
+                <p>Bạn có chắc chắn muốn xóa ghi chú <strong data-text="name">—</strong>?</p>
+                <p>Thao tác này không thể hoàn tác.</p>
+            </div>
+            <form asp-controller="Knowledge" asp-action="DeleteNote" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="know-modal-foot">
+                    <button type="button" class="know-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="know-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

@@ -46,12 +46,34 @@
             <button type="submit" class="habit-btn">Tìm</button>
         </form>
 
-        <p class="habit-count">Hiển thị @Model.Items.Count / @Model.TotalCount thói quen</p>
+        <div class="habit-list-head">
+            <p class="habit-count" style="margin:0">Hiển thị @Model.Items.Count / @Model.TotalCount thói quen (nhấp vào thẻ để xem chi tiết)</p>
+            <div class="view-toggle" data-target="#habitListGrid" role="group" aria-label="Kiểu hiển thị">
+                <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+                <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+            </div>
+        </div>
 
-        <div class="habit-list">
+        <div class="habit-list" id="habitListGrid">
             @foreach (var h in Model.Items)
             {
-                <article class="habit-item @(h.Active ? "" : "is-paused")" style="--habit-color:@h.Color">
+                <article class="habit-item is-clickable-card @(h.Active ? "" : "is-paused")"
+                         style="--habit-color:@h.Color"
+                         role="button"
+                         tabindex="0"
+                         aria-label="Xem chi tiết thói quen @h.Title"
+                         data-open="habitModal" data-mode="detail" data-editable="true"
+                         data-id="@h.Id" data-name="@h.Title" data-habittitle="@h.Title"
+                         data-frequency="@h.Frequency" data-targetperperiod="@h.TargetPerPeriod"
+                         data-targetlabel="@h.TargetLabel"
+                         data-remindertime="@h.ReminderTime"
+                         data-reminderlabel="@(string.IsNullOrEmpty(h.ReminderTime) ? "Không đặt" : h.ReminderTime)"
+                         data-colorcode="@h.Color" data-color="@h.Color"
+                         data-goalid="@h.GoalId" data-goaltitle="@(string.IsNullOrEmpty(h.GoalTitle) ? "Không liên kết" : h.GoalTitle)"
+                         data-active="@(h.Active ? "true" : "false")"
+                         data-statuslabel="@h.StatusLabel"
+                         data-streaklabel="@h.CurrentStreak ngày (kỷ lục @h.LongestStreak ngày)"
+                         data-periodlabel="@h.PeriodDone/@h.TargetPerPeriod lần trong @h.PeriodUnit">
                     <div class="habit-item-top">
                         <div class="habit-tags">
                             <span class="habit-tag">@h.TargetLabel</span>
@@ -67,20 +89,6 @@
                         <div class="habit-stat"><strong>@h.LongestStreak</strong><span>Dài nhất</span></div>
                         <div class="habit-stat"><strong>@h.PeriodDone/@h.TargetPerPeriod</strong><span>Trong @h.PeriodUnit</span></div>
                     </div>
-
-                    <div class="card-actions">
-                        <button type="button" class="row-btn" data-open="habitModal" data-mode="edit" data-title="Chỉnh sửa thói quen"
-                                data-id="@h.Id" data-habittitle="@h.Title" data-frequency="@h.Frequency" data-targetperperiod="@h.TargetPerPeriod"
-                                data-remindertime="@h.ReminderTime" data-colorcode="@h.Color" data-goalid="@h.GoalId" data-active="@(h.Active ? "true" : "false")">Sửa</button>
-                        <form asp-controller="Habit" asp-action="SetHabitActive" method="post">
-                            <input type="hidden" name="Id" value="@h.Id" />
-                            <input type="hidden" name="Active" value="@(h.Active ? "false" : "true")" />
-                            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
-                            <button type="submit" class="row-btn">@(h.Active ? "Tạm dừng" : "Bật lại")</button>
-                        </form>
-                        <a class="row-btn" asp-action="HabitStatistics" title="Xem lịch sử và thống kê">Lịch sử</a>
-                        <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-id="@h.Id" data-name="@h.Title">Xóa</button>
-                    </div>
                 </article>
             }
         </div>
@@ -94,7 +102,7 @@
         }
     </section>
 
-    <partial name="_HabitModals" model="Model.Goals" />
+    <partial name="_HabitModal" model="Model.Goals" />
 </div>
 
 @section Scripts {

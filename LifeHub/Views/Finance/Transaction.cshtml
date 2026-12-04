@@ -14,7 +14,6 @@
 }
 
 <div class="finance-page" data-module="transactions">
-    <partial name="~/Views/Finance/_FinanceFlash.cshtml" />
 
     <header class="finance-heading">
         <div>
@@ -130,35 +129,38 @@
                 </thead>
                 <tbody>
                     @foreach (var row in Model.Rows)
-                    {
-                        <tr>
-                            <td>
-                                <strong>@row.Name</strong>
-                                <span class="row-sub">Mã giao dịch #@row.Id</span>
-                            </td>
-                            <td><span class="dot" style="background:@(row.CategoryColor ?? "#e98ba5")"></span>@row.CategoryName</td>
-                            <td>@row.WalletName</td>
-                            <td class="muted">@FinanceFormat.Date(row.Date.ToDateTime(TimeOnly.MinValue))</td>
-                            <td class="right">
-                                <strong class="@(row.IsIncome ? "text-income" : row.IsTransfer ? "" : "text-expense")">@row.AmountLabel</strong>
-                            </td>
-                            <td class="right">
-                                <div class="row-actions">
-                                    @if (!row.IsTransfer)
-                                    {
-                                        <button type="button" class="row-btn" data-open="transactionEditModal" data-mode="edit"
-                                                data-action="@Url.Action("Edit", "Transaction")" data-title="Chỉnh sửa giao dịch"
-                                                data-id="@row.Id" data-name="@row.Name" data-type="@(row.IsIncome ? "income" : "expense")"
+                        {
+                            var typeLabel = row.IsIncome ? "Thu nhập" : row.IsTransfer ? "Chuyển tiền" : "Chi tiêu";
+                            <tr>
+                                <td>
+                                    <strong>@row.Name</strong>
+                                    <span class="row-sub">Mã giao dịch #@row.Id</span>
+                                </td>
+                                <td><span class="dot" style="background:@(row.CategoryColor ?? "#e98ba5")"></span>@row.CategoryName</td>
+                                <td>@row.WalletName</td>
+                                <td class="muted">@FinanceFormat.Date(row.Date.ToDateTime(TimeOnly.MinValue))</td>
+                                <td class="right">
+                                    <strong class="@(row.IsIncome ? "text-income" : row.IsTransfer ? "" : "text-expense")">@row.AmountLabel</strong>
+                                </td>
+                                <td class="right">
+                                    <div class="row-actions">
+                                        <button type="button" class="row-btn" data-open="transactionModal" data-mode="detail"
+                                                data-id="@row.Id" data-name="@row.Name"
+                                                data-typelabel="@typeLabel" data-amountlabel="@row.AmountLabel"
+                                                data-datelabel="@FinanceFormat.Date(row.Date.ToDateTime(TimeOnly.MinValue))"
+                                                data-categoryname="@row.CategoryName" data-walletname="@row.WalletName"
+                                                data-type="@(row.IsIncome ? "income" : "expense")"
                                                 data-categoryid="@row.CategoryId" data-walletid="@row.WalletId"
-                                                data-amount="@FinanceFormat.Plain(row.Amount)" data-date="@row.Date.ToString("yyyy-MM-dd")">Sửa</button>
-                                    }
-                                    <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete"
-                                            data-action="@Url.Action("Delete", "Transaction")" data-id="@row.Id" data-name="@row.Name"
-                                            data-note="Số dư ví (và mục tiêu tiết kiệm nếu có) sẽ được cân đối lại.">Xóa</button>
-                                </div>
-                            </td>
-                        </tr>
-                    }
+                                                data-amount="@FinanceFormat.Plain(row.Amount)" data-date="@row.Date.ToString("yyyy-MM-dd")"
+                                                data-editable="@(row.IsTransfer ? "false" : "true")" data-deletable="true"
+                                                data-readonly="false" data-transfer="@(row.IsTransfer ? "true" : "false")"
+                                                data-editaction="@Url.Action("Edit", "Transaction")"
+                                                data-deleteaction="@Url.Action("Delete", "Transaction")"
+                                                data-note="Số dư ví (và mục tiêu tiết kiệm nếu có) sẽ được cân đối lại.">Chi tiết</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                 </tbody>
             </table>
         </div>
@@ -172,8 +174,7 @@
         }
     </section>
 
-    <partial name="~/Views/Finance/_TransactionModals.cshtml" model='"list"' />
-    <partial name="~/Views/Finance/_FinanceDeleteModal.cshtml" />
+    <partial name="~/Views/Finance/_TransactionModal.cshtml" model='"list"' />
 </div>
 
 @section Scripts {

@@ -455,6 +455,161 @@ public sealed class HabitService
         return result;
     }
 
+    // =====================================================================
+    // THAO TÁC CRUD VÀ CHECK-IN THÓI QUEN (SQL)
+    // =====================================================================
+    public async Task<string?> SaveHabitAsync(
+        int userId,
+        int? id,
+        string? title,
+        string? frequency,
+        int targetPerPeriod,
+        TimeOnly? reminderTime,
+        string? colorCode,
+        int? goalId,
+        bool active)
+    {
+        var trimmed = title?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return "Vui lòng nhập tên thói quen.";
+        if (trimmed.Length > 150)
+            return "Tên thói quen không được vượt quá 150 ký tự.";
+
+        var freq = HabitFrequency.Normalize(frequency);
+        if (targetPerPeriod is < 1 or > 31)
+            return "Mục tiêu mỗi kỳ phải nằm trong khoảng 1 đến 31.";
+
+        if (goalId.HasValue && !await _context.Goals.AnyAsync(g => g.Id == goalId.Value && g.UserId == userId))
+            return "Mục tiêu liên kết không hợp lệ.";
+
+        var safeColor = SafeColor(colorCode);
+
+        if (!id.HasValue || id.Value <= 0)
+        {
+            _context.Habits.Add(new Habit
+            {
+                UserId = userId,
+                Title = trimmed,
+                Frequency = freq,
+                TargetPerPeriod = targetPerPeriod,
+                ReminderTime = reminderTime,
+                ColorCode = safeColor,
+                GoalId = goalId,
+                Active = active,
+                CurrentStreak = 0,
+                LongestStreak = 0,
+                CreatedAt = DateTime.UtcNow
+            });
+            await _context.SaveChangesAsync();
+            return null;
+        }
+
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == id.Value && h.UserId == userId);
+        if (habit == null) return "Không tìm thấy thói quen cần chỉnh sửa.";
+
+        habit.Title = trimmed;
+        habit.Frequency = freq;
+        habit.TargetPerPeriod = targetPerPeriod;
+        habit.ReminderTime = reminderTime;
+        habit.ColorCode = safeColor;
+        habit.GoalId = goalId;
+        habit.Active = active;
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> DeleteHabitAsync(int userId, int habitId)
+    {
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
+        if (habit == null) return "Không tìm thấy thói quen cần xóa.";
+
+        var logs = await _context.HabitLogs.Where(l => l.HabitId == habitId).ToListAsync();
+        if (logs.Count > 0) _context.HabitLogs.RemoveRange(logs);
+
+        _context.Habits.Remove(habit);
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<(bool Ok, bool Active, string? Error)> ToggleActiveAsync(int userId, int habitId)
+    {
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
+        if (habit == null) return (false, false, "Không tìm thấy thói quen.");
+
+        habit.Active = !habit.Active;
+        await _context.SaveChangesAsync();
+        return (true, habit.Active, null);
+    }
+
+    public async Task<string?> CheckInAsync(int userId, int habitId, DateOnly checkDate, bool isCompleted)
+    {
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
+        if (habit == null) return "Không tìm thấy thói quen để check-in.";
+
+        var log = await _context.HabitLogs.FirstOrDefaultAsync(l => l.HabitId == habitId && l.CheckDate == checkDate);
+        if (isCompleted)
+        {
+            if (log == null)
+            {
+                _context.HabitLogs.Add(new HabitLog
+                {
+                    HabitId = habitId,
+                    CheckDate = checkDate,
+                    IsCompleted = true,
+                    CountValue = 1
+                });
+            }
+            else
+            {
+                log.IsCompleted = true;
+                log.CountValue = Math.Max(1, log.CountValue);
+            }
+        }
+        else if (log != null)
+        {
+            log.IsCompleted = false;
+        }
+
+        await _context.SaveChangesAsync();
+        await RecalculateStreakAsync(habit);
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task<string?> SaveCheckinNoteAsync(int userId, int habitId, DateOnly checkDate, int countValue, string? note)
+    {
+        var habit = await _context.Habits.FirstOrDefaultAsync(h => h.Id == habitId && h.UserId == userId);
+        if (habit == null) return "Không tìm thấy thói quen.";
+
+        var count = Math.Clamp(countValue, 1, 1000);
+        var cleanNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (cleanNote != null && cleanNote.Length > 200) cleanNote = cleanNote[..200];
+
+        var log = await _context.HabitLogs.FirstOrDefaultAsync(l => l.HabitId == habitId && l.CheckDate == checkDate);
+        if (log == null)
+        {
+            _context.HabitLogs.Add(new HabitLog
+            {
+                HabitId = habitId,
+                CheckDate = checkDate,
+                IsCompleted = true,
+                CountValue = count,
+                Note = cleanNote
+            });
+        }
+        else
+        {
+            log.IsCompleted = true;
+            log.CountValue = count;
+            log.Note = cleanNote;
+        }
+
+        await _context.SaveChangesAsync();
+        await RecalculateStreakAsync(habit);
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
     private static string SafeColor(string? color) =>
         color != null && Regex.IsMatch(color, "^#[0-9a-fA-F]{6}$") ? color : "#4f46e5";
 }

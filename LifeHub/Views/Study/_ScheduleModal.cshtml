@@ -1,0 +1,87 @@
+@model List<LifeHub.Models.ViewModels.StudyManagement.StudyCourseItem>
+@* =====================================================================
+   MODAL THỜI KHÓA BIỂU (Dùng riêng cho menu con Thời khóa biểu - Study/Schedule.cshtml)
+   Chuẩn phân hệ Work: gồm form Thêm / Chỉnh sửa buổi học và xác nhận Xóa.
+   ===================================================================== *@
+<div class="study-modal" id="slotModal" role="dialog" aria-modal="true" aria-labelledby="slotModalTitle" hidden>
+    <div class="study-modal-backdrop" data-close></div>
+
+    <div class="study-modal-box">
+        <header class="study-modal-head">
+            <div>
+                <span class="study-label">STUDY MANAGEMENT · SCHEDULE</span>
+                <h2 id="slotModalTitle" data-modal-title>Thêm buổi học</h2>
+            </div>
+            <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* Chế độ Form: Thêm hoặc Sửa buổi học *@
+        <section data-study-section="form">
+            <form asp-controller="Study" asp-action="CreateScheduleSlot" method="post" data-validate="slot" novalidate>
+                <input type="hidden" name="Id" disabled />
+
+                <div class="study-form-grid">
+                    <div class="field full">
+                        <label for="sCourse">Môn học <span class="required">*</span></label>
+                        <select id="sCourse" name="CourseId" required>
+                            <option value="" disabled selected>Chọn môn học</option>
+                            @foreach (var c in Model)
+                            {
+                                <option value="@c.Id">@c.Code - @c.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="sDay">Thứ <span class="required">*</span></label>
+                        <select id="sDay" name="Day" required>
+                            <option value="1">Thứ Hai</option>
+                            <option value="2">Thứ Ba</option>
+                            <option value="3">Thứ Tư</option>
+                            <option value="4">Thứ Năm</option>
+                            <option value="5">Thứ Sáu</option>
+                            <option value="6">Thứ Bảy</option>
+                            <option value="0">Chủ nhật</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="sRoom">Phòng học</label>
+                        <input id="sRoom" name="Room" placeholder="VD: B2-204 hoặc link Zoom" />
+                    </div>
+                    <div class="field">
+                        <label for="sStart">Giờ bắt đầu <span class="required">*</span></label>
+                        <input id="sStart" name="Start" type="time" value="07:00" required data-time-start />
+                    </div>
+                    <div class="field">
+                        <label for="sEnd">Giờ kết thúc <span class="required">*</span></label>
+                        <input id="sEnd" name="End" type="time" value="09:00" required data-time-end />
+                    </div>
+                </div>
+
+                <p class="form-error" role="alert" hidden></p>
+
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn primary">Lưu buổi học</button>
+                </footer>
+            </form>
+        </section>
+
+        @* Chế độ Xóa: Xác nhận xóa buổi học *@
+        <section data-study-section="delete" hidden>
+            <div class="study-delete-content">
+                <span class="study-delete-icon">!</span>
+                <h3>Xóa buổi học?</h3>
+                <p>Bạn có chắc chắn muốn xóa <strong data-text="name"></strong>?</p>
+                <p>Buổi học sẽ bị gỡ khỏi thời khóa biểu tuần hiện tại.</p>
+            </div>
+
+            <form asp-controller="Study" asp-action="DeleteScheduleSlot" method="post">
+                <input type="hidden" name="Id" />
+                <footer class="study-modal-foot">
+                    <button type="button" class="study-btn" data-close>Hủy</button>
+                    <button type="submit" class="study-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+</div>

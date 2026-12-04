@@ -244,8 +244,8 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         public string Description { get; set; } = "";
         public DateOnly StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
-        public string FrequencyLabel { get; set; } = "Hằng ngày";
         public string Frequency { get; set; } = "daily";
+        public string FrequencyLabel { get; set; } = "Hằng ngày";
         public bool IsActive { get; set; } = true;
         public List<LifePlanActivity> Activities { get; set; } = new();
         public List<LifePlanHistoryDay> History { get; set; } = new();
@@ -292,10 +292,36 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
 
         public LifeSleepStats Sleep { get; set; } = new();
         public LifeActivityStats Activity { get; set; } = new();
+        public LifeHealthMetrics Metrics { get; set; } = new();
 
         /// <summary>Bản ghi vận động thực tế (khác với hoạt động được lên kế hoạch).</summary>
         public List<LifeActivityItem> Recent { get; set; } = new();
         public List<LifePlanOption> PlanOptions { get; set; } = new();
+    }
+
+    public class LifeHealthMetrics
+    {
+        public int? WaterMl { get; set; }
+        public decimal? WeightKg { get; set; }
+        public int? MoodRate { get; set; }
+        public decimal? LatestWeightKg { get; set; }
+        public DateOnly? LatestWeightDate { get; set; }
+        public int AverageWater7d { get; set; }
+        public double? AverageMood7d { get; set; }
+
+        public string WaterLabel => WaterMl.HasValue ? $"{WaterMl.Value:N0} ml" : "Chưa ghi";
+        public string WeightLabel => WeightKg.HasValue ? $"{WeightKg.Value:0.0} kg"
+            : LatestWeightKg.HasValue ? $"{LatestWeightKg.Value:0.0} kg" : "Chưa ghi";
+        public string WeightNote => WeightKg.HasValue ? "Đã đo trong ngày"
+            : LatestWeightDate.HasValue ? $"Gần nhất: {LatestWeightDate.Value:dd/MM}" : "Chưa có dữ liệu";
+        public string MoodLabel => MoodRate.HasValue ? $"{MoodRate.Value}/5 · " + (MoodRate.Value switch
+        {
+            5 => "Rất tốt",
+            4 => "Tốt",
+            3 => "Bình thường",
+            2 => "Hơi mệt",
+            _ => "Căng thẳng"
+        }) : "Chưa ghi";
     }
 
 }

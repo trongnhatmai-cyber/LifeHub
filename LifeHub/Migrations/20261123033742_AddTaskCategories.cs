@@ -10,72 +10,50 @@ namespace LifeHub.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<int>(
-                name: "category_id",
-                table: "tasks",
-                type: "int",
-                nullable: true);
+            // Kiểm tra an toàn vì Database/Lifehub.sql có thể đã tạo sẵn task_categories và tasks.category_id.
+            migrationBuilder.Sql("""
+                IF COL_LENGTH(N'tasks', N'category_id') IS NULL
+                    EXEC(N'ALTER TABLE [tasks] ADD [category_id] int NULL');
 
-            migrationBuilder.CreateTable(
-                name: "task_categories",
-                columns: table => new
-                {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    user_id = table.Column<int>(type: "int", nullable: false),
-                    name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    color = table.Column<string>(type: "varchar(15)", unicode: false, maxLength: 15, nullable: false),
-                    icon = table.Column<string>(type: "varchar(30)", unicode: false, maxLength: 30, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_task_categories", x => x.id);
-                    table.ForeignKey(
-                        name: "FK_task_categories_users_user_id",
-                        column: x => x.user_id,
-                        principalTable: "users",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                IF OBJECT_ID(N'[task_categories]', N'U') IS NULL
+                    EXEC(N'CREATE TABLE [task_categories] (
+                        [id] int NOT NULL IDENTITY(1,1),
+                        [user_id] int NOT NULL,
+                        [name] nvarchar(100) NOT NULL,
+                        [description] nvarchar(500) NULL,
+                        [color] varchar(15) NOT NULL,
+                        [icon] varchar(30) NOT NULL,
+                        CONSTRAINT [PK_task_categories] PRIMARY KEY ([id]),
+                        CONSTRAINT [FK_task_categories_users_user_id] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION
+                    )');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_tasks_category_id",
-                table: "tasks",
-                column: "category_id");
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_tasks_category_id' AND object_id = OBJECT_ID(N'tasks'))
+                    EXEC(N'CREATE INDEX [IX_tasks_category_id] ON [tasks] ([category_id])');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_task_categories_user_id_name",
-                table: "task_categories",
-                columns: new[] { "user_id", "name" },
-                unique: true);
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_task_categories_user_id_name' AND object_id = OBJECT_ID(N'task_categories'))
+                    EXEC(N'CREATE UNIQUE INDEX [IX_task_categories_user_id_name] ON [task_categories] ([user_id], [name])');
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_tasks_task_categories_category_id",
-                table: "tasks",
-                column: "category_id",
-                principalTable: "task_categories",
-                principalColumn: "id",
-                onDelete: ReferentialAction.Restrict);
+                IF OBJECT_ID(N'[FK_tasks_task_categories_category_id]', N'F') IS NULL
+                    EXEC(N'ALTER TABLE [tasks] ADD CONSTRAINT [FK_tasks_task_categories_category_id] FOREIGN KEY ([category_id]) REFERENCES [task_categories] ([id]) ON DELETE NO ACTION');
+                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_tasks_task_categories_category_id",
-                table: "tasks");
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'[FK_tasks_task_categories_category_id]', N'F') IS NOT NULL
+                    EXEC(N'ALTER TABLE [tasks] DROP CONSTRAINT [FK_tasks_task_categories_category_id]');
 
-            migrationBuilder.DropTable(
-                name: "task_categories");
+                IF OBJECT_ID(N'[task_categories]', N'U') IS NOT NULL
+                    EXEC(N'DROP TABLE [task_categories]');
 
-            migrationBuilder.DropIndex(
-                name: "IX_tasks_category_id",
-                table: "tasks");
+                IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_tasks_category_id' AND object_id = OBJECT_ID(N'tasks'))
+                    EXEC(N'DROP INDEX [IX_tasks_category_id] ON [tasks]');
 
-            migrationBuilder.DropColumn(
-                name: "category_id",
-                table: "tasks");
+                IF COL_LENGTH(N'tasks', N'category_id') IS NOT NULL
+                    EXEC(N'ALTER TABLE [tasks] DROP COLUMN [category_id]');
+                """);
         }
     }
 }

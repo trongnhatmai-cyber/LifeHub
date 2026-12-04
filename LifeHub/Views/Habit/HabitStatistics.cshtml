@@ -79,6 +79,15 @@
                 <div>
                     <div class="habit-row-side-top"><span>Tỷ lệ</span><strong>@r.Rate%</strong></div>
                     <div class="bar @(r.Rate >= 80 ? "done" : "")"><i style="width:@r.Rate%"></i></div>
+                    <div style="margin-top:6px;text-align:right">
+                        <button type="button" class="row-btn" data-open="habitAnalyticsModal" data-mode="detail"
+                                data-title="@r.Title" data-badge="THỐNG KÊ @Model.Range NGÀY" data-color="@r.Color"
+                                data-freqlabel="@r.FrequencyLabel"
+                                data-completionlabel="@r.Done / @r.Expected.ToString("0.#") lần (@r.Rate%)"
+                                data-currentstreak="@r.CurrentStreak ngày"
+                                data-longeststreak="@r.LongestStreak ngày"
+                                data-note="Tỷ lệ hoàn thành và streak được tổng hợp tự động trong @Model.Range ngày gần nhất.">Chi tiết</button>
+                    </div>
                 </div>
             </div>
         }
@@ -107,6 +116,8 @@
             @if (!Model.Missed.Any()) { <div class="habit-empty">Không có ngày nào chưa check-in. Làm tốt lắm!</div> }
         </section>
     </div>
+
+    <partial name="_HabitAnalyticsModal" />
 </div>
 
 @section Scripts {

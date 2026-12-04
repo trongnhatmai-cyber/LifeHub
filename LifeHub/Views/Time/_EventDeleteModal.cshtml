@@ -1,4 +1,4 @@
-@* Xác nhận xóa sự kiện (mô phỏng cho đến khi có Back-end). Nút mở truyền data-evtitle. *@
+@* Xác nhận xóa sự kiện. Nút mở truyền data-id và data-evtitle. *@
 <div class="time-modal" id="eventDeleteModal" role="dialog" aria-modal="true" aria-labelledby="eventDeleteTitle" hidden>
     <div class="time-modal-box">
         <div class="time-modal-head">
@@ -6,7 +6,8 @@
             <button type="button" class="time-modal-close" data-close aria-label="Đóng">&times;</button>
         </div>
         <p class="time-note">Bạn có chắc muốn xóa sự kiện <strong data-text="evtitle"></strong>? Hành động này không thể hoàn tác.</p>
-        <form data-simulate>
+        <form asp-controller="Time" asp-action="DeleteEvent" method="post">
+            <input type="hidden" name="Id" />
             <div class="time-modal-foot">
                 <button type="button" class="time-btn" data-close>Hủy</button>
                 <button type="submit" class="time-btn danger">Xóa sự kiện</button>

@@ -1,4 +1,5 @@
 @model LifeHub.Models.ViewModels.LifestyleManagement.LifePlanPageViewModel
+@using System.Text.Json
 @using LifeHub.Models.ViewModels.LifestyleManagement
 @{
     Layout = "_Layout";
@@ -6,6 +7,18 @@
     ViewData["ActivePage"] = "LifestylePlan";
     var sel = Model.Selected;
     var todayKey = DateTime.Today.ToString("yyyy-MM-dd");
+    var weekEndKey = DateTime.Today.AddDays(6).ToString("yyyy-MM-dd");
+    var selActivitiesJson = sel == null
+        ? "[]"
+        : JsonSerializer.Serialize(sel.Activities.OrderBy(a => a.Time).Select(a => new
+        {
+            id = a.Id,
+            name = a.Name,
+            time = a.Time.ToString("HH:mm"),
+            durationMin = a.DurationMin,
+            reminderMin = a.ReminderMin,
+            days = a.Days.Select(d => (int)d).ToArray()
+        }));
 }
 @section Styles {
     <link rel="stylesheet" href="~/css/lifestyle.css" asp-append-version="true" />
@@ -18,10 +31,10 @@
         <div>
             <span class="life-label">KẾ HOẠCH SINH HOẠT</span>
             <h1>Kế hoạch sinh hoạt</h1>
-            <p>Tạo lịch sinh hoạt lặp lại, theo dõi tiến độ và thêm hoạt động vào lịch cá nhân.</p>
+            <p>Thiết lập thời gian biểu lặp lại hằng ngày/tuần và theo dõi tỷ lệ thực hiện.</p>
         </div>
         <div class="heading-actions">
-            <button type="button" class="life-btn primary" data-open="planModal" data-mode="create" data-title="Tạo kế hoạch sinh hoạt">+ Tạo kế hoạch</button>
+            <button type="button" class="life-btn primary" data-open="planModal" data-mode="create" data-title="Tạo kế hoạch sinh hoạt" data-startdate="@todayKey">+ Tạo kế hoạch</button>
         </div>
     </header>
 
@@ -46,7 +59,12 @@
 
     @if (!Model.Plans.Any())
     {
-        <section class="life-card"><div class="life-empty">Bạn chưa có kế hoạch sinh hoạt. Bấm “+ Tạo kế hoạch” để bắt đầu.</div></section>
+        <section class="life-card">
+            <div class="life-empty">
+                Bạn chưa có kế hoạch sinh hoạt nào. Tạo kế hoạch đầu tiên để theo dõi thời gian biểu hằng ngày và áp dụng vào lịch cá nhân.<br />
+                <button type="button" class="life-btn primary" style="margin-top:12px" data-open="planModal" data-mode="create" data-title="Tạo kế hoạch sinh hoạt" data-startdate="@todayKey">+ Tạo kế hoạch</button>
+            </div>
+        </section>
     }
     else
     {
@@ -94,10 +112,11 @@
                     <h4 class="sub-title">Danh sách hoạt động</h4>
                     <div class="table-wrap">
                         <table class="life-table">
-                            <thead><tr><th>Giờ</th><th>Hoạt động</th><th>Thời lượng</th><th>Ngày thực hiện</th><th>Nhắc nhở</th><th>Tuần này</th></tr></thead>
+                            <thead><tr><th>Giờ</th><th>Hoạt động</th><th>Thời lượng</th><th>Ngày thực hiện</th><th>Nhắc nhở</th><th>Tuần này</th><th class="right">Hôm nay</th></tr></thead>
                             <tbody>
                                 @foreach (var a in sel.Activities.OrderBy(x => x.Time))
                                 {
+                                    var isScheduledToday = a.Days.Contains(DateTime.Today.DayOfWeek) && sel.IsActive;
                                     <tr>
                                         <td><strong>@a.TimeLabel</strong></td>
                                         <td>@a.Name</td>
@@ -105,6 +124,20 @@
                                         <td class="muted">@a.DaysLabel</td>
                                         <td class="muted">@a.ReminderLabel</td>
                                         <td>@a.WeekLabel</td>
+                                        <td class="right">
+                                            @if (isScheduledToday)
+                                            {
+                                                <form asp-controller="Lifestyle" asp-action="TogglePlanActivity" method="post" class="inline-form">
+                                                    <input type="hidden" name="planActivityId" value="@a.Id" />
+                                                    <input type="hidden" name="date" value="@todayKey" />
+                                                    <button type="submit" class="row-btn">@(a.State == "done" ? "✓ Đã xong" : "Hoàn thành")</button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <span class="muted">—</span>
+                                            }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -124,18 +157,17 @@
                     </div>
 
                     <div class="card-actions">
-                        <button type="button" class="life-btn primary" data-open="applyModal" data-planid="@sel.Id" data-name="@sel.Name" data-count="@sel.Activities.Count" data-fromdate="@todayKey" @(sel.IsActive ? "" : "disabled") title="@(sel.IsActive ? "Tạo các mục lịch từ kế hoạch" : "Tiếp tục kế hoạch trước khi áp dụng vào lịch")">Áp dụng vào lịch</button>
-                        <button type="button" class="life-btn" data-open="planModal" data-mode="edit" data-title="Sửa kế hoạch" data-id="@sel.Id" data-name="@sel.Name" data-description="@sel.Description" data-startdate="@sel.StartDate.ToString("yyyy-MM-dd")" data-enddate="@(sel.EndDate?.ToString("yyyy-MM-dd"))" data-frequency="@sel.Frequency" data-activities='@System.Text.Json.JsonSerializer.Serialize(sel.Activities.Select(a => new { a.Name, Time = a.TimeLabel, a.DurationMin, a.ReminderMin, Days = a.Days.Select(d => (int)d).ToArray() }))'>Sửa kế hoạch</button>
-                        <form asp-action="TogglePlan" method="post" class="inline-form"><input type="hidden" name="id" value="@sel.Id" /><button type="submit" class="life-btn">@(sel.IsActive ? "Tạm dừng" : "Tiếp tục")</button></form>
-                        <button type="button" class="life-btn danger" data-open="deleteModal" data-mode="delete" data-action="@Url.Action("DeletePlan", "Lifestyle")" data-id="@sel.Id" data-name="kế hoạch &quot;@sel.Name&quot;">Xóa kế hoạch</button>
+                        <button type="button" class="life-btn primary" data-open="applyModal" data-planid="@sel.Id" data-name="@sel.Name" data-count="@sel.Activities.Count" data-fromdate="@todayKey" data-todate="@weekEndKey" @(sel.IsActive ? "" : "disabled") title="@(sel.IsActive ? "Tạo các mục lịch từ kế hoạch" : "Tiếp tục kế hoạch trước khi áp dụng vào lịch")">Áp dụng vào lịch</button>
+                        <button type="button" class="life-btn" data-open="planModal" data-mode="edit" data-title="Sửa kế hoạch" data-id="@sel.Id" data-name="@sel.Name" data-description="@sel.Description" data-frequency="@sel.Frequency" data-startdate="@sel.StartDate.ToString("yyyy-MM-dd")" data-enddate="@(sel.EndDate?.ToString("yyyy-MM-dd"))" data-activities="@selActivitiesJson">Sửa kế hoạch</button>
+                        <form asp-controller="Lifestyle" asp-action="TogglePlan" method="post" class="inline-form"><input type="hidden" name="id" value="@sel.Id" /><button type="submit" class="life-btn">@(sel.IsActive ? "Tạm dừng" : "Tiếp tục")</button></form>
+                        <button type="button" class="life-btn danger-outline" data-open="planModal" data-mode="delete" data-title="Xóa kế hoạch" data-id="@sel.Id" data-name="@sel.Name">Xóa kế hoạch</button>
                     </div>
                 </section>
             }
         </div>
     }
 
-    <partial name="_LifePlanModals" />
-    @if (sel != null) { <partial name="_LifeDeleteModal" /> }
+    <partial name="_PlanModal" />
 </div>
 
 @section Scripts {

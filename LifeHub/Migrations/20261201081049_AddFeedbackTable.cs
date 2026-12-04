@@ -11,87 +11,56 @@ namespace LifeHub.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
-                name: "Feedbacks",
-                columns: table => new
-                {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    user_id = table.Column<int>(type: "int", nullable: false),
-                    type = table.Column<int>(type: "int", nullable: false),
-                    title = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    content = table.Column<string>(type: "nvarchar(max)", maxLength: 5000, nullable: false),
-                    status = table.Column<int>(type: "int", nullable: false),
-                    admin_reply = table.Column<string>(type: "nvarchar(max)", maxLength: 5000, nullable: true),
-                    handled_by_user_id = table.Column<int>(type: "int", nullable: true),
-                    created_at = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    updated_at = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    resolved_at = table.Column<DateTime>(type: "datetime2", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Feedbacks", x => x.id);
-                    table.ForeignKey(
-                        name: "FK_Feedbacks_users_handled_by_user_id",
-                        column: x => x.handled_by_user_id,
-                        principalTable: "users",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_Feedbacks_users_user_id",
-                        column: x => x.user_id,
-                        principalTable: "users",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'[Feedbacks]', N'U') IS NULL
+                    EXEC(N'CREATE TABLE [Feedbacks] (
+                        [id] int NOT NULL IDENTITY(1,1),
+                        [user_id] int NOT NULL,
+                        [type] int NOT NULL,
+                        [title] nvarchar(150) NOT NULL,
+                        [content] nvarchar(max) NOT NULL,
+                        [status] int NOT NULL,
+                        [admin_reply] nvarchar(max) NULL,
+                        [handled_by_user_id] int NULL,
+                        [created_at] datetime2 NOT NULL,
+                        [updated_at] datetime2 NULL,
+                        [resolved_at] datetime2 NULL,
+                        CONSTRAINT [PK_Feedbacks] PRIMARY KEY ([id]),
+                        CONSTRAINT [FK_Feedbacks_users_handled_by_user_id] FOREIGN KEY ([handled_by_user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION,
+                        CONSTRAINT [FK_Feedbacks_users_user_id] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION
+                    )');
 
-            migrationBuilder.CreateTable(
-                name: "google_drive_connections",
-                columns: table => new
-                {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    user_id = table.Column<int>(type: "int", nullable: false),
-                    encrypted_refresh_token = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: false),
-                    connected_at = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    updated_at = table.Column<DateTime>(type: "datetime2", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_google_drive_connections", x => x.id);
-                    table.ForeignKey(
-                        name: "FK_google_drive_connections_users_user_id",
-                        column: x => x.user_id,
-                        principalTable: "users",
-                        principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                IF OBJECT_ID(N'[google_drive_connections]', N'U') IS NULL
+                    EXEC(N'CREATE TABLE [google_drive_connections] (
+                        [id] int NOT NULL IDENTITY(1,1),
+                        [user_id] int NOT NULL,
+                        [encrypted_refresh_token] nvarchar(2048) NOT NULL,
+                        [connected_at] datetime2 NOT NULL,
+                        [updated_at] datetime2 NOT NULL,
+                        CONSTRAINT [PK_google_drive_connections] PRIMARY KEY ([id]),
+                        CONSTRAINT [FK_google_drive_connections_users_user_id] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION
+                    )');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Feedbacks_handled_by_user_id",
-                table: "Feedbacks",
-                column: "handled_by_user_id");
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Feedbacks_handled_by_user_id' AND object_id = OBJECT_ID(N'Feedbacks'))
+                    EXEC(N'CREATE INDEX [IX_Feedbacks_handled_by_user_id] ON [Feedbacks] ([handled_by_user_id])');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Feedbacks_user_id",
-                table: "Feedbacks",
-                column: "user_id");
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Feedbacks_user_id' AND object_id = OBJECT_ID(N'Feedbacks'))
+                    EXEC(N'CREATE INDEX [IX_Feedbacks_user_id] ON [Feedbacks] ([user_id])');
 
-            migrationBuilder.CreateIndex(
-                name: "IX_google_drive_connections_user_id",
-                table: "google_drive_connections",
-                column: "user_id",
-                unique: true);
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_google_drive_connections_user_id' AND object_id = OBJECT_ID(N'google_drive_connections'))
+                    EXEC(N'CREATE UNIQUE INDEX [IX_google_drive_connections_user_id] ON [google_drive_connections] ([user_id])');
+                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "Feedbacks");
-
-            migrationBuilder.DropTable(
-                name: "google_drive_connections");
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'[Feedbacks]', N'U') IS NOT NULL
+                    EXEC(N'DROP TABLE [Feedbacks]');
+                IF OBJECT_ID(N'[google_drive_connections]', N'U') IS NOT NULL
+                    EXEC(N'DROP TABLE [google_drive_connections]');
+                """);
         }
     }
 }

@@ -61,16 +61,16 @@ namespace LifeHub.Models.ViewModels.AdminManagement
         {
             new() { Name = "Dashboard", Items = { new() { Name = "Xem tổng quan quản trị" } } },
             new() { Name = "Users", Items = {
-                new() { Name = "Xem danh sách tài khoản", Soon = true },
-                new() { Name = "Khóa / mở khóa tài khoản", Soon = true } } },
+                new() { Name = "Xem danh sách tài khoản" },
+                new() { Name = "Khóa / mở khóa tài khoản" } } },
             new() { Name = "Feedback", Items = {
                 new() { Name = "Xem danh sách và chi tiết góp ý, báo lỗi" },
                 new() { Name = "Tiếp nhận, phản hồi, đóng góp ý" } } },
             new() { Name = "Roles", Items = {
                 new() { Name = "Xem vai trò và quyền" },
                 new() { Name = "Cấp / gỡ quyền Admin" } } },
-            new() { Name = "Logs", Items = { new() { Name = "Xem nhật ký hệ thống", Soon = true } } },
-            new() { Name = "Settings", Items = { new() { Name = "Thay đổi cấu hình hệ thống", Soon = true } } }
+            new() { Name = "Logs", Items = { new() { Name = "Xem nhật ký hệ thống" } } },
+            new() { Name = "Settings", Items = { new() { Name = "Thay đổi cấu hình hệ thống" } } }
         };
     }
 }

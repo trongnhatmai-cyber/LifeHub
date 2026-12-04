@@ -10,20 +10,19 @@ namespace LifeHub.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "color",
-                table: "savings_goals",
-                type: "varchar(15)",
-                unicode: false,
-                maxLength: 15,
-                nullable: true);
+            migrationBuilder.Sql("""
+                IF COL_LENGTH(N'savings_goals', N'color') IS NULL
+                    EXEC(N'ALTER TABLE [savings_goals] ADD [color] varchar(15) NULL');
+                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-
-            migrationBuilder.DropColumn(name: "color", table: "savings_goals");
+            migrationBuilder.Sql("""
+                IF COL_LENGTH(N'savings_goals', N'color') IS NOT NULL
+                    EXEC(N'ALTER TABLE [savings_goals] DROP COLUMN [color]');
+                """);
         }
     }
 }

@@ -27,7 +27,7 @@
     <form asp-controller="Settings" asp-action="UpdateProfile" method="post" class="settings-form" novalidate>
         <div class="settings-form-grid">
             <div class="field">
-                <label for="FullName">Họ và tên</label>
+                <label for="FullName">Họ và tên <span class="required">*</span></label>
                 <input id="FullName" name="FullName" type="text" value="@Model.FullName" maxlength="100" required autocomplete="name" />
             </div>
 

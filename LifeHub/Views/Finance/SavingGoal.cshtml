@@ -11,7 +11,6 @@
 }
 
 <div class="finance-page" data-module="saving-goals">
-    <partial name="~/Views/Finance/_FinanceFlash.cshtml" />
 
     <header class="finance-heading">
         <div>
@@ -45,18 +44,39 @@
     </section>
 
     <div class="section-heading goal-filter-heading">
-        <div><h3>Danh sách mục tiêu</h3><p>Mỗi mục tiêu có tiến độ và thời hạn riêng.</p></div>
-        <nav class="finance-chips" aria-label="Lọc mục tiêu">
-            <a class="finance-chip @(Model.Status == "active" ? "active" : "")" asp-action="Index" asp-route-status="active">Đang thực hiện</a>
-            <a class="finance-chip @(Model.Status == "achieved" ? "active" : "")" asp-action="Index" asp-route-status="achieved">Đã hoàn thành</a>
-            <a class="finance-chip @(Model.Status == "all" ? "active" : "")" asp-action="Index" asp-route-status="all">Tất cả</a>
-        </nav>
+        <div><h3>Danh sách mục tiêu</h3><p>Nhấp vào từng mục tiêu để xem chi tiết, nạp tiền, chỉnh sửa hoặc xóa.</p></div>
+        <div class="section-tools">
+            <nav class="finance-chips" aria-label="Lọc mục tiêu">
+                <a class="finance-chip @(Model.Status == "active" ? "active" : "")" asp-action="Index" asp-route-status="active">Đang thực hiện</a>
+                <a class="finance-chip @(Model.Status == "achieved" ? "active" : "")" asp-action="Index" asp-route-status="achieved">Đã hoàn thành</a>
+                <a class="finance-chip @(Model.Status == "all" ? "active" : "")" asp-action="Index" asp-route-status="all">Tất cả</a>
+            </nav>
+            <div class="view-toggle" data-target="#savingGoalGrid" role="group" aria-label="Kiểu hiển thị">
+                <button type="button" data-view="grid" aria-pressed="true">Lưới</button>
+                <button type="button" data-view="list" aria-pressed="false">Danh sách</button>
+            </div>
+        </div>
     </div>
 
-    <section class="goal-grid">
+    <section class="goal-grid" id="savingGoalGrid">
         @foreach (var goal in Model.Goals)
         {
-            <article class="goal-card" style="--goal-color:@goal.Color">
+            <article class="goal-card is-clickable-card"
+                     style="--goal-color:@goal.Color"
+                     role="button"
+                     tabindex="0"
+                     aria-label="Xem chi tiết mục tiêu @goal.Title"
+                     data-open="goalModal" data-mode="detail"
+                     data-id="@goal.Id" data-name="@goal.Title" data-goaltitle="@goal.Title" data-goalname="@goal.Title"
+                     data-statelabel="@goal.StateLabel" data-currentlabel="@FinanceFormat.Money(goal.CurrentAmount)"
+                     data-targetlabel="@FinanceFormat.Money(goal.TargetAmount)" data-remaining="@FinanceFormat.Money(goal.Remaining)"
+                     data-deadlinelabel="@(goal.Deadline.HasValue ? FinanceFormat.Date(goal.Deadline.Value) : "Không đặt")"
+                     data-targetamount="@FinanceFormat.Plain(goal.TargetAmount)"
+                     data-deadline="@(goal.Deadline?.ToString("yyyy-MM-dd"))" data-color="@goal.Color"
+                     data-achieved="@(goal.IsAchieved ? "true" : "false")"
+                     data-editaction="@Url.Action("Edit", "SavingGoal")"
+                     data-deleteaction="@Url.Action("Delete", "SavingGoal")"
+                     data-note="Mục tiêu đã có tiền đóng góp thì không xóa được.">
                 <div class="goal-head">
                     <div class="goal-ring" style="--p:@FinanceFormat.Css(goal.Percent);--goal-color:@goal.Color"><div><strong>@goal.Percent.ToString("0")%</strong></div></div>
                     <div class="goal-title-wrap">
@@ -83,20 +103,6 @@
                 {
                     <p class="goal-tip">Mục tiêu đã quá hạn. Bạn có thể điều chỉnh kế hoạch bằng nút Chỉnh sửa.</p>
                 }
-                <div class="card-actions">
-                    @if (!goal.IsAchieved)
-                    {
-                        <button type="button" class="finance-btn primary small" data-open="contributeModal" data-mode="create"
-                                data-goalid="@goal.Id" data-goalname="@goal.Title" data-remaining="@FinanceFormat.Money(goal.Remaining)">+ Nạp tiền</button>
-                    }
-                    <button type="button" class="row-btn" data-open="goalModal" data-mode="edit"
-                            data-action="@Url.Action("Edit", "SavingGoal")" data-title="Chỉnh sửa mục tiêu"
-                            data-id="@goal.Id" data-goaltitle="@goal.Title" data-targetamount="@FinanceFormat.Plain(goal.TargetAmount)"
-                            data-deadline="@(goal.Deadline?.ToString("yyyy-MM-dd"))" data-color="@goal.Color">Chỉnh sửa</button>
-                    <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete"
-                            data-action="@Url.Action("Delete", "SavingGoal")" data-id="@goal.Id" data-name="@goal.Title"
-                            data-note="Mục tiêu đã có tiền đóng góp thì không xóa được.">Xóa</button>
-                </div>
             </article>
         }
     </section>
@@ -109,82 +115,7 @@
         </div>
     }
 
-    @* ---------- THÊM / SỬA MỤC TIÊU (SavingGoal/Create, SavingGoal/Edit) ---------- *@
-    <div class="finance-modal" id="goalModal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle" hidden>
-        <div class="finance-modal-box">
-            <div class="finance-modal-head">
-                <h3 id="goalModalTitle" data-modal-title>Tạo mục tiêu tiết kiệm</h3>
-                <button type="button" class="finance-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <form asp-controller="SavingGoal" asp-action="Create" method="post">
-                <input type="hidden" name="Id" disabled />
-                <div class="finance-form-grid">
-                    <div class="field full">
-                        <label for="gTitle">Tên mục tiêu</label>
-                        <input id="gTitle" name="Title" maxlength="100" placeholder="Ví dụ: Mua laptop" required />
-                    </div>
-                    <div class="field">
-                        <label for="gTarget">Số tiền mục tiêu (₫)</label>
-                        <input id="gTarget" name="TargetAmount" type="number" min="1000" step="1" inputmode="numeric" required />
-                    </div>
-                    <div class="field">
-                        <label for="gDeadline">Thời hạn</label>
-                        <input id="gDeadline" name="Deadline" type="date" />
-                    </div>
-                    <div class="field">
-                        <label for="gColor">Màu nhận diện</label>
-                        <input id="gColor" name="Color" type="color" value="#e11d48" />
-                    </div>
-                </div>
-                <p class="form-error" role="alert" hidden></p>
-                <div class="finance-modal-foot">
-                    <button type="button" class="finance-btn" data-close>Hủy</button>
-                    <button type="submit" class="finance-btn primary">Lưu mục tiêu</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    @* ---------- NẠP TIỀN VÀO MỤC TIÊU (SavingGoal/Contribute) ---------- *@
-    <div class="finance-modal" id="contributeModal" role="dialog" aria-modal="true" aria-labelledby="contributeTitle" hidden>
-        <div class="finance-modal-box narrow">
-            <div class="finance-modal-head">
-                <h3 id="contributeTitle">Nạp tiền vào mục tiêu</h3>
-                <button type="button" class="finance-modal-close" data-close aria-label="Đóng">&times;</button>
-            </div>
-            <p class="finance-note">Mục tiêu: <strong data-text="goalname"></strong> · còn thiếu <strong data-text="remaining"></strong></p>
-            <form asp-controller="SavingGoal" asp-action="Contribute" method="post" data-validate="contribute">
-                <input type="hidden" name="GoalId" />
-                <div class="finance-form-grid">
-                    <div class="field full">
-                        <label for="cWallet">Ví nguồn</label>
-                        <select id="cWallet" name="WalletId" required>
-                            <option value="">Chọn ví để nạp tiền</option>
-                            @foreach (var wallet in Model.SourceWallets)
-                            {
-                                <option value="@wallet.Id" data-balance="@FinanceFormat.Plain(wallet.Balance)">@wallet.Name — @FinanceFormat.Money(wallet.Balance)</option>
-                            }
-                        </select>
-                        @if (!Model.SourceWallets.Any())
-                        {
-                            <small>Bạn cần có ví đang hoạt động (không phải quỹ tiết kiệm) để nạp tiền.</small>
-                        }
-                    </div>
-                    <div class="field full">
-                        <label for="cAmount">Số tiền muốn nạp (₫)</label>
-                        <input id="cAmount" name="Amount" type="number" min="1000" step="1" inputmode="numeric" required />
-                    </div>
-                </div>
-                <p class="form-error" role="alert" hidden></p>
-                <div class="finance-modal-foot">
-                    <button type="button" class="finance-btn" data-close>Hủy</button>
-                    <button type="submit" class="finance-btn primary" disabled="@(!Model.SourceWallets.Any())">Ghi nhận khoản nạp</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <partial name="~/Views/Finance/_FinanceDeleteModal.cshtml" />
+    <partial name="~/Views/Finance/_SavingGoalModal.cshtml" model="Model" />
 </div>
 
 @section Scripts {

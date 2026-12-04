@@ -49,6 +49,13 @@
                 <div class="streak-numbers">
                     <div><strong>@h.CurrentStreak</strong><span>Hiện tại</span></div>
                     <div><strong>@h.LongestStreak</strong><span>Dài nhất</span></div>
+                    <button type="button" class="row-btn" data-open="habitAnalyticsModal" data-mode="detail"
+                            data-title="@h.Title" data-badge="STREAK 30 NGÀY" data-color="@h.Color"
+                            data-freqlabel="@h.TargetLabel"
+                            data-completionlabel="@it.Days.Count(d => d.Level == 4) / 30 ngày đã làm"
+                            data-currentstreak="@h.CurrentStreak ngày"
+                            data-longeststreak="@h.LongestStreak ngày"
+                            data-note="Chuỗi duy trì được hệ thống tính tự động dựa trên lịch sử check-in 30 ngày gần nhất.">Chi tiết</button>
                 </div>
             </div>
             <div class="streak-cal" role="img" aria-label="Lịch 30 ngày của @h.Title">
@@ -59,6 +66,8 @@
     @if (!Model.Items.Any()) { <div class="habit-empty">Chưa có thói quen nào đang bật để theo dõi chuỗi.<br /><a class="habit-btn small" asp-action="HabitList">Tạo thói quen</a></div> }
 
     <div class="heat-legend"><i style="background:var(--habit-l0)"></i><span>Chưa làm</span><i style="background:var(--habit-l4)"></i><span>Đã làm (ô cuối là hôm nay, có viền)</span></div>
+
+    <partial name="_HabitAnalyticsModal" />
 </div>
 
 @section Scripts {

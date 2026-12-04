@@ -57,23 +57,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const $ = id => document.getElementById(id);
 
     // ================================================================
-    // 1. THÔNG BÁO NHỎ (TOAST)
-    // Thông báo từ server (TempData) đã có sẵn trong HTML: chỉ cần hẹn giờ ẩn.
-    // toast(message, isError) tạo thông báo mới bằng JS (dùng cho cảnh báo phía trình duyệt).
+    // 1. THÔNG BÁO NHỎ (TOAST) - Dùng toast toàn cục chuẩn LifeHub
     // ================================================================
-    function hideLater(el, ms = 4500) {
-        setTimeout(() => {
-            el.hidden = true;
-            const stack = el.parentElement;
-            if (stack && stack.classList.contains("finance-toast-stack") && !stack.querySelector("[data-toast]:not([hidden])")) {
-                stack.hidden = true;
-            }
-        }, ms);
-    }
-
-    document.querySelectorAll("[data-toast]").forEach(el => hideLater(el));
-
     function toast(message, isError = false) {
+        if (!message) return;
+        if (window.LifeHub && typeof window.LifeHub.toast === "function") {
+            window.LifeHub.toast(message, isError ? "error" : "info");
+            return;
+        }
         let stack = page.querySelector(".finance-toast-stack");
         if (!stack) {
             stack = document.createElement("div");
@@ -84,47 +75,79 @@ document.addEventListener("DOMContentLoaded", () => {
         const el = document.createElement("div");
         el.className = "finance-toast" + (isError ? " error" : "");
         el.setAttribute("role", isError ? "alert" : "status");
-        el.dataset.toast = "";
         el.textContent = message;
         stack.appendChild(el);
-        hideLater(el);
+        setTimeout(() => { el.hidden = true; }, 4500);
     }
 
     // ================================================================
-    // 2. MỞ / ĐÓNG MODAL
+    // 2. MỞ / ĐÓNG MODAL THỐNG NHẤT (1 modal/menu con, chuyển section nội bộ)
     // ================================================================
+    const MODAL_ALIAS = {
+        transactionEditModal: { id: "transactionModal", section: "edit" },
+        budgetModal: { id: "categoryModal", section: "budget" },
+        transferModal: { id: "walletModal", section: "transfer" },
+        contributeModal: { id: "goalModal", section: "contribute" }
+    };
+
+    let lastDetailTrigger = null;
+
+    function resolveTarget(openId, mode) {
+        const alias = MODAL_ALIAS[openId];
+        if (alias) {
+            return { modal: document.getElementById(alias.id), section: alias.section };
+        }
+        const modal = document.getElementById(openId);
+        let section = mode;
+        if (openId === "transactionModal") {
+            section = mode === "detail" ? "detail" : mode === "edit" ? "edit" : mode === "delete" ? "delete" : "create";
+        } else if (openId === "categoryModal" || openId === "walletModal" || openId === "goalModal") {
+            section = (mode === "detail" || mode === "budget" || mode === "transfer" || mode === "contribute" || mode === "delete") ? mode : "form";
+        }
+        return { modal, section };
+    }
+
+    function switchFinSection(modal, sectionName) {
+        const sections = modal.querySelectorAll("[data-fin-section]");
+        if (!sections.length) return modal;
+        let active = modal;
+        sections.forEach(sec => {
+            const match = sec.dataset.finSection === sectionName;
+            sec.hidden = !match;
+            if (match) active = sec;
+        });
+        return active;
+    }
+
     function openModal(modal, opener) {
-        modal._opener = opener || null;           // để trả focus khi đóng
+        modal._opener = opener || modal._opener || null;
         modal.hidden = false;
-        document.body.classList.add("finance-modal-open");   // khóa cuộn trang phía sau
-        const first = modal.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled)");
+        document.body.classList.add("finance-modal-open");
+        const activeSection = modal.querySelector("[data-fin-section]:not([hidden])") || modal;
+        const first = activeSection.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)");
         if (first) first.focus();
     }
 
     function closeModal(modal) {
         modal.hidden = true;
-        // Chỉ mở khóa cuộn khi không còn modal nào đang mở.
         if (!document.querySelector(".finance-modal:not([hidden])")) {
             document.body.classList.remove("finance-modal-open");
         }
         if (modal._opener && document.contains(modal._opener)) modal._opener.focus();
     }
 
-    // ================================================================
-    // 2b. NHẮC NHỞ Ô BẮT BUỘC
-    // Ô nào có thuộc tính required thì tự thêm class "required" cho .field,
-    // CSS sẽ hiện dấu * đỏ sau nhãn. Không cần sửa View.
-    // ================================================================
-    document.querySelectorAll(".finance-modal [required]").forEach(el => {
-        const field = el.closest(".field");
-        if (field) field.classList.add("required");
-    });
+    // Tự đánh dấu * đỏ cho nhãn bắt buộc nếu View chưa gắn sẵn
+    if (window.LifeHub && typeof window.LifeHub.markRequiredLabels === "function") {
+        window.LifeHub.markRequiredLabels(page);
+    }
 
     function clearInvalid(form) {
+        if (window.LifeHub && typeof window.LifeHub.clearFormErrors === "function") {
+            window.LifeHub.clearFormErrors(form);
+        }
         form.querySelectorAll(".field.invalid").forEach(f => f.classList.remove("invalid"));
     }
 
-    // Lấy (hoặc tạo) dòng báo lỗi của form.
     function errorBox(form) {
         let box = form.querySelector(".form-error");
         if (!box) {
@@ -137,18 +160,15 @@ document.addEventListener("DOMContentLoaded", () => {
         return box;
     }
 
-    // Khi gõ vào ô đang báo lỗi thì gỡ viền đỏ của ô đó.
     document.addEventListener("input", event => {
         const field = event.target.closest && event.target.closest(".field.invalid");
         if (field) field.classList.remove("invalid");
     });
 
     // ================================================================
-    // 3. CHUẨN BỊ FORM TRƯỚC KHI MỞ (thêm / sửa / xóa)
+    // 3. CHUẨN BỊ DETAIL / FORM TRƯỚC KHI MỞ
     // ================================================================
-    // data-* dành riêng, không điền vào ô nhập.
-    const RESERVED = new Set(["open", "mode", "action", "title"]);
-    // Tên data-* khác tên ô nhập.
+    const RESERVED = new Set(["open", "mode", "action", "title", "editaction", "deleteaction", "editable", "deletable", "readonly", "transfer", "default", "expense", "achieved"]);
     const ALIAS = { goaltitle: "title" };
 
     function today() {
@@ -158,27 +178,70 @@ document.addEventListener("DOMContentLoaded", () => {
         return `${d.getFullYear()}-${m}-${day}`;
     }
 
-    function prepareForm(modal, trigger) {
-        const mode = trigger.dataset.mode || "create";
-        const form = modal.querySelector("form");
+    function fillDetail(modal, trigger) {
+        lastDetailTrigger = trigger;
+        const d = trigger.dataset;
+        switchFinSection(modal, "detail");
+        const titleEl = modal.querySelector("[data-modal-title]");
+        if (titleEl) {
+            titleEl.textContent = d.detailtitle || (
+                modal.id === "transactionModal" ? "Chi tiết giao dịch" :
+                modal.id === "categoryModal" ? "Chi tiết danh mục" :
+                modal.id === "walletModal" ? "Chi tiết ví" : "Chi tiết mục tiêu tiết kiệm"
+            );
+        }
+        modal.querySelectorAll("[data-text]").forEach(el => {
+            const v = d[el.dataset.text];
+            el.textContent = v && v.trim() ? v : "—";
+        });
+        modal.querySelectorAll("[data-banner]").forEach(el => {
+            el.style.setProperty("--ev-color", d.color || "");
+        });
 
-        // Đổi tiêu đề modal (VD: "Thêm ví" -> "Chỉnh sửa ví").
+        const editable = d.editable !== "false";
+        const deletable = d.deletable !== "false";
+        const readonly = d.readonly === "true";
+        const isTransfer = d.transfer === "true";
+        const isDefault = d.default === "true";
+        const isExpense = d.expense === "true";
+        const notAchieved = d.achieved !== "true";
+
+        modal.querySelectorAll("[data-if-editable]").forEach(el => { el.hidden = !editable; });
+        modal.querySelectorAll("[data-if-deletable]").forEach(el => { el.hidden = !deletable; });
+        modal.querySelectorAll("[data-if-readonly]").forEach(el => { el.hidden = !readonly; });
+        modal.querySelectorAll("[data-if-transfer]").forEach(el => { el.hidden = !isTransfer; });
+        modal.querySelectorAll("[data-if-default]").forEach(el => { el.hidden = !isDefault; });
+        modal.querySelectorAll("[data-if-expense]").forEach(el => { el.hidden = !isExpense; });
+        modal.querySelectorAll("[data-if-not-achieved]").forEach(el => { el.hidden = !notAchieved; });
+    }
+
+    function prepareForm(modal, trigger, sectionName, explicitMode) {
+        const mode = explicitMode || trigger.dataset.mode || "create";
+        const activeSection = switchFinSection(modal, sectionName);
+        const form = activeSection ? activeSection.querySelector("form") : modal.querySelector("form");
+
         const titleEl = modal.querySelector("[data-modal-title]");
         if (titleEl && trigger.dataset.title) titleEl.textContent = trigger.dataset.title;
 
+        // Ẩn ô chỉ hiện khi tạo mới (VD: Số dư ban đầu của ví)
+        modal.querySelectorAll("[data-create-only]").forEach(el => {
+            const hide = mode === "edit";
+            el.hidden = hide;
+            el.querySelectorAll("input, select").forEach(i => { i.disabled = hide; });
+        });
+
         if (form) {
-            // Nhớ action gốc (asp-action của chế độ thêm) để khôi phục sau khi sửa / xóa.
             if (!form.dataset.defaultAction) form.dataset.defaultAction = form.getAttribute("action") || "";
             form.reset();
-            // Sửa và xóa dùng url riêng của nút bấm; thêm mới dùng action gốc.
-            const useOwnAction = (mode === "edit" || mode === "delete") && trigger.dataset.action;
-            form.setAttribute("action", useOwnAction ? trigger.dataset.action : form.dataset.defaultAction);
 
-            // Ô Id chỉ được gửi đi khi sửa hoặc xóa.
-            const idInput = form.querySelector('[name="Id"]');
+            let targetAction = form.dataset.defaultAction;
+            if (mode === "edit") targetAction = trigger.dataset.editaction || trigger.dataset.action || targetAction;
+            else if (mode === "delete") targetAction = trigger.dataset.deleteaction || trigger.dataset.action || targetAction;
+            form.setAttribute("action", targetAction);
+
+            const idInput = form.querySelector('input[type="hidden"][name="Id"]');
             if (idInput) idInput.disabled = !(mode === "edit" || mode === "delete");
 
-            // Điền data-* của nút vào ô nhập có name trùng.
             const fields = Array.from(form.elements);
             Object.entries(trigger.dataset).forEach(([rawKey, value]) => {
                 if (RESERVED.has(rawKey)) return;
@@ -187,7 +250,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (field) field.value = value;
             });
 
-            // Ngày mặc định = hôm nay (chỉ khi ô còn trống, tức là đang thêm mới).
             form.querySelectorAll('[data-default="today"]').forEach(input => {
                 if (!input.value) input.value = today();
             });
@@ -200,7 +262,6 @@ document.addEventListener("DOMContentLoaded", () => {
             if (submit && !submit.hasAttribute("data-keep-disabled")) submit.disabled = submit.dataset.initialDisabled === "true";
         }
 
-        // Điền chữ vào <... data-text="name">. Xóa trống trước để không giữ chữ của lần mở trước.
         modal.querySelectorAll("[data-text]").forEach(el => { el.textContent = trigger.dataset[el.dataset.text] || ""; });
     }
 
@@ -259,18 +320,94 @@ document.addEventListener("DOMContentLoaded", () => {
     let downOnBackdrop = false;   // tránh đóng modal khi người dùng bôi đen chữ rồi thả chuột ra ngoài
 
     document.addEventListener("mousedown", event => {
-        downOnBackdrop = event.target.classList && event.target.classList.contains("finance-modal");
+        downOnBackdrop = event.target.classList && (event.target.classList.contains("finance-modal") || event.target.classList.contains("finance-modal-backdrop"));
     });
 
     document.addEventListener("click", event => {
-        // Mở modal
+        // Bỏ qua nếu bấm nút/link con khác bên trong thẻ bấm được
         const opener = event.target.closest("[data-open]");
         if (opener) {
-            const modal = document.getElementById(opener.dataset.open);
+            if (opener.classList.contains("is-clickable-card") && event.target.closest("a, button") && event.target.closest("a, button") !== opener) {
+                return;
+            }
+            const mode = opener.dataset.mode || "create";
+            const { modal, section } = resolveTarget(opener.dataset.open, mode);
             if (modal) {
-                prepareForm(modal, opener);
+                if (section === "detail") fillDetail(modal, opener);
+                else prepareForm(modal, opener, section, mode);
                 openModal(modal, opener);
             }
+            return;
+        }
+
+        // Từ modal chi tiết -> Chỉnh sửa
+        const editBtn = event.target.closest("[data-edit-detail]");
+        if (editBtn && lastDetailTrigger) {
+            const modal = editBtn.closest(".finance-modal");
+            const section = modal.id === "transactionModal" ? "edit" : "form";
+            const fake = document.createElement("i");
+            Object.entries(lastDetailTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.title = modal.id === "transactionModal" ? "Chỉnh sửa giao dịch" :
+                modal.id === "categoryModal" ? "Chỉnh sửa danh mục" :
+                modal.id === "walletModal" ? "Chỉnh sửa ví" : "Chỉnh sửa mục tiêu tiết kiệm";
+            prepareForm(modal, fake, section, "edit");
+            openModal(modal);
+            return;
+        }
+
+        // Từ modal chi tiết -> Xác nhận xóa
+        const delBtn = event.target.closest("[data-delete-detail]");
+        if (delBtn && lastDetailTrigger) {
+            const modal = delBtn.closest(".finance-modal");
+            const fake = document.createElement("i");
+            Object.entries(lastDetailTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.title = "Xác nhận xóa";
+            prepareForm(modal, fake, "delete", "delete");
+            openModal(modal);
+            return;
+        }
+
+        // Từ modal chi tiết -> Thao tác phụ của phân hệ (Đặt ngân sách / Chuyển tiền / Nạp tiền)
+        const budgetBtn = event.target.closest("[data-budget-detail]");
+        if (budgetBtn && lastDetailTrigger) {
+            const modal = budgetBtn.closest(".finance-modal");
+            const fake = document.createElement("i");
+            Object.entries(lastDetailTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.title = "Thiết lập ngân sách";
+            prepareForm(modal, fake, "budget", "budget");
+            openModal(modal);
+            return;
+        }
+
+        const transferBtn = event.target.closest("[data-transfer-detail]");
+        if (transferBtn && lastDetailTrigger) {
+            const modal = transferBtn.closest(".finance-modal");
+            const fake = document.createElement("i");
+            fake.dataset.fromwalletid = lastDetailTrigger.dataset.id || "";
+            fake.dataset.title = "Chuyển tiền giữa các ví";
+            prepareForm(modal, fake, "transfer", "create");
+            openModal(modal);
+            return;
+        }
+
+        const contribBtn = event.target.closest("[data-contribute-detail]");
+        if (contribBtn && lastDetailTrigger) {
+            const modal = contribBtn.closest(".finance-modal");
+            const fake = document.createElement("i");
+            Object.entries(lastDetailTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
+            fake.dataset.goalid = lastDetailTrigger.dataset.id || "";
+            fake.dataset.title = "Nạp tiền vào mục tiêu";
+            prepareForm(modal, fake, "contribute", "create");
+            openModal(modal);
+            return;
+        }
+
+        // Quay lại modal chi tiết từ form Sửa hoặc Xác nhận xóa
+        const backBtn = event.target.closest("[data-back-detail]");
+        if (backBtn && lastDetailTrigger) {
+            const modal = backBtn.closest(".finance-modal");
+            fillDetail(modal, lastDetailTrigger);
+            openModal(modal);
             return;
         }
 
@@ -282,13 +419,21 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        // Bấm vào nền mờ bên ngoài hộp thoại (cả nhấn xuống và thả ra đều ở nền)
-        if (downOnBackdrop && event.target.classList.contains("finance-modal")) closeModal(event.target);
+        // Bấm vào nền mờ bên ngoài hộp thoại
+        if (downOnBackdrop && (event.target.classList.contains("finance-modal") || event.target.classList.contains("finance-modal-backdrop"))) {
+            const modal = event.target.closest(".finance-modal");
+            if (modal) closeModal(modal);
+        }
     });
 
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
             document.querySelectorAll(".finance-modal:not([hidden])").forEach(closeModal);
+            return;
+        }
+        if ((event.key === "Enter" || event.key === " ") && document.activeElement && document.activeElement.classList.contains("is-clickable-card")) {
+            event.preventDefault();
+            document.activeElement.click();
         }
     });
 
@@ -342,14 +487,21 @@ document.addEventListener("DOMContentLoaded", () => {
             const error = errorBox(form);
             clearInvalid(form);
 
-            if (!form.checkValidity()) {
+            if (window.LifeHub && typeof window.LifeHub.validateForm === "function") {
+                if (!window.LifeHub.validateForm(form)) {
+                    event.preventDefault();
+                    error.textContent = "Vui lòng điền đầy đủ và chính xác các trường bắt buộc được đánh dấu (*).";
+                    error.hidden = false;
+                    return;
+                }
+            } else if (!form.checkValidity()) {
                 event.preventDefault();
                 const bad = Array.from(form.elements).filter(el => el.willValidate && !el.checkValidity());
                 const names = bad.map(el => {
                     const field = el.closest(".field");
                     if (field) field.classList.add("invalid");
                     const label = field && field.querySelector("label");
-                    return label ? label.textContent.trim() : el.name;
+                    return label ? label.textContent.replace("*", "").trim() : el.name;
                 });
                 error.textContent = "Chưa nhập đúng: " + names.join(", ") + ".";
                 error.hidden = false;
@@ -362,6 +514,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 event.preventDefault();
                 error.textContent = message;
                 error.hidden = false;
+                toast(message, true);
                 return;
             }
 
@@ -412,6 +565,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }));
 
     // ================================================================
+    // 8b. CHUYỂN ĐỔI CHẾ ĐỘ XEM LƯỚI / DANH SÁCH (lưu vào localStorage)
+    // ================================================================
+    document.querySelectorAll(".view-toggle[data-target]").forEach(toggle => {
+        const target = document.querySelector(toggle.dataset.target);
+        if (!target) return;
+        const key = "lifehub.finance.view." + toggle.dataset.target.replace("#", "");
+        const apply = view => {
+            target.classList.toggle("is-list", view === "list");
+            toggle.querySelectorAll("button[data-view]").forEach(b => {
+                const on = b.dataset.view === view;
+                b.classList.toggle("active", on);
+                b.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+        };
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch { /* bỏ qua */ }
+        apply(saved === "list" ? "list" : "grid");
+        toggle.addEventListener("click", event => {
+            const btn = event.target.closest("button[data-view]");
+            if (!btn) return;
+            apply(btn.dataset.view);
+            try { localStorage.setItem(key, btn.dataset.view); } catch { /* bỏ qua */ }
+        });
+    });
+
+    // ================================================================
     // 9. TRANG TỔNG QUAN: BIỂU ĐỒ DÒNG TIỀN VÀ LỌC LỊCH SỬ GIAO DỊCH
     // Chỉ chạy khi trang có #chartColumns / #transactionBody.
     // Dữ liệu biểu đồ do Razor render vào các phần tử .chart-point; JS chỉ đọc để vẽ.
@@ -445,16 +624,29 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // Trục dọc luôn là bội của 30 triệu (30tr/20tr/10tr/0, 60tr/40tr/20tr/0...).
-            // Chỉ dùng để quy đổi chiều cao cột, không thay đổi dữ liệu gốc.
+            // Chọn mốc trục dọc linh hoạt (chia hết cho 3) để cả khoản chi nhỏ lẫn lớn đều dễ quan sát.
             const peak = Math.max(...data.flatMap(d => [d.income, d.expense]));
-            const maxValue = Math.max(1, Math.ceil(peak / 30000000)) * 30000000;
+            const unit = peak <= 0 ? 30000000
+                : peak <= 300000 ? 30000
+                : peak <= 3000000 ? 300000
+                : peak <= 30000000 ? 3000000
+                : 30000000;
+            const maxValue = peak <= 0 ? 30000000 : Math.max(1, Math.ceil(peak / unit)) * unit;
+            const formatTick = t => {
+                if (t === 0) return "0";
+                if (t >= 1000000) {
+                    const tr = t / 1000000;
+                    return Number.isInteger(tr) ? `${tr}tr` : `${tr.toFixed(1)}tr`;
+                }
+                if (t >= 1000) return `${Math.round(t / 1000)}k`;
+                return `${Math.round(t)}`;
+            };
             const yLabels = $("chartYLabels");
             if (yLabels) {
                 const ticks = [maxValue, maxValue * 2 / 3, maxValue / 3, 0];
                 yLabels.replaceChildren(...ticks.map(t => {
                     const s = document.createElement("span");
-                    s.textContent = t === 0 ? "0" : `${Math.round(t / 1000000)}tr`;
+                    s.textContent = formatTick(t);
                     return s;
                 }));
             }
