@@ -10,7 +10,7 @@
      6. Chuyển đổi Lưới / Danh sách (nhớ lựa chọn trên trình duyệt)
      7. Thu gọn / mở rộng cây danh mục
      8. Kéo thả tệp vào vùng tải lên, kiểm tra dung lượng
-     9. Form mô phỏng, form lọc GET tự gửi, phím tắt "/" để tìm kiếm
+     9. Form lọc GET tự gửi, phím tắt "/" để tìm kiếm
    JS KHÔNG chứa dữ liệu kiến thức và không tính số lượng. Việc đó do C# làm.
 
    QUY ƯỚC HTML (giống study.js, đổi tiền tố study -> know)
@@ -18,7 +18,6 @@
                     Các data-* còn lại tự điền vào ô input có name trùng (không phân biệt hoa thường).
    - Tiêu đề modal: data-modal-title.   Chữ trong modal: <strong data-text="name">.
    - Nút đóng:      data-close.         Ô Id ẩn: <input type="hidden" name="Id" disabled>.
-   - Form mô phỏng: <form data-simulate>. Khi có back-end, BỎ data-simulate.
    - Xóa danh mục:  nút có data-count="n" -> hiện cảnh báo trong phần tử [data-warn] của modal.
    - Chuyển Lưới/Danh sách: .view-toggle[data-target="#id"] > button[data-view="grid|list"].
    ===================================================================== */
@@ -382,35 +381,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // ================================================================
-    // 9. FORM MÔ PHỎNG VÀ FORM LỌC
-    // BACK-END: khi action POST đã làm xong, bỏ data-simulate khỏi form.
+    // 9. FORM LỌC
     // ================================================================
-    document.querySelectorAll("form[data-simulate]").forEach(form => {
-        form.addEventListener("submit", event => {
-            event.preventDefault();
-            const error = errorBox(form);
-            clearInvalid(form);
-
-            if (!form.checkValidity()) {
-                const bad = Array.from(form.elements).filter(el => el.willValidate && !el.checkValidity());
-                const names = bad.map(el => {
-                    const field = el.closest(".field");
-                    if (field) field.classList.add("invalid");
-                    const label = field && field.querySelector("label");
-                    return label ? label.textContent.replace("*", "").trim() : (el.getAttribute("aria-label") || el.name);
-                });
-                error.textContent = "Chưa nhập đúng: " + names.join(", ") + ".";
-                error.hidden = false;
-                if (bad[0]) bad[0].focus();
-                return;
-            }
-            error.hidden = true;
-
-            const modal = form.closest(".know-modal");
-            if (modal) closeModal(modal);
-            toast("Bản mô phỏng giao diện: dữ liệu chưa được lưu.");
-        });
-    });
 
     // Nút chỉ báo thông tin (VD: "Xem" tài liệu khi chưa có trình xem trước)
     document.addEventListener("click", event => {

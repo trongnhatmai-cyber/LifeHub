@@ -1,7 +1,7 @@
 /* =====================================================================
    LIFEHUB - LIFESTYLE (SINH HOẠT CÁ NHÂN)  |  wwwroot/js/lifestyle.js
    Chép từ habit.js: JS chỉ xử lý tương tác giao diện, KHÔNG tính thống kê hay tiến độ (việc của C#).
-   Form ghi nhận / sửa / xóa / áp dụng kế hoạch hiện CHỈ MÔ PHỎNG (data-simulate), chưa có action POST.
+   Form dữ liệu được gửi tới các action POST của LifestyleController.
 
    QUY ƯỚC HTML
    - Nút mở modal:  data-open="<id modal>" data-mode="create|edit|delete" data-title="Tiêu đề modal"
@@ -97,49 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (e.key === "Escape") document.querySelectorAll(".life-modal:not([hidden])").forEach(closeModal);
     });
 
-    // 3. GỬI FORM (MÔ PHỎNG, CHƯA LƯU DỮ LIỆU)
-    // BACK-END: khi có action POST, bỏ data-simulate khỏi form để gửi thật. Khối này không còn tác dụng.
-    function toast(message) {
-        let stack = page.querySelector(".life-toast-stack");
-        if (!stack) { stack = document.createElement("div"); stack.className = "life-toast-stack"; page.appendChild(stack); }
-        const el = document.createElement("div");
-        el.className = "life-toast"; el.setAttribute("role", "status"); el.textContent = message;
-        stack.appendChild(el);
-        setTimeout(() => el.remove(), 3800);
-    }
-    document.addEventListener("submit", e => {
-        const form = e.target;
-        if (!form.hasAttribute || !form.hasAttribute("data-simulate")) return;
-        e.preventDefault();
-        let box = form.querySelector(".form-error");
-        clearInvalid(form);
-        if (form.matches("[data-validate]")) {
-            if (!box) {
-                box = document.createElement("p");
-                box.className = "form-error"; box.setAttribute("role", "alert"); box.hidden = true;
-                form.insertBefore(box, form.querySelector(".life-modal-foot"));
-            }
-            if (!form.checkValidity()) {
-                const bad = Array.from(form.elements).filter(el => el.willValidate && !el.checkValidity());
-                const names = bad.map(el => {
-                    const field = el.closest(".field");
-                    if (field) field.classList.add("invalid");
-                    const label = field && field.querySelector("label");
-                    return label ? label.textContent.replace("*", "").trim() : el.name;
-                });
-                box.textContent = "Chưa nhập đúng: " + names.join(", ") + ".";
-                box.hidden = false;
-                if (bad[0]) bad[0].focus();
-                return;
-            }
-            box.hidden = true;
-        }
-        const modal = form.closest(".life-modal");
-        if (modal) closeModal(modal);
-        toast("Bản mô phỏng giao diện: dữ liệu chưa được lưu.");
-    });
-
-    // 3b. TRÌNH SỬA DANH SÁCH HOẠT ĐỘNG TRONG KẾ HOẠCH (modal #planModal)
+    // 3. TRÌNH SỬA DANH SÁCH HOẠT ĐỘNG TRONG KẾ HOẠCH (modal #planModal)
     // Dòng mới nhân bản từ <template data-row-template>, tên dạng Activities[i].Field khớp SavePlanInput.
     const planModal = document.getElementById("planModal");
     if (planModal) {
@@ -170,10 +128,27 @@ document.addEventListener("DOMContentLoaded", () => {
             const rm = e.target.closest("[data-remove-row]");
             if (rm && list.children.length > 1) { rm.closest("[data-row]").remove(); renumber(); }
         });
-        // Mỗi lần mở modal: về đúng một dòng trống (sau khi form.reset() ở prepareForm).
+        // Khi sửa kế hoạch, nạp lại các hoạt động hiện có từ ViewModel.
         document.addEventListener("click", e => {
             const opener = e.target.closest("[data-open]");
-            if (opener && opener.dataset.open === "planModal") resetRows();
+            if (!opener || opener.dataset.open !== "planModal") return;
+            resetRows();
+            if (opener.dataset.mode !== "edit" || !opener.dataset.activities) return;
+            try {
+                const activities = JSON.parse(opener.dataset.activities);
+                list.innerHTML = "";
+                activities.forEach(activity => {
+                    addRow();
+                    const row = list.lastElementChild;
+                    row.querySelector('[name$=".Name"]').value = activity.Name || "";
+                    row.querySelector('[name$=".Time"]').value = activity.Time || "";
+                    row.querySelector('[name$=".DurationMin"]').value = activity.DurationMin ?? 15;
+                    row.querySelector('[name$=".ReminderMin"]').value = activity.ReminderMin ?? 0;
+                    const days = new Set(activity.Days || []);
+                    row.querySelectorAll('input[name$=".Days"]').forEach(input => { input.checked = days.has(Number(input.value)); });
+                });
+                renumber();
+            } catch { resetRows(); }
         });
     }
 

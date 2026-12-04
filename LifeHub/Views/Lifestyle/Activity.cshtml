@@ -124,8 +124,8 @@
                                 <td>@i.DurationLabel</td>
                                 <td class="right">
                                     <span class="row-actions">
-                                        <button type="button" class="row-btn" data-open="activityModal" data-mode="edit" data-title="Sửa hoạt động" data-id="@i.Id" data-name="@i.Name" data-category="@i.CategoryKey" data-activitydate="@i.DateKey" data-durationmin="@i.Minutes" data-notes="@i.Notes">Sửa</button>
-                                        <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-id="@i.Id" data-name="hoạt động &quot;@i.Name&quot; ngày @i.DateLabel">Xóa</button>
+                                        <button type="button" class="row-btn" data-open="activityModal" data-mode="edit" data-title="Sửa hoạt động" data-id="@i.Id" data-name="@i.Name" data-category="@i.CategoryKey" data-activitydate="@i.DateKey" data-starttime="@(i.StartTime?.ToString("HH:mm"))" data-durationmin="@i.Minutes" data-location="@i.Location" data-planactivityid="@i.PlanActivityId" data-notes="@i.Notes">Sửa</button>
+                                        <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-action="@Url.Action("DeleteActivity", "Lifestyle")" data-id="@i.Id" data-name="hoạt động &quot;@i.Name&quot; ngày @i.DateLabel">Xóa</button>
                                     </span>
                                 </td>
                             </tr>

@@ -85,6 +85,8 @@ public class ApplicationDbContext :DbContext
 
     // 11. Lifestyle Management
     public DbSet<LifestyleLog> LifestyleLogs => Set<LifestyleLog>();
+    public DbSet<LifestylePlan> LifestylePlans => Set<LifestylePlan>();
+    public DbSet<LifestylePlanActivity> LifestylePlanActivities => Set<LifestylePlanActivity>();
     public DbSet<ProductivityScore> ProductivityScores => Set<ProductivityScore>();
     public DbSet<Achievement> Achievements => Set<Achievement>();
     public DbSet<UserAchievement> UserAchievements => Set<UserAchievement>();
@@ -742,6 +744,16 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<LifestyleLog>()
             .HasIndex(l => new { l.UserId, l.LogDate })
             .IsUnique();
+
+        modelBuilder.Entity<LifestylePlan>()
+            .HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<LifestylePlan>()
+            .HasMany(p => p.Activities).WithOne(a => a.Plan).HasForeignKey(a => a.PlanId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<LifestylePlanActivity>()
+            .HasIndex(a => a.PlanId);
+        modelBuilder.Entity<LifestyleLog>()
+            .HasOne<LifestylePlanActivity>().WithMany().HasForeignKey(l => l.PlanActivityId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Productivity
         modelBuilder.Entity<ProductivityScore>()
@@ -1505,7 +1517,25 @@ public class ApplicationDbContext :DbContext
             entity.Property(x => x.SleepHours).HasPrecision(3, 1);
             entity.Property(x => x.WeightKg).HasPrecision(4, 1);
             entity.Property(x => x.ActivityType).HasMaxLength(100);
+            entity.Property(x => x.ActivityCategory).HasMaxLength(20);
+            entity.Property(x => x.ActivityLocation).HasMaxLength(150);
             entity.Property(x => x.Notes).HasMaxLength(255);
+            entity.Property(x => x.SleepNotes).HasMaxLength(255);
+            entity.Property(x => x.ActivityNotes).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<LifestylePlan>().ToTable("lifestyle_plans");
+        modelBuilder.Entity<LifestylePlan>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(120);
+            entity.Property(x => x.Description).HasMaxLength(255);
+            entity.Property(x => x.Frequency).HasMaxLength(20);
+        });
+        modelBuilder.Entity<LifestylePlanActivity>().ToTable("lifestyle_plan_activities");
+        modelBuilder.Entity<LifestylePlanActivity>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(100);
+            entity.Property(x => x.DaysOfWeek).HasMaxLength(20);
         });
 
         // Productivity Score

@@ -122,7 +122,7 @@
                                     <span class="row-actions">
                                         <button type="button" class="row-btn" data-open="sleepViewModal" data-datelabel="@i.Date.ToString("dd/MM/yyyy")" data-bed="@i.BedLabel" data-wake="@i.WakeLabel" data-duration="@i.DurationLabel" data-quality="@i.QualityLabel" data-notes="@(string.IsNullOrWhiteSpace(i.Notes) ? "Không có ghi chú" : i.Notes)">Xem</button>
                                         <button type="button" class="row-btn" data-open="sleepModal" data-mode="edit" data-title="Sửa giấc ngủ" data-id="@i.Id" data-sleepdate="@i.DateKey" data-bedtime="@(i.Bed?.ToString("HH:mm"))" data-waketime="@(i.Wake?.ToString("HH:mm"))" data-sleepquality="@i.Quality" data-notes="@i.Notes">Sửa</button>
-                                        <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-id="@i.Id" data-name="giấc ngủ ngày @i.DateLabel">Xóa</button>
+                                        <button type="button" class="row-btn danger" data-open="deleteModal" data-mode="delete" data-action="@Url.Action("DeleteSleep", "Lifestyle")" data-id="@i.Id" data-name="giấc ngủ ngày @i.DateLabel">Xóa</button>
                                     </span>
                                 </td>
                             </tr>

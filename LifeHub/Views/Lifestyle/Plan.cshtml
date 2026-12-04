@@ -18,7 +18,10 @@
         <div>
             <span class="life-label">KẾ HOẠCH SINH HOẠT</span>
             <h1>Kế hoạch sinh hoạt</h1>
-            <p>Dữ liệu kế hoạch sẽ khả dụng khi phân hệ có bảng lưu trữ trong cơ sở dữ liệu.</p>
+            <p>Tạo lịch sinh hoạt lặp lại, theo dõi tiến độ và thêm hoạt động vào lịch cá nhân.</p>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="life-btn primary" data-open="planModal" data-mode="create" data-title="Tạo kế hoạch sinh hoạt">+ Tạo kế hoạch</button>
         </div>
     </header>
 
@@ -43,7 +46,7 @@
 
     @if (!Model.Plans.Any())
     {
-        <section class="life-card"><div class="life-empty">Chưa có bảng SQL để lưu kế hoạch sinh hoạt. Trang hiện không hiển thị dữ liệu mẫu.</div></section>
+        <section class="life-card"><div class="life-empty">Bạn chưa có kế hoạch sinh hoạt. Bấm “+ Tạo kế hoạch” để bắt đầu.</div></section>
     }
     else
     {
@@ -122,8 +125,9 @@
 
                     <div class="card-actions">
                         <button type="button" class="life-btn primary" data-open="applyModal" data-planid="@sel.Id" data-name="@sel.Name" data-count="@sel.Activities.Count" data-fromdate="@todayKey" @(sel.IsActive ? "" : "disabled") title="@(sel.IsActive ? "Tạo các mục lịch từ kế hoạch" : "Tiếp tục kế hoạch trước khi áp dụng vào lịch")">Áp dụng vào lịch</button>
-                        <button type="button" class="life-btn" data-open="planModal" data-mode="edit" data-title="Sửa kế hoạch" data-id="@sel.Id" data-name="@sel.Name" data-description="@sel.Description" data-startdate="@sel.StartDate.ToString("yyyy-MM-dd")" data-enddate="@(sel.EndDate?.ToString("yyyy-MM-dd"))">Sửa kế hoạch</button>
-                        <form method="post" data-simulate class="inline-form"><input type="hidden" name="Id" value="@sel.Id" /><button type="submit" class="life-btn">@(sel.IsActive ? "Tạm dừng" : "Tiếp tục")</button></form>
+                        <button type="button" class="life-btn" data-open="planModal" data-mode="edit" data-title="Sửa kế hoạch" data-id="@sel.Id" data-name="@sel.Name" data-description="@sel.Description" data-startdate="@sel.StartDate.ToString("yyyy-MM-dd")" data-enddate="@(sel.EndDate?.ToString("yyyy-MM-dd"))" data-frequency="@sel.Frequency" data-activities='@System.Text.Json.JsonSerializer.Serialize(sel.Activities.Select(a => new { a.Name, Time = a.TimeLabel, a.DurationMin, a.ReminderMin, Days = a.Days.Select(d => (int)d).ToArray() }))'>Sửa kế hoạch</button>
+                        <form asp-action="TogglePlan" method="post" class="inline-form"><input type="hidden" name="id" value="@sel.Id" /><button type="submit" class="life-btn">@(sel.IsActive ? "Tạm dừng" : "Tiếp tục")</button></form>
+                        <button type="button" class="life-btn danger" data-open="deleteModal" data-mode="delete" data-action="@Url.Action("DeletePlan", "Lifestyle")" data-id="@sel.Id" data-name="kế hoạch &quot;@sel.Name&quot;">Xóa kế hoạch</button>
                     </div>
                 </section>
             }
@@ -131,6 +135,7 @@
     }
 
     <partial name="_LifePlanModals" />
+    @if (sel != null) { <partial name="_LifeDeleteModal" /> }
 </div>
 
 @section Scripts {

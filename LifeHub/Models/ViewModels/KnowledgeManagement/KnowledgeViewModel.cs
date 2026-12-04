@@ -42,6 +42,8 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public string? Content { get; set; }
 
         public int? CategoryId { get; set; }
+        [StringLength(500, ErrorMessage = "Tổng độ dài thẻ không được vượt quá 500 ký tự.")]
+        public string? Tags { get; set; }
 
         public bool IsPinned { get; set; }
     }

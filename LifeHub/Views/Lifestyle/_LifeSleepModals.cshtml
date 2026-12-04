@@ -1,5 +1,5 @@
 @* Hộp thoại giấc ngủ: ghi nhận/sửa (#sleepModal) và xem chi tiết (#sleepViewModal). Phải là con trực tiếp của .life-page.
-   Form đang mô phỏng (data-simulate). Tên input trùng SaveSleepInput. *@
+   Form lưu qua LifestyleController.SaveSleep. Tên input trùng SaveSleepInput. *@
 
 <div class="life-modal" id="sleepModal" role="dialog" aria-modal="true" aria-labelledby="sleepModalTitle" hidden>
     <div class="life-modal-box">
@@ -7,7 +7,7 @@
             <h3 id="sleepModalTitle" data-modal-title>Ghi nhận giấc ngủ</h3>
             <button type="button" class="life-modal-close" data-close aria-label="Đóng">&times;</button>
         </div>
-        <form method="post" data-simulate data-validate="sleep" novalidate>
+        <form asp-action="SaveSleep" method="post">
             <input type="hidden" name="Id" disabled />
             <div class="life-form-grid">
                 <div class="field full"><label for="sSleepDate">Ngày ngủ</label><input id="sSleepDate" name="SleepDate" type="date" required /><small>Tính theo ngày bắt đầu đi ngủ.</small></div>

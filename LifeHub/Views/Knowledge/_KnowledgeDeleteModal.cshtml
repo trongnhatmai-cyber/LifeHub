@@ -10,9 +10,9 @@
         <p class="know-note">Bạn có chắc muốn xóa <strong data-text="name"></strong>? Thao tác này không thể hoàn tác.</p>
         <p class="know-warn" data-warn hidden>
             Danh mục này đang chứa <strong data-text="count">0</strong> ghi chú (tính cả danh mục con).
-            Các ghi chú sẽ không bị xóa mà chuyển về “Chưa phân loại”.
+            Ghi chú trực tiếp sẽ chuyển về “Chưa phân loại”; danh mục con sẽ được chuyển lên cấp cha.
         </p>
-        <form asp-action="@Model" method="post" data-simulate>
+        <form asp-action="@Model" method="post">
             <input type="hidden" name="Id" disabled />
             <div class="know-modal-foot">
                 <button type="button" class="know-btn" data-close>Hủy</button>

@@ -11,8 +11,7 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
     //   Editor      -> KnowledgeEditorPageViewModel
     //   Categories  -> KnowledgeCategoriesPageViewModel
     //   Documents   -> KnowledgeDocumentsPageViewModel
-    // Dữ liệu hiện lấy từ KnowledgeMock (cuối file). Khi có back-end, thay KnowledgeMock
-    // bằng truy vấn thật trong KnowledgeService; View và ViewModel giữ nguyên.
+    // Các màn hình nhận dữ liệu đã truy vấn và định dạng từ KnowledgeService.
     // =====================================================================
 
     public class KnowledgeNoteCard
@@ -146,6 +145,15 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public string Actions { get; set; } = "overview";
     }
 
+    public class SaveKnowledgeCategoryInput
+    {
+        public int Id { get; set; }
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng nhập tên danh mục.")]
+        [System.ComponentModel.DataAnnotations.StringLength(100, ErrorMessage = "Tên danh mục không được dài quá 100 ký tự.")]
+        public string Name { get; set; } = string.Empty;
+        public int? ParentId { get; set; }
+    }
+
     // =====================================================================
     // TIỆN ÍCH HIỂN THỊ (không chứa dữ liệu)
     // =====================================================================
@@ -174,166 +182,4 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         }
     }
 
-    // =====================================================================
-    // DỮ LIỆU MẪU (Mock Data) - chỉ dùng cho giai đoạn front-end
-    // =====================================================================
-    public static class KnowledgeMock
-    {
-        public static List<NoteCategoryRow> CategoryRows() => new()
-        {
-            new(1, null, "Học tập"),
-            new(2, 1, "Lập trình Web"),
-            new(3, 1, "Cơ sở dữ liệu"),
-            new(4, null, "Công việc"),
-            new(5, 4, "Họp nhóm"),
-            new(6, null, "Ý tưởng cá nhân"),
-        };
-
-        public record NoteCategoryRow(int Id, int? ParentId, string Name);
-
-        public static List<KnowledgeNoteCard> Notes()
-        {
-            var today = DateTime.Today;
-            KnowledgeNoteCard N(int id, string title, string html, int? cat, string tags, bool pin, int daysAgo, int hour = 9)
-            {
-                var name = cat.HasValue ? CategoryRows().First(c => c.Id == cat.Value).Name : "Chưa phân loại";
-                var text = KnowledgeFormat.HtmlToText(html);
-                return new KnowledgeNoteCard
-                {
-                    Id = id,
-                    Title = title,
-                    ContentHtml = html,
-                    Excerpt = text.Length > 160 ? text[..160].TrimEnd() + "…" : text,
-                    CategoryId = cat,
-                    CategoryName = name,
-                    Tags = tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-                    IsPinned = pin,
-                    UpdatedAt = today.AddDays(-daysAgo).AddHours(hour)
-                };
-            }
-
-            return new List<KnowledgeNoteCard>
-            {
-                N(1, "Kiến trúc MVC trong ASP.NET Core",
-                  "<h2>MVC là gì?</h2><p>Model giữ dữ liệu và luật nghiệp vụ, View hiển thị, Controller nhận request rồi điều phối giữa hai bên.</p><ul><li>Controller không chứa HTML.</li><li>View chỉ in dữ liệu đã được tính sẵn.</li><li>ViewModel là cầu nối giữa Model và View.</li></ul>",
-                  2, "aspnet, mvc", true, 0, 8),
-                N(2, "Entity Framework: Migration cơ bản",
-                  "<p>Dùng <code>Add-Migration</code> để tạo bản di chuyển và <code>Update-Database</code> để áp dụng. Luôn kiểm tra file Up/Down trước khi chạy trên dữ liệu thật.</p>",
-                  2, "ef-core, sql", false, 1, 20),
-                N(3, "Chuẩn hóa dữ liệu 1NF đến 3NF",
-                  "<h2>Ba dạng chuẩn đầu</h2><p>1NF: mỗi ô một giá trị. 2NF: không phụ thuộc một phần vào khóa. 3NF: không phụ thuộc bắc cầu.</p><blockquote>Chuẩn hóa để bớt dư thừa, không phải để có nhiều bảng nhất.</blockquote>",
-                  3, "sql, thiết-kế", true, 2, 14),
-                N(4, "Index và tối ưu truy vấn",
-                  "<p>Index giúp đọc nhanh nhưng làm chậm ghi. Tạo index cho cột hay nằm trong WHERE và JOIN, xem kế hoạch thực thi trước khi quyết định.</p>",
-                  3, "sql, hiệu-năng", false, 4, 10),
-                N(5, "Razor Pages và MVC: khi nào dùng cái nào",
-                  "<p>Razor Pages hợp với trang đơn giản, mỗi trang một việc. MVC hợp khi nhiều trang dùng chung logic và cần tách lớp rõ ràng.</p>",
-                  2, "aspnet", false, 6, 16),
-                N(6, "Checklist review code",
-                  "<ul><li>Tên biến và hàm có nói đúng việc nó làm?</li><li>Có xử lý trường hợp null và rỗng?</li><li>Có kiểm tra quyền sở hữu dữ liệu theo UserId?</li><li>Có test cho nhánh lỗi?</li></ul>",
-                  4, "quy-trình", true, 3, 11),
-                N(7, "Ghi chú họp sprint tuần 48",
-                  "<p>Chốt phạm vi sprint: hoàn thiện phân hệ Kiến thức, sửa lỗi hiển thị chế độ tối. Việc cần làm: viết lại service, rà soát màu sắc.</p>",
-                  5, "họp, sprint", false, 1, 15),
-                N(8, "Quy trình deploy lên staging",
-                  "<ol><li>Gộp nhánh vào <code>develop</code>.</li><li>Chạy migration trên staging.</li><li>Kiểm tra nhanh đăng nhập và trang tổng quan.</li></ol>",
-                  4, "devops", false, 9, 9),
-                N(9, "Ý tưởng ứng dụng theo dõi thói quen đọc sách",
-                  "<p>Mỗi ngày ghi số trang đã đọc, nhắc đọc vào giờ cố định, cuối tuần gửi bản tóm tắt tiến độ.</p>",
-                  6, "ý-tưởng, sách", false, 5, 21),
-                N(10, "Sách muốn đọc năm 2027",
-                  "<ul><li>Clean Architecture</li><li>Designing Data-Intensive Applications</li><li>Atomic Habits (đọc lại)</li></ul>",
-                  6, "sách", false, 12, 19),
-                N(11, "Ôn tập Web API và REST",
-                  "<p>Dùng đúng động từ HTTP: GET đọc, POST tạo, PUT thay thế, PATCH sửa một phần, DELETE xóa. Trả mã trạng thái phù hợp thay vì luôn trả 200.</p>",
-                  2, "api, aspnet", false, 8, 13),
-                N(12, "Ghi nhanh chưa phân loại",
-                  "<p>Hỏi lại thầy về đề tài đồ án, hạn nộp đề cương và mẫu báo cáo.</p>",
-                  null, "", false, 0, 7),
-            };
-        }
-
-        public static List<KnowledgeCategoryNode> Tree()
-        {
-            var rows = CategoryRows();
-            var notes = Notes();
-            var map = rows.ToDictionary(r => r.Id, r => new KnowledgeCategoryNode
-            {
-                Id = r.Id,
-                ParentId = r.ParentId,
-                Name = r.Name,
-                OwnCount = notes.Count(n => n.CategoryId == r.Id)
-            });
-            var roots = new List<KnowledgeCategoryNode>();
-            foreach (var node in map.Values)
-            {
-                if (node.ParentId.HasValue && map.TryGetValue(node.ParentId.Value, out var parent)) parent.Children.Add(node);
-                else roots.Add(node);
-            }
-            int Total(KnowledgeCategoryNode n) { n.TotalCount = n.OwnCount + n.Children.Sum(child => Total(child)); return n.TotalCount; }
-            foreach (var root in roots) Total(root);
-            return roots;
-        }
-
-        // Ô chọn danh mục dạng phẳng: "Học tập", "Học tập / Lập trình Web"...
-        public static List<KnowledgeOption> Options()
-        {
-            var result = new List<KnowledgeOption>();
-            void Walk(KnowledgeCategoryNode n, string prefix)
-            {
-                var label = prefix + n.Name;
-                result.Add(new KnowledgeOption { Id = n.Id, Label = label });
-                foreach (var child in n.Children) Walk(child, label + " / ");
-            }
-            foreach (var root in Tree()) Walk(root, string.Empty);
-            return result;
-        }
-
-        // Id của danh mục và mọi danh mục con (để lọc ghi chú theo danh mục cha)
-        public static HashSet<int> CategoryWithDescendants(int id)
-        {
-            var set = new HashSet<int> { id };
-            var rows = CategoryRows();
-            bool added;
-            do
-            {
-                added = false;
-                foreach (var row in rows)
-                    if (row.ParentId.HasValue && set.Contains(row.ParentId.Value) && set.Add(row.Id)) added = true;
-            } while (added);
-            return set;
-        }
-
-        public static List<KnowledgeDocCard> Documents()
-        {
-            var today = DateTime.Today;
-            KnowledgeDocCard D(int id, string name, string kind, string label, string badge, string size, int daysAgo, string? link) => new()
-            {
-                Id = id, FileName = name, Kind = kind, KindLabel = label, Badge = badge,
-                SizeLabel = size, UploadedAt = today.AddDays(-daysAgo), LinkedTo = link
-            };
-            return new List<KnowledgeDocCard>
-            {
-                D(1, "ASP.NET Core.pdf", "pdf", "PDF", "PDF", "2,4 MB", 0, "Môn học: Lập trình Web"),
-                D(2, "Bai_giang_CSDL_chuong_3.pptx", "ppt", "PowerPoint", "PPT", "5,1 MB", 2, "Môn học: Cơ sở dữ liệu"),
-                D(3, "Bang_diem_hoc_ky.xlsx", "excel", "Excel", "XLS", "180 KB", 3, null),
-                D(4, "Bao_cao_do_an_LifeHub.docx", "word", "Word", "DOC", "1,2 MB", 5, "Dự án: LifeHub"),
-                D(5, "So_do_ERD.png", "image", "Hình ảnh", "IMG", "640 KB", 7, "Dự án: LifeHub"),
-                D(6, "De_cuong_on_tap.pdf", "pdf", "PDF", "PDF", "860 KB", 10, "Môn học: Lập trình Web"),
-                D(7, "Ghi_chu_hop.txt", "other", "Khác", "TXT", "4 KB", 14, null),
-            };
-        }
-
-        public static List<KnowledgeActivity> Activities()
-        {
-            var today = DateTime.Today;
-            return new List<KnowledgeActivity>
-            {
-                new() { Icon = "i-file",   Text = "Đã chỉnh sửa ghi chú “Kiến trúc MVC trong ASP.NET Core”", When = today.AddHours(8) },
-                new() { Icon = "i-folder", Text = "Đã tải lên tài liệu “ASP.NET Core.pdf”",                 When = today.AddHours(7) },
-                new() { Icon = "i-check",  Text = "Đã ghim ghi chú “Chuẩn hóa dữ liệu 1NF đến 3NF”",         When = today.AddDays(-2).AddHours(14) },
-                new() { Icon = "i-file",   Text = "Đã tạo ghi chú “Ghi chú họp sprint tuần 48”",             When = today.AddDays(-1).AddHours(15) },
-            };
-        }
-    }
 }

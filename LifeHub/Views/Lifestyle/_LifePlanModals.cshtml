@@ -1,6 +1,6 @@
 @using LifeHub.Models.ViewModels.LifestyleManagement
 @* Hộp thoại kế hoạch: tạo/sửa (#planModal) và áp dụng vào lịch (#applyModal). Phải là con trực tiếp của .life-page.
-   Form mô phỏng (data-simulate). Tên input trùng SavePlanInput / ApplyPlanInput.
+   Tên input trùng SavePlanInput / ApplyPlanInput.
    Các dòng hoạt động được lifestyle.js nhân bản từ <template data-row-template>, tên dạng Activities[i].Name. *@
 
 <div class="life-modal" id="planModal" role="dialog" aria-modal="true" aria-labelledby="planModalTitle" hidden>
@@ -9,7 +9,7 @@
             <h3 id="planModalTitle" data-modal-title>Tạo kế hoạch sinh hoạt</h3>
             <button type="button" class="life-modal-close" data-close aria-label="Đóng">&times;</button>
         </div>
-        <form method="post" data-simulate data-validate="plan" novalidate>
+        <form asp-action="SavePlan" method="post">
             <input type="hidden" name="Id" disabled />
             <div class="life-form-grid">
                 <div class="field full"><label for="pName">Tên kế hoạch</label><input id="pName" name="Name" maxlength="120" required placeholder="Ví dụ: Sinh hoạt buổi sáng" /></div>
@@ -73,7 +73,7 @@
             <li>Trạng thái hoàn thành lấy từ bản ghi thực tế ở Sinh hoạt cá nhân, lịch không có trạng thái riêng.</li>
             <li>Muốn đổi hoạt động, sửa ở kế hoạch gốc.</li>
         </ul>
-        <form method="post" data-simulate data-validate="apply" novalidate>
+        <form asp-action="ApplyPlan" method="post">
             <input type="hidden" name="PlanId" />
             <div class="life-form-grid">
                 <div class="field"><label for="apFrom">Từ ngày</label><input id="apFrom" name="FromDate" type="date" required /></div>
