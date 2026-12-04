@@ -336,35 +336,89 @@ namespace LifeHub.Controllers
         // POST /Task/UpdateStatus  (kéo thả thẻ sang cột khác trên Kanban)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateStatus(TaskInputModels input)
+        public async Task<IActionResult> UpdateStatus(int id, string? status)
         {
-            var uid=User.GetUserId();if(!ModelState.IsValid||!AllowedStatus(input.Status))return BadRequest();
-            var task=await _context.Tasks.FirstOrDefaultAsync(t=>t.Id==input.Id&&t.ProjectId==null&&t.UserId==uid);
-            if(task==null)
+            var uid = User.GetUserId();
+            var normalizedStatus = status?.Trim().ToLowerInvariant();
+            if (id <= 0 || !AllowedStatus(normalizedStatus)) return BadRequest();
+
+            var task = await _context.Tasks.FirstOrDefaultAsync(t => t.Id == id);
+            if (task == null) return NotFound();
+
+            if (task.ProjectId.HasValue)
             {
-                var shared=await _context.Tasks.FirstOrDefaultAsync(t=>t.Id==input.Id&&t.ProjectId.HasValue&&_context.ProjectMembers.Any(m=>m.ProjectId==t.ProjectId&&m.UserId==uid));
-                if(shared==null||!await CanEditProjectAsync(shared.ProjectId!.Value,uid))return NotFound();task=shared;
+                if (!await CanEditProjectAsync(task.ProjectId.Value, uid)) return Forbid();
             }
-            task.Status=input.Status;task.CompletedAt=input.Status=="done"?DateTime.Now:null;task.UpdatedAt=DateTime.Now;
-            if(task.ProjectId.HasValue)_context.ProjectActivities.Add(new LifeHub.Models.ProjectManagement.ProjectActivity{ProjectId=task.ProjectId.Value,UserId=uid,Action="task_status",Detail=$"Đã cập nhật trạng thái nhiệm vụ #{task.Id}: {task.Status}",TargetType="task",TargetId=task.Id,CreatedAt=DateTime.Now});
+            else if (task.UserId != uid && task.AssignedTo != uid)
+            {
+                return NotFound();
+            }
+
+            task.Status = normalizedStatus!;
+            task.CompletedAt = normalizedStatus == "done" ? task.CompletedAt ?? DateTime.Now : null;
+            task.UpdatedAt = DateTime.Now;
+            if (task.ProjectId.HasValue)
+            {
+                _context.ProjectActivities.Add(new LifeHub.Models.ProjectManagement.ProjectActivity
+                {
+                    ProjectId = task.ProjectId.Value,
+                    UserId = uid,
+                    Action = "task_status",
+                    Detail = $"Đã cập nhật trạng thái nhiệm vụ #{task.Id}: {task.Status}",
+                    TargetType = "task",
+                    TargetId = task.Id,
+                    CreatedAt = DateTime.Now
+                });
+            }
             await _context.SaveChangesAsync();
-            return Request.Headers.XRequestedWith=="XMLHttpRequest"?Json(new{success=true}):RedirectToAction(nameof(Index));
+
+            if (task.ProjectId.HasValue)
+            {
+                var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == task.ProjectId.Value);
+                if (project != null)
+                {
+                    var topTasks = await _context.Tasks.AsNoTracking()
+                        .Where(t => t.ProjectId == project.Id && !t.ParentTaskId.HasValue)
+                        .Select(t => t.Status).ToListAsync();
+                    var milestones = await _context.ProjectMilestones.AsNoTracking()
+                        .Where(m => m.ProjectId == project.Id)
+                        .Select(m => m.IsCompleted).ToListAsync();
+                    var doneTasks = topTasks.Count(s => s == "done");
+                    var doneMs = milestones.Count(x => x);
+                    project.ProgressPercent = (topTasks.Count > 0 && milestones.Count > 0)
+                        ? (int)Math.Round(((doneTasks * 100.0 / topTasks.Count) + (doneMs * 100.0 / milestones.Count)) / 2.0)
+                        : topTasks.Count > 0
+                            ? (int)Math.Round(doneTasks * 100.0 / topTasks.Count)
+                            : milestones.Count > 0
+                                ? (int)Math.Round(doneMs * 100.0 / milestones.Count)
+                                : project.ProgressPercent;
+                    project.UpdatedAt = DateTime.Now;
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            return Request.Headers.XRequestedWith == "XMLHttpRequest"
+                ? Json(new { success = true, status = task.Status })
+                : RedirectToAction(nameof(Task));
         }
 
         // POST /Task/AddComment  (khung "Bình luận & trao đổi" trong chi tiết công việc)
         // Ghi bình luận và hoạt động dự án trong phạm vi task mà người dùng được phép truy cập.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddComment(TaskInputModels input)
+        public async Task<IActionResult> AddComment(int taskId, string? content)
         {
-            var uid=User.GetUserId();input.Content=input.Content?.Trim()??"";if(!ModelState.IsValid||string.IsNullOrWhiteSpace(input.Content))return BadRequest();
-            var task=await _context.Tasks.AsNoTracking().FirstOrDefaultAsync(t=>t.Id==input.TaskId);
-            if(task==null)return NotFound();
-            if(task.ProjectId.HasValue){if(!await CanEditProjectAsync(task.ProjectId.Value,uid))return NotFound();}
-            else if(task.UserId!=uid&&task.AssignedTo!=uid)return NotFound();
-            _context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment{TaskId=task.Id,UserId=uid,Content=input.Content,CreatedAt=DateTime.Now});
-            if(task.ProjectId.HasValue)_context.ProjectActivities.Add(new LifeHub.Models.ProjectManagement.ProjectActivity{ProjectId=task.ProjectId.Value,UserId=uid,Action="task_comment",Detail=$"Đã bình luận trong nhiệm vụ #{task.Id}",TargetType="task",TargetId=task.Id,CreatedAt=DateTime.Now});
-            await _context.SaveChangesAsync();return RedirectToAction(nameof(Index));
+            var uid = User.GetUserId();
+            var trimmed = content?.Trim() ?? string.Empty;
+            if (taskId <= 0 || string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 1000) return BadRequest();
+            var task = await _context.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == taskId);
+            if (task == null) return NotFound();
+            if (task.ProjectId.HasValue) { if (!await CanEditProjectAsync(task.ProjectId.Value, uid)) return NotFound(); }
+            else if (task.UserId != uid && task.AssignedTo != uid) return NotFound();
+            _context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment { TaskId = task.Id, UserId = uid, Content = trimmed, CreatedAt = DateTime.Now });
+            if (task.ProjectId.HasValue) _context.ProjectActivities.Add(new LifeHub.Models.ProjectManagement.ProjectActivity { ProjectId = task.ProjectId.Value, UserId = uid, Action = "task_comment", Detail = $"Đã bình luận trong nhiệm vụ #{task.Id}", TargetType = "task", TargetId = task.Id, CreatedAt = DateTime.Now });
+            await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(Index));
         }
 
         private async Task SaveTaskTagsAsync(int taskId, string? rawTags, int userId)
