@@ -1,0 +1,825 @@
+﻿/* =====================================================================
+   LIFEHUB - GOAL MANAGEMENT (MỤC TIÊU)        wwwroot/css/goal.css
+   Chép cấu trúc từ study.css: cùng mục lục, cùng tên class, màu vàng chanh.
+
+   MỤC LỤC
+     1. Biến giao diện (theme sáng / tối)
+     2. Nền tảng: reset, thuộc tính hidden
+     3. Tiêu đề trang và nhóm nút hành động
+     4. Nút bấm
+     5. Thẻ chỉ số (summary)
+     6. Khung nội dung (card, lưới, tiêu đề khối)
+     7. Thanh tiến độ (.bar) và nhãn trạng thái (.status)
+     8. Chip lọc, thanh lọc GET, dòng đếm
+     9. Danh sách mục tiêu (thẻ .goal-item) và nút thao tác
+    10. Dòng rút gọn (.goal-row), số lớn, dải phân bố (.band)
+    11. Trạng thái rỗng và ghi chú
+    12. Trang Đánh giá (review)
+    13. Trang Key Result
+    14. Hộp thoại (modal) và form
+    15. Thông báo nhỏ (toast)
+    16. Responsive
+
+   CỠ CHỮ: không viết số px. Dùng var(--fs-...) trong layout.css.
+   MÀU: chỉ dùng biến --goal-*; màu cứng chỉ cho trạng thái (xanh, đỏ, cam).
+   ===================================================================== */
+
+
+/* =====================================================================
+   1. BIẾN GIAO DIỆN
+   ===================================================================== */
+.goal-page {
+    --goal-bg: #ffffff;
+    --goal-card: #fefce8;
+    --goal-card-strong: #fef08a;
+    --goal-soft: #fef9c3;
+    --goal-border: #fef08a;
+    --goal-text: #713f12;
+    --goal-muted: #64748b;
+    --goal-accent: #ca8a04;
+    --goal-accent-dark: #a16207;
+    --goal-accent-rgb: 202, 138, 4;
+    --goal-danger: #dc2626;
+    --goal-danger-bg: #fef2f2;
+    --goal-overlay: rgba(15, 23, 42, .56);
+    --goal-shadow: 0 6px 20px rgba(202, 138, 4, .05);
+
+    color: var(--goal-text);
+    width: 100%;
+    min-width: 0;
+    transition: background 0.3s ease, color 0.3s ease;
+}
+
+:root[data-theme="dark"] .goal-page,
+html[data-theme="dark"] .goal-page {
+    --goal-bg: #080a0f;
+    --goal-card: #292408;
+    --goal-card-strong: #3d350c;
+    --goal-soft: #54430e;
+    --goal-border: #54430e;
+    --goal-text: #fefce8;
+    --goal-muted: #fde047;
+    --goal-accent: #facc15;
+    --goal-accent-dark: #eab308;
+    --goal-accent-rgb: 250, 204, 21;
+    --goal-danger: #f87171;
+    --goal-danger-bg: rgba(239, 68, 68, .16);
+    --goal-overlay: rgba(2, 6, 23, .72);
+    --goal-shadow: 0 8px 28px rgba(0, 0, 0, .4);
+}
+
+
+/* =====================================================================
+   2. NỀN TẢNG
+   ===================================================================== */
+.goal-page * { box-sizing: border-box; }
+.goal-page h1, .goal-page h2, .goal-page h3, .goal-page p { margin-top: 0; }
+.goal-page button, .goal-page input, .goal-page select, .goal-page textarea { font: inherit; }
+.goal-page a { color: inherit; }
+.goal-page [hidden] { display: none !important; }
+
+
+/* =====================================================================
+   3. TIÊU ĐỀ TRANG VÀ NHÓM NÚT HÀNH ĐỘNG
+   ===================================================================== */
+.goal-page .goal-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+.goal-page .goal-label {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: var(--goal-accent);
+    font-size: var(--fs-eyebrow);
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+.goal-page .goal-heading h1 {
+    margin-bottom: 6px;
+    font-size: var(--fs-page-title);
+    font-weight: 800;
+    letter-spacing: -.6px;
+    color: var(--goal-text);
+}
+.goal-page .goal-heading p {
+    margin-bottom: 0;
+    color: var(--goal-muted);
+    font-size: var(--fs-page-sub);
+    line-height: 1.6;
+}
+.goal-page .heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+
+/* =====================================================================
+   4. NÚT BẤM
+     .goal-btn  .primary  .small  .danger
+   ===================================================================== */
+.goal-page .goal-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 16px;
+    border: 1px solid var(--goal-border);
+    border-radius: 12px;
+    background: var(--goal-card);
+    color: var(--goal-text);
+    font-size: var(--fs-btn);
+    font-weight: 650;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.goal-page .goal-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+.goal-page .goal-btn.primary {
+    border-color: var(--goal-accent);
+    background: var(--goal-accent);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(202, 138, 4, 0.25);
+}
+.goal-page .goal-btn.small { min-height: 32px; padding: 0 12px; border-radius: 9px; font-size: var(--fs-btn-sm); }
+.goal-page .goal-btn.danger { border-color: #dc2626; background: #dc2626; color: #fff; }
+/* Theme tối: màu nhấn vàng sáng nên chữ nút chính phải tối */
+html[data-theme="dark"] .goal-page .goal-btn.primary,
+:root[data-theme="dark"] .goal-page .goal-btn.primary { color: #1c1503; }
+
+
+/* =====================================================================
+   5. THẺ CHỈ SỐ
+   ===================================================================== */
+.goal-page .goal-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+.goal-page .summary-card {
+    position: relative;
+    overflow: hidden;
+    padding: 20px;
+    border-radius: 18px;
+    border: 1px solid var(--goal-border);
+    background: var(--goal-card);
+    box-shadow: var(--goal-shadow);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+.goal-page .summary-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px -6px rgba(0, 0, 0, 0.08);
+}
+.goal-page .summary-card::after {
+    position: absolute;
+    right: -24px;
+    bottom: -36px;
+    width: 105px;
+    height: 105px;
+    border-radius: 50%;
+    background: var(--goal-accent);
+    opacity: 0.12;
+    content: "";
+}
+.goal-page .summary-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--fs-stat-label);
+    font-weight: 600;
+    color: var(--goal-muted);
+}
+.goal-page .summary-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 20px;
+    font-size: var(--fs-stat-badge);
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    background: var(--goal-card-strong);
+    color: var(--goal-accent);
+}
+.goal-page .summary-card h2 {
+    position: relative;
+    z-index: 1;
+    margin: 14px 0 4px;
+    font-size: var(--fs-stat-value);
+    font-weight: 800;
+    letter-spacing: -.6px;
+    color: var(--goal-text);
+}
+.goal-page .summary-card p {
+    margin: 0;
+    color: var(--goal-muted);
+    font-size: var(--fs-stat-note);
+}
+
+
+/* =====================================================================
+   6. KHUNG NỘI DUNG
+     .goal-grid        lưới 2 cột (trái rộng hơn);  .goal-grid.even = 2 cột bằng nhau
+   ===================================================================== */
+.goal-page .goal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+    gap: 18px;
+    margin-bottom: 20px;
+}
+.goal-page .goal-grid.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.goal-page .goal-card {
+    background: var(--goal-bg);
+    border: 1px solid var(--goal-border);
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: var(--goal-shadow);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+.goal-page .goal-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.07);
+}
+.goal-page .section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.goal-page .section-heading h3 {
+    margin: 0 0 4px;
+    font-size: var(--fs-panel-title);
+    font-weight: 800;
+    color: var(--goal-text);
+}
+.goal-page .section-heading p {
+    margin: 0;
+    font-size: var(--fs-panel-sub);
+    color: var(--goal-muted);
+}
+
+
+/* =====================================================================
+   7. THANH TIẾN ĐỘ VÀ NHÃN TRẠNG THÁI
+     .bar > i (style="width:..%")   .bar.done xanh lá   .bar.late đỏ
+     .status.st-graded | st-submitted | st-overdue | st-upcoming
+   ===================================================================== */
+.goal-page .bar {
+    height: 6px;
+    margin: 4px 0;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--goal-card-strong);
+}
+.goal-page .bar i {
+    display: block;
+    height: 100%;
+    border-radius: 10px;
+    background: var(--goal-accent);
+}
+.goal-page .bar.done i { background: #16a34a; }
+.goal-page .bar.late i { background: #dc2626; }
+
+.goal-page .status {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: var(--fs-badge);
+    font-weight: 700;
+    white-space: nowrap;
+}
+.goal-page .st-graded    { background: rgba(22, 163, 74, .14);  color: #15803d; }
+.goal-page .st-submitted { background: rgba(37, 99, 235, .14);  color: #1d4ed8; }
+.goal-page .st-overdue   { background: rgba(220, 38, 38, .14);  color: #b91c1c; }
+.goal-page .st-upcoming  { background: rgba(217, 119, 6, .16);  color: #b45309; }
+html[data-theme="dark"] .goal-page .st-graded,    :root[data-theme="dark"] .goal-page .st-graded    { color: #4ade80; }
+html[data-theme="dark"] .goal-page .st-submitted, :root[data-theme="dark"] .goal-page .st-submitted { color: #93c5fd; }
+html[data-theme="dark"] .goal-page .st-overdue,   :root[data-theme="dark"] .goal-page .st-overdue   { color: #f87171; }
+html[data-theme="dark"] .goal-page .st-upcoming,  :root[data-theme="dark"] .goal-page .st-upcoming  { color: #fbbf24; }
+
+
+/* =====================================================================
+   8. CHIP LỌC, THANH LỌC GET, DÒNG ĐẾM
+   ===================================================================== */
+.goal-page .goal-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.goal-page .goal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid var(--goal-border);
+    border-radius: 999px;
+    background: var(--goal-card);
+    color: var(--goal-muted);
+    font-size: var(--fs-sm);
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.goal-page .goal-chip small { font-size: var(--fs-xs); font-weight: 800; opacity: .8; }
+.goal-page .goal-chip:hover { color: var(--goal-text); }
+.goal-page .goal-chip.active {
+    border-color: var(--goal-accent);
+    background: var(--goal-accent);
+    color: #ffffff;
+}
+html[data-theme="dark"] .goal-page .goal-chip.active,
+:root[data-theme="dark"] .goal-page .goal-chip.active { color: #1c1503; }
+
+.goal-page .goal-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.goal-page .goal-toolbar input,
+.goal-page .goal-toolbar select {
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--goal-border);
+    border-radius: 12px;
+    background: var(--goal-card);
+    color: var(--goal-text);
+    font-size: var(--fs-base);
+}
+.goal-page .goal-toolbar input { flex: 1 1 220px; min-width: 0; }
+.goal-page .goal-toolbar select { flex: 0 1 190px; }
+.goal-page .goal-toolbar input:focus,
+.goal-page .goal-toolbar select:focus { outline: 2px solid var(--goal-accent); outline-offset: 1px; }
+.goal-page .goal-toolbar input::placeholder { color: var(--goal-muted); }
+
+.goal-page .goal-count { margin: 0 0 12px; color: var(--goal-muted); font-size: var(--fs-sm); }
+
+
+/* =====================================================================
+   9. DANH SÁCH MỤC TIÊU (thẻ .goal-item) VÀ NÚT THAO TÁC
+   .goal-item.is-done | is-paused | is-late đổi viền trái theo trạng thái.
+   ===================================================================== */
+/* Thanh chuyển Lưới / Danh sách và lưới thẻ mục tiêu */
+.goal-page .goal-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.goal-page .view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--goal-border); border-radius: 10px; background: var(--goal-card); }
+.goal-page .view-toggle button { height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--goal-muted); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; transition: all .18s ease; }
+.goal-page .view-toggle button.active { background: var(--goal-bg); color: var(--goal-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+
+.goal-page .goal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.goal-page .goal-list.is-list { grid-template-columns: 1fr; gap: 10px; }
+.goal-page .goal-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--goal-border);
+    border-left: 4px solid var(--goal-accent);
+    border-radius: 16px;
+    background: var(--goal-bg);
+    box-shadow: var(--goal-shadow);
+    transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.goal-page .goal-item.is-clickable-card { cursor: pointer; }
+.goal-page .goal-item.is-clickable-card:hover { border-color: var(--goal-accent); transform: translateY(-2px); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, .08); }
+.goal-page .goal-item.is-clickable-card:focus-visible { outline: 2px solid var(--goal-accent); outline-offset: 2px; }
+.goal-page .goal-list.is-list .goal-item {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1fr) auto;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 14px 18px;
+}
+.goal-page .goal-list.is-list .goal-item-top,
+.goal-page .goal-list.is-list h3,
+.goal-page .goal-list.is-list .goal-item-desc { grid-column: 1; margin: 2px 0; }
+.goal-page .goal-list.is-list .goal-item-progress,
+.goal-page .goal-list.is-list .goal-item-foot { grid-column: 2; margin: 2px 0; }
+.goal-page .goal-list.is-list .card-actions { grid-column: 3; grid-row: 1 / span 4; margin-top: 0; padding-top: 0; }
+@media (max-width: 900px) {
+    .goal-page .goal-list.is-list .goal-item { grid-template-columns: 1fr; }
+    .goal-page .goal-list.is-list .card-actions { grid-column: 1; grid-row: auto; }
+}
+.goal-page .goal-item.is-done   { border-left-color: #16a34a; }
+.goal-page .goal-item.is-paused { border-left-color: var(--goal-muted); opacity: .85; }
+.goal-page .goal-item.is-late   { border-left-color: #dc2626; }
+.goal-page .goal-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.goal-page .goal-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.goal-page .goal-tag {
+    padding: 4px 9px;
+    border-radius: 20px;
+    background: var(--goal-card-strong);
+    color: var(--goal-accent);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+}
+.goal-page .goal-item h3 { margin: 10px 0 6px; font-size: var(--fs-card-title); font-weight: 800; }
+.goal-page .goal-item h3 a { text-decoration: none; }
+.goal-page .goal-item h3 a:hover { color: var(--goal-accent); }
+.goal-page .goal-item-desc { margin: 0 0 10px; color: var(--goal-muted); font-size: var(--fs-card-text); line-height: 1.5; }
+.goal-page .goal-item-progress { margin-bottom: 10px; }
+.goal-page .goal-item-progress-top { display: flex; justify-content: space-between; color: var(--goal-muted); font-size: var(--fs-meta); }
+.goal-page .goal-item-progress-top strong { color: var(--goal-text); }
+.goal-page .goal-item-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--goal-card);
+    color: var(--goal-muted);
+    font-size: var(--fs-meta);
+}
+.goal-page .goal-item-foot strong { color: var(--goal-text); }
+.goal-page .card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; }
+.goal-page .card-actions form { margin: 0; }
+
+.goal-page .row-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.goal-page .row-actions form { margin: 0; }
+.goal-page .row-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 11px;
+    border: 1px solid var(--goal-border);
+    border-radius: 8px;
+    background: var(--goal-card);
+    color: var(--goal-text);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+.goal-page .row-btn:hover { border-color: var(--goal-accent); color: var(--goal-accent); }
+.goal-page .row-btn.danger:hover { border-color: #dc2626; color: #dc2626; }
+.goal-page .due-hint.overdue { color: #dc2626; font-weight: 700; }
+
+
+/* =====================================================================
+   10. DÒNG RÚT GỌN, SỐ LỚN, DẢI PHÂN BỐ
+   ===================================================================== */
+.goal-page .goal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background: var(--goal-card);
+    border: 1px solid var(--goal-border);
+    transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.goal-page .goal-row.is-clickable-card { cursor: pointer; }
+.goal-page .goal-row.is-clickable-card:hover { border-color: var(--goal-accent); transform: translateY(-1px); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .08); }
+.goal-page .goal-row.is-clickable-card:focus-visible { outline: 2px solid var(--goal-accent); outline-offset: 2px; }
+.goal-page .goal-row-info { min-width: 0; }
+.goal-page .goal-row-title { font-size: var(--fs-md); font-weight: 750; text-decoration: none; }
+.goal-page a.goal-row-title:hover { color: var(--goal-accent); }
+.goal-page .goal-meta { margin-top: 3px; color: var(--goal-muted); font-size: var(--fs-meta); }
+.goal-page .goal-row-side { width: 150px; flex-shrink: 0; }
+.goal-page .goal-row-side-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--goal-muted); font-size: var(--fs-meta); }
+.goal-page .goal-row-side-top strong { color: var(--goal-text); }
+
+.goal-page .big-number { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.goal-page .big-number strong { font-size: var(--fs-stat-value); font-weight: 800; letter-spacing: -.6px; }
+.goal-page .big-number span { color: var(--goal-muted); font-size: var(--fs-base); }
+
+.goal-page .band-list { display: grid; gap: 12px; }
+.goal-page .band { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; align-items: center; gap: 12px; font-size: var(--fs-sm); }
+.goal-page .band > span { color: var(--goal-muted); }
+.goal-page .band strong { text-align: right; color: var(--goal-text); font-size: var(--fs-sm); }
+.goal-page .band .bar { height: 8px; margin: 0; }
+
+
+/* =====================================================================
+   11. TRẠNG THÁI RỖNG VÀ GHI CHÚ
+   ===================================================================== */
+.goal-page .goal-empty { padding: 18px; text-align: center; font-size: var(--fs-sm); color: var(--goal-muted); line-height: 1.7; }
+.goal-page .goal-empty .goal-btn { margin-top: 10px; }
+.goal-page .goal-note { margin: 14px 0 0; font-size: var(--fs-xs); color: var(--goal-muted); line-height: 1.6; }
+
+
+/* =====================================================================
+   12. TRANG ĐÁNH GIÁ
+   ===================================================================== */
+.goal-page .review-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.goal-page .review-hero h2 { margin: 0 0 6px; font-size: var(--fs-panel-title); font-weight: 800; }
+.goal-page .review-final { min-width: 180px; text-align: right; }
+.goal-page .review-final strong { display: block; font-size: var(--fs-stat-value); font-weight: 800; letter-spacing: -.6px; }
+.goal-page .review-final span { display: block; color: var(--goal-muted); font-size: var(--fs-sm); }
+.goal-page .review-form textarea {
+    width: 100%;
+    min-height: 180px;
+    padding: 10px 12px;
+    border: 1px solid var(--goal-border);
+    border-radius: 10px;
+    background: var(--goal-card);
+    color: var(--goal-text);
+    font-size: var(--fs-field-input);
+    line-height: 1.6;
+    resize: vertical;
+}
+.goal-page .review-form textarea:focus { outline: 2px solid var(--goal-accent); outline-offset: 1px; }
+
+
+/* =====================================================================
+   13. TRANG KEY RESULT
+   ===================================================================== */
+.goal-page .kr-group { margin-bottom: 20px; }
+.goal-page .kr-group-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.goal-page .kr-group-eyebrow { display: block; margin-bottom: 4px; color: var(--goal-accent); font-size: var(--fs-xs); font-weight: 800; letter-spacing: 1px; }
+.goal-page .kr-group-head h3 { margin: 0 0 2px; font-size: var(--fs-panel-title); font-weight: 800; }
+.goal-page .kr-row {
+    margin-bottom: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--goal-border);
+    border-radius: 14px;
+    background: var(--goal-bg);
+    box-shadow: var(--goal-shadow);
+}
+.goal-page .kr-row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.goal-page .kr-title { font-size: var(--fs-card-title); font-weight: 750; }
+.goal-page .kr-value { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 4px; }
+.goal-page .kr-value strong { font-size: var(--fs-3xl); font-weight: 800; }
+.goal-page .kr-value span { color: var(--goal-muted); font-size: var(--fs-base); }
+.goal-page .kr-value em { margin-left: auto; color: var(--goal-accent); font-size: var(--fs-md); font-style: normal; font-weight: 800; }
+.goal-page .kr-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--goal-muted); font-size: var(--fs-meta); }
+.goal-page .kr-quick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.goal-page .kr-quick form { display: flex; align-items: center; gap: 8px; margin: 0; }
+.goal-page .kr-quick input[type="number"] {
+    width: 110px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--goal-border);
+    border-radius: 8px;
+    background: var(--goal-card);
+    color: var(--goal-text);
+    font-size: var(--fs-base);
+}
+.goal-page .kr-quick input[type="number"]:focus { outline: 2px solid var(--goal-accent); outline-offset: 1px; }
+
+
+/* =====================================================================
+   14. HỘP THOẠI (MODAL) VÀ FORM (CHUẨN PHÂN HỆ WORK - BẢNG MÀU VÀNG/AMBER)
+   - .goal-modal: lớp phủ toàn màn hình (fixed), chứa .goal-modal-backdrop và .goal-modal-box.
+   - .goal-modal-box: hộp thoại chính bo góc 24px, cuộn dọc khi vượt chiều cao màn hình.
+   - .goal-detail-information + .goal-detail-field: lưới 2 cột xem chi tiết mục tiêu / KR.
+   - .goal-form-grid + .field: lưới nhập liệu 2 cột, input/select cao 48px bo 14px nền pastel.
+   - .goal-delete-content: khối xác nhận xóa có biểu tượng cảnh báo đỏ.
+   Modal là con trực tiếp của .goal-page (không đặt trong thẻ có transform).
+   ===================================================================== */
+body.goal-modal-open { overflow: hidden; }
+
+.goal-page .goal-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.goal-page .goal-modal[hidden] { display: none; }
+.goal-page .goal-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--goal-overlay);
+    backdrop-filter: blur(4px);
+}
+.goal-page .goal-modal-box {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 580px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 28px;
+    border: 1px solid var(--goal-border);
+    border-radius: 24px;
+    background: var(--goal-bg);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .28);
+}
+.goal-page .goal-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.goal-page .goal-modal-head .goal-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--goal-accent);
+}
+.goal-page .goal-modal-head h2,
+.goal-page .goal-modal-head h3 { margin: 0; font-size: var(--fs-modal-title); font-weight: 800; color: var(--goal-text); }
+.goal-page .goal-modal-close {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 1px solid var(--goal-border);
+    border-radius: 12px;
+    background: var(--goal-card);
+    color: var(--goal-muted);
+    font-size: var(--fs-2xl);
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.goal-page .goal-modal-close:hover {
+    background: var(--goal-card-strong);
+    border-color: var(--goal-accent);
+    color: var(--goal-accent-dark);
+}
+
+/* Lưới xem chi tiết mục tiêu & Key Result */
+.goal-page .detail-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border-left: 4px solid var(--goal-accent);
+    border-radius: 12px;
+    background: var(--goal-card);
+}
+.goal-page .detail-banner strong { font-size: var(--fs-card-title); color: var(--goal-text); }
+.goal-page .goal-detail-information {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.goal-page .goal-detail-field {
+    padding: 12px 14px;
+    border: 1px solid var(--goal-border);
+    border-radius: 14px;
+    background: var(--goal-card);
+}
+.goal-page .goal-detail-field.full { grid-column: 1 / -1; }
+.goal-page .goal-detail-field span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--goal-muted);
+    font-size: var(--fs-detail-label);
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.goal-page .goal-detail-field strong {
+    display: block;
+    font-size: var(--fs-detail-value);
+    font-weight: 700;
+    color: var(--goal-text);
+    overflow-wrap: anywhere;
+}
+.goal-page .kr-detail-quick { margin-top: 16px; }
+.goal-page .kr-quick-inline { display: flex; gap: 10px; align-items: center; }
+.goal-page .kr-quick-inline input { flex: 1; }
+.goal-page .inline-form { display: inline-flex; margin: 0; }
+
+/* Chân modal & nút Xóa */
+.goal-page .goal-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.goal-page .goal-modal-foot .goal-btn { min-height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 700; }
+.goal-page .goal-btn.danger-outline {
+    margin-right: auto;
+    background: var(--goal-danger-bg);
+    border-color: rgba(220, 38, 38, .28);
+    color: var(--goal-danger);
+}
+.goal-page .goal-btn.danger-outline:hover { background: var(--goal-danger); border-color: var(--goal-danger); color: #fff; }
+
+.goal-page .goal-delete-content {
+    padding: 20px;
+    border: 1px solid rgba(220, 38, 38, .25);
+    border-radius: 18px;
+    background: var(--goal-danger-bg);
+    text-align: center;
+}
+.goal-page .goal-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, .15);
+    color: var(--goal-danger);
+    font-size: 22px;
+    font-weight: 900;
+}
+.goal-page .goal-delete-content h3 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: var(--goal-text); }
+.goal-page .goal-delete-content p { margin: 4px 0 0; font-size: var(--fs-base); color: var(--goal-muted); }
+
+.goal-page .goal-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.goal-page .goal-form-grid .full { grid-column: 1 / -1; }
+.goal-page .field label { display: block; margin-bottom: 6px; font-size: var(--fs-field-label); font-weight: 700; color: var(--goal-muted); }
+.goal-page .field label .required { color: var(--goal-danger); font-weight: 800; }
+.goal-page .field input,
+.goal-page .field select {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--goal-border);
+    border-radius: 14px;
+    background: var(--goal-card);
+    color: var(--goal-text);
+    font-size: var(--fs-field-input);
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.goal-page .field textarea {
+    width: 100%;
+    min-height: 92px;
+    padding: 12px 14px;
+    border: 1px solid var(--goal-border);
+    border-radius: 14px;
+    background: var(--goal-card);
+    color: var(--goal-text);
+    font-size: var(--fs-field-input);
+    resize: vertical;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.goal-page .field input:focus,
+.goal-page .field select:focus,
+.goal-page .field textarea:focus {
+    outline: none;
+    border-color: var(--goal-accent);
+    box-shadow: 0 0 0 3px rgba(var(--goal-accent-rgb), .18);
+    background: var(--goal-bg);
+}
+.goal-page .field small { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--goal-muted); }
+.goal-page .form-error {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border: 1px solid rgba(220, 38, 38, .28);
+    border-radius: 12px;
+    background: var(--goal-danger-bg);
+    color: var(--goal-danger);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+}
+.goal-page .field.invalid input,
+.goal-page .field.invalid select,
+.goal-page .field.invalid textarea,
+.goal-page .field .is-invalid {
+    border-color: var(--goal-danger) !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+
+
+/* =====================================================================
+   15. THÔNG BÁO NHỎ (TOAST)  - _GoalFlash.cshtml
+   ===================================================================== */
+.goal-page .goal-toast-stack {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 1300;
+    display: grid;
+    gap: 8px;
+    max-width: 340px;
+}
+.goal-page .goal-toast {
+    padding: 12px 16px;
+    border: 1px solid var(--goal-border);
+    border-radius: 12px;
+    background: var(--goal-card-strong);
+    color: var(--goal-text);
+    font-size: var(--fs-base);
+    font-weight: 600;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+}
+.goal-page .goal-toast.error { border-color: #dc2626; background: rgba(220, 38, 38, .12); color: #dc2626; }
+
+
+/* =====================================================================
+   16. RESPONSIVE (mốc chuẩn LIFEHUB: 1024px và 640px)
+   ===================================================================== */
+@media (max-width: 1024px) {
+    .goal-page .goal-summary { grid-template-columns: repeat(2, 1fr); }
+    .goal-page .goal-grid,
+    .goal-page .goal-grid.even { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .goal-page .goal-summary { grid-template-columns: 1fr; }
+    .goal-page .goal-heading { flex-direction: column; align-items: flex-start; }
+    .goal-page .goal-form-grid,
+    .goal-page .goal-detail-information { grid-template-columns: 1fr; }
+    .goal-page .goal-toolbar select { flex: 1 1 100%; }
+    .goal-page .goal-row { flex-direction: column; align-items: stretch; }
+    .goal-page .goal-row-side { width: 100%; }
+    .goal-page .band { grid-template-columns: 70px minmax(0, 1fr) 70px; }
+    .goal-page .review-final { text-align: left; }
+}
+@media (max-width: 560px) {
+    .goal-page .summary-card h2 { font-size: var(--fs-stat-value-mobile); }
+}

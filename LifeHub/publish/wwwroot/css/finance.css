@@ -1,0 +1,1210 @@
+/* =====================================================================
+   LIFEHUB - FINANCE MANAGEMENT (TÀI CHÍNH)        wwwroot/css/finance.css
+
+   Cấu trúc, tên class và bảng cỡ chữ GIỐNG HỆT study.css (file mẫu của LIFEHUB).
+   Mục 1 chốt toàn bộ màu của phân hệ; mục 2 đến 6 là khối dùng chung (nền tảng, tiêu đề,
+   nút, thẻ chỉ số, card) sao chép từ study.css đổi tiền tố .study- thành .finance-.
+
+   MỤC LỤC
+     1. BIẾN GIAO DIỆN
+     2. NỀN TẢNG
+     3. TIÊU ĐỀ TRANG VÀ NHÓM NÚT HÀNH ĐỘNG
+     4. NÚT BẤM VÀ Ô LỌC
+     5. THẺ CHỈ SỐ (4 thẻ ở đầu mỗi trang)
+     6. KHUNG NỘI DUNG
+     7. BIỂU ĐỒ DÒNG TIỀN (trang Tổng quan)
+     8. THANH TIẾN ĐỘ VÀ DANH SÁCH DANH MỤC / NGÂN SÁCH
+     9. TRẠNG THÁI RỖNG VÀ GHI CHÚ
+    10. BẢNG DỮ LIỆU
+    11. CHIP LỌC VÀ THANH LỌC GET
+    12. MÀU SỐ TIỀN VÀ NHÃN TRẠNG THÁI
+    13. HỘP THOẠI (MODAL) VÀ FORM
+    14. THÔNG BÁO NHỎ (TOAST)
+    15. THẺ VÍ (trang Ví)
+    16. THẺ MỤC TIÊU TIẾT KIỆM (trang Mục tiêu)
+    17. THẺ DANH MỤC VÀ NGÂN SÁCH (trang Danh mục)
+    18. BÁO CÁO VÀ NGÂN SÁCH THEO DANH MỤC (trang Báo cáo, trang Danh mục)
+    19. RESPONSIVE (gom hết ở đây)
+
+   File này đã GỘP finance-modules.css. Chỉ nạp một file: ~/css/finance.css.
+   Modal chuẩn là .finance-modal-box (mục 13). Kiểu cũ .finance-modal-content + .show
+   vẫn được giữ ở cuối mục 13 để các view chưa chuyển không bị vỡ; view mới KHÔNG dùng.
+
+   QUY TẮC
+     - Mọi selector bắt đầu bằng .finance-page (modal là con trực tiếp của .finance-page).
+     - Màu: chỉ dùng var(--finance-...) ở mục 1. Không viết mã màu cứng, trừ màu nhận diện
+       truyền từ C# qua style="--xxx-color:..." và bóng đổ trung tính rgba(0,0,0,x).
+     - Cỡ chữ: chỉ dùng var(--fs-...) trong layout.css (TYPOGRAPHY TOKENS), không viết số px.
+     - Tên class đặt theo vai trò như study: finance-btn, finance-heading, finance-label, finance-summary,
+       summary-card, finance-card, section-heading, finance-chip, finance-modal(-box/-head/-foot), field...
+       Không dùng BEM (__ và --); trạng thái dùng class rời như .active, .primary, .small.
+     - Thuộc tính hidden luôn thắng; JS chỉ cần bật tắt hidden.
+     - Phần CSS thêm mới đặt đúng mục, không thêm cuối file.
+   ===================================================================== */
+
+/* =====================================================================
+   1. BIẾN GIAO DIỆN  (CHỐT MÀU TẠI ĐÂY - cùng cấu trúc với study.css)
+   Tất cả màu của phân hệ nằm ở khối này, mục 2 trở xuống chỉ dùng var(--finance-...).
+   Màu nhận diện: hồng (rose). Đổi màu phân hệ = chỉ sửa khối này.
+     --finance-bg           nền trang và nền thẻ nội dung
+     --finance-card         nền thẻ nhạt (thẻ chỉ số, ô nhập, nút phụ)
+     --finance-card-strong  nền nhấn mạnh (badge, thanh tiến độ, toast)
+     --finance-soft         màu phụ (nền thanh tiến độ, cột mục tiêu)
+     --finance-border       viền
+     --finance-text         chữ chính          --finance-muted        chữ phụ
+     --finance-accent       màu nhấn           --finance-accent-dark  màu nhấn đậm
+     --finance-accent-rgb   màu nhấn dạng "r, g, b" để viết rgba(var(--finance-accent-rgb), .2)
+     --finance-on-accent    chữ nằm trên nền màu nhấn
+     --finance-success / -warn / -danger / -info (+ "-bg" là nền nhạt tương ứng)
+     --finance-overlay      nền mờ phía sau modal
+     --finance-shadow       bóng đổ chuẩn của thẻ
+   ===================================================================== */
+
+/* Theme sáng */
+.finance-page {
+    --finance-bg: #ffffff;
+    --finance-card: #fff0f3;
+    --finance-card-strong: #ffe2e8;
+    --finance-soft: #ffd4de;
+    --finance-border: #fed5df;
+    --finance-text: #2d161e;
+    --finance-muted: #8a6873;
+    --finance-accent: #e11d48;
+    --finance-accent-dark: #be123c;
+    --finance-accent-rgb: 225, 29, 72;
+    --finance-on-accent: #ffffff;
+    --finance-income: #10b981;
+    --finance-expense: #f43f5e;
+    --finance-success: #15803d;
+    --finance-success-bg: rgba(22, 163, 74, .14);
+    --finance-warn: #b45309;
+    --finance-warn-bg: rgba(217, 119, 6, .14);
+    --finance-danger: #dc2626;
+    --finance-danger-bg: rgba(220, 38, 38, .12);
+    --finance-info: #0369a1;
+    --finance-info-bg: rgba(2, 132, 199, .12);
+    --finance-overlay: rgba(15, 23, 42, .52);
+    --finance-shadow: 0 6px 20px rgba(225, 29, 72, .05);
+
+    color: var(--finance-text);
+    width: 100%;
+    min-width: 0;
+    transition: background 0.3s ease, color 0.3s ease;
+}
+
+/* Theme tối: chỉ ghi đè giá trị biến, không viết lại rule nào khác.
+   Layout đặt data-theme="dark" lên <html>. Viết hai dạng selector để chắc chắn khớp. */
+:root[data-theme="dark"] .finance-page,
+html[data-theme="dark"] .finance-page {
+    --finance-bg: #080a0f;
+    --finance-card: #180c13;
+    --finance-card-strong: #2a111e;
+    --finance-soft: #381527;
+    --finance-border: #4e182e;
+    --finance-text: #fdf2f4;
+    --finance-muted: #c99eab;
+    --finance-accent: #fb7185;
+    --finance-accent-dark: #f43f5e;
+    --finance-accent-rgb: 251, 113, 133;
+    --finance-on-accent: #2a0510;
+    --finance-income: #34d399;
+    --finance-expense: #fb7185;
+    --finance-success: #4ade80;
+    --finance-success-bg: rgba(74, 222, 128, .16);
+    --finance-warn: #fbbf24;
+    --finance-warn-bg: rgba(251, 191, 36, .16);
+    --finance-danger: #f87171;
+    --finance-danger-bg: rgba(248, 113, 113, .16);
+    --finance-info: #7dd3fc;
+    --finance-info-bg: rgba(56, 189, 248, .16);
+    --finance-overlay: rgba(8, 10, 15, .65);
+    --finance-shadow: 0 8px 28px rgba(0, 0, 0, .4);
+}
+
+/* =====================================================================
+   2. NỀN TẢNG
+   ===================================================================== */
+.finance-page *, .finance-page *::before, .finance-page *::after { box-sizing: border-box; }
+.finance-page h1, .finance-page h2, .finance-page h3, .finance-page p { margin-top: 0; }
+.finance-page button, .finance-page input, .finance-page select { font: inherit; }
+
+/* Đảm bảo thuộc tính hidden luôn có tác dụng, kể cả khi phần tử đã có display: flex/grid.
+   JS ẩn/hiện modal, toast, dòng bảng chỉ bằng element.hidden = true/false. */
+.finance-page [hidden] { display: none !important; }
+
+
+
+/* =====================================================================
+   3. TIÊU ĐỀ TRANG VÀ NHÓM NÚT HÀNH ĐỘNG
+   Cấu trúc View:
+     <header class="finance-heading">
+       <div><span class="finance-label">…</span><h1>…</h1><p>…</p></div>
+       <div class="heading-actions"> các nút .finance-btn </div>
+     </header>
+   ===================================================================== */
+.finance-page .finance-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 22px;
+    margin-bottom: 26px;
+}
+.finance-page .finance-label {
+    display: inline-block;
+    margin-bottom: 9px;
+    color: var(--finance-accent-dark);
+    font-size: var(--fs-eyebrow);
+    font-weight: 800;
+    letter-spacing: 1.6px;
+}
+.finance-page .finance-heading h1 {
+    margin-bottom: 8px;
+    color: var(--finance-text);
+    font-size: var(--fs-page-title);
+    font-weight: 800;
+    letter-spacing: -.8px;
+}
+.finance-page .finance-heading p {
+    margin-bottom: 0;
+    color: var(--finance-muted);
+    font-size: var(--fs-page-sub);
+    line-height: 1.6;
+}
+.finance-page .heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+
+
+/* =====================================================================
+   4. NÚT BẤM VÀ Ô LỌC
+     .finance-btn            nút phụ (nền nhạt)
+     .finance-btn.primary    nút chính, mỗi khu vực chỉ nên có một
+     .finance-btn.small      nút nhỏ trong thẻ
+     .finance-btn.danger     nút xóa trong modal xác nhận
+     .finance-select         ô chọn / ô nhập dùng trong thanh lọc và tiêu đề trang
+     .row-btn                nút nhỏ trong cột thao tác và cuối thẻ (thêm .danger cho nút xóa)
+   Dùng được cho cả <button> lẫn <a>.
+   ===================================================================== */
+.finance-page .finance-btn {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 16px;
+    border: 1px solid var(--finance-border);
+    border-radius: 10px;
+    background: var(--finance-card);
+    color: var(--finance-text);
+    font-size: var(--fs-btn);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform .2s ease, filter .2s ease, background .2s ease;
+}
+.finance-page .finance-btn:hover { transform: translateY(-1px); filter: brightness(.98); }
+.finance-page .finance-btn.primary {
+    border-color: var(--finance-accent);
+    background: var(--finance-accent);
+    color: var(--finance-on-accent);
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--finance-accent) 24%, transparent);
+}
+.finance-page .finance-btn.small { min-height: 32px; padding: 0 12px; border-radius: 9px; font-size: var(--fs-btn-sm); }
+.finance-page .finance-btn.danger { border-color: var(--finance-danger); background: var(--finance-danger); color: var(--finance-on-accent); }
+.finance-page .finance-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+/* Theme tối: màu nhấn sáng hơn nên chữ nút chính phải tối để đọc được */
+html[data-theme="dark"] .finance-page .finance-btn.primary,
+:root[data-theme="dark"] .finance-page .finance-btn.primary { color: var(--finance-on-accent); }
+
+.finance-page .finance-select {
+    min-height: 42px;
+    padding: 0 34px 0 13px;
+    border: 1px solid var(--finance-border);
+    border-radius: 10px;
+    outline: none;
+    background: var(--finance-bg);
+    color: var(--finance-text);
+    font-size: var(--fs-base);
+    cursor: pointer;
+}
+.finance-page .finance-select[type="date"],
+.finance-page .finance-select[type="search"] { padding-right: 12px; cursor: text; }
+.finance-page .finance-select:focus {
+    border-color: var(--finance-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--finance-accent) 17%, transparent);
+}
+
+.finance-page .row-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.finance-page .row-btn {
+    padding: 6px 11px;
+    border: 1px solid var(--finance-border);
+    border-radius: 8px;
+    background: var(--finance-card);
+    color: var(--finance-text);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+.finance-page .row-btn:hover { border-color: var(--finance-accent); color: var(--finance-accent-dark); }
+.finance-page .row-btn.danger:hover { border-color: var(--finance-danger); color: var(--finance-danger); }
+
+
+
+/* =====================================================================
+   5. THẺ CHỈ SỐ (4 thẻ ở đầu mỗi trang)
+   Cấu trúc View:
+     <section class="finance-summary">
+       <div class="summary-card [income-card|expense-card|balance-card|saving-card]">
+         <div class="summary-top"><span>Tên chỉ số</span><span class="summary-badge">NHÃN</span></div>
+         <h2>Giá trị</h2>
+         <p>Mô tả ngắn</p>
+       </div>  ×4
+     </section>
+   Giá trị do C# tính sẵn, View chỉ in ra. Bốn lớp màu nền: thu (xanh lá), chi (hồng),
+   số dư (tím nhạt), tiết kiệm (vàng nhạt).
+   ===================================================================== */
+.finance-page .finance-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+}
+.finance-page .summary-card {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    padding: 19px 20px;
+    border: 1px solid var(--finance-border);
+    border-radius: 16px;
+    background: var(--finance-card);
+    box-shadow: var(--finance-shadow);
+}
+/* Hình tròn trang trí ở góc dưới bên phải */
+.finance-page .summary-card::after {
+    position: absolute;
+    right: -22px;
+    bottom: -36px;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--finance-accent) 10%, transparent);
+    content: "";
+}
+.finance-page .income-card  { background: color-mix(in srgb, var(--finance-card) 78%, #d9f4e9); }
+.finance-page .expense-card { background: color-mix(in srgb, var(--finance-card) 78%, #ffe0e8); }
+.finance-page .balance-card { background: color-mix(in srgb, var(--finance-card) 78%, #e6e3ff); }
+.finance-page .saving-card  { background: color-mix(in srgb, var(--finance-card) 78%, #fff0cb); }
+.finance-page .summary-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--finance-muted);
+    font-size: var(--fs-stat-label);
+    font-weight: 600;
+}
+/* Badge nhỏ. Cũng dùng làm nhãn danh mục, mã ví, tháng ngân sách. */
+.finance-page .summary-badge {
+    padding: 5px 8px;
+    border-radius: 20px;
+    background: var(--finance-card-strong);
+    color: var(--finance-accent-dark);
+    font-size: var(--fs-stat-badge);
+    font-weight: 800;
+    letter-spacing: .5px;
+    white-space: nowrap;
+}
+.finance-page .summary-card h2 {
+    position: relative;
+    z-index: 1;
+    overflow-wrap: anywhere;
+    margin: 16px 0 5px;
+    color: var(--finance-text);
+    font-size: var(--fs-stat-value);
+    font-weight: 800;
+    letter-spacing: -.5px;
+}
+.finance-page .summary-card p { margin: 0; color: var(--finance-muted); font-size: var(--fs-stat-note); }
+.finance-page .summary-card small { position: relative; z-index: 1; display: block; margin-top: 6px; font-size: var(--fs-xs); font-weight: 700; }
+
+
+
+/* =====================================================================
+   6. KHUNG NỘI DUNG
+     .finance-grid     lưới 2 cột (cột trái rộng hơn), về 1 cột trên màn nhỏ
+     .finance-card     thẻ nội dung chuẩn
+     .finance-block    khoảng cách phía trên giữa các thẻ xếp dọc
+     .section-heading  tiêu đề của một khối: <div><h3>…</h3><p>…</p></div> + nút (tuỳ chọn)
+   ===================================================================== */
+.finance-page .finance-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+    gap: 17px;
+    margin-bottom: 18px;
+}
+.finance-page .finance-card {
+    min-width: 0;
+    padding: 21px;
+    border: 1px solid var(--finance-border);
+    border-radius: 16px;
+    background: var(--finance-bg);
+    box-shadow: var(--finance-shadow);
+}
+.finance-page .finance-block { margin-top: 18px; }
+.finance-page .section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 19px;
+}
+.finance-page .section-heading h3 { margin: 0 0 5px; color: var(--finance-text); font-size: var(--fs-panel-title); font-weight: 800; }
+.finance-page .section-heading p { margin: 0; color: var(--finance-muted); font-size: var(--fs-panel-sub); }
+
+
+
+/* =====================================================================
+   7. BIỂU ĐỒ DÒNG TIỀN (trang Tổng quan)
+   finance.js (mục 9) vẽ .chart-group > .chart-bars > .chart-bar.income | .expense
+   từ dữ liệu C# render sẵn trong #monthlyChartData / #weeklyChartData.
+   ===================================================================== */
+.finance-page .chart-legend { display: flex; gap: 16px; margin: 0 0 12px 42px; color: var(--finance-muted); font-size: var(--fs-xs); }
+.finance-page .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.finance-page .chart-legend i { width: 8px; height: 8px; border-radius: 3px; }
+.finance-page .legend-income  { background: var(--finance-income); }
+.finance-page .legend-expense { background: var(--finance-expense); }
+.finance-page .money-chart { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 9px; height: 220px; }
+.finance-page .chart-y-labels {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0 0 22px;
+    color: var(--finance-muted);
+    font-size: var(--fs-2xs);
+    text-align: right;
+}
+.finance-page .chart-content { position: relative; min-width: 0; height: 100%; }
+.finance-page .chart-grid-lines {
+    position: absolute;
+    inset: 0 0 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+}
+.finance-page .chart-grid-lines span { border-top: 1px dashed var(--finance-border); }
+.finance-page .chart-columns {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    height: 100%;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 8px;
+    overflow: hidden;
+}
+.finance-page .chart-group { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; }
+.finance-page .chart-bars { display: flex; width: min(100%, 46px); height: calc(100% - 22px); align-items: flex-end; justify-content: center; gap: 5px; }
+.finance-page .chart-bar { width: 11px; min-height: 2px; border-radius: 5px 5px 2px 2px; transition: height .35s ease; }
+.finance-page .chart-bar.income  { background: var(--finance-income); }
+.finance-page .chart-bar.expense { background: var(--finance-expense); }
+.finance-page .chart-group small { color: var(--finance-muted); font-size: var(--fs-2xs); }
+
+
+
+/* =====================================================================
+   8. THANH TIẾN ĐỘ VÀ DANH SÁCH DANH MỤC / NGÂN SÁCH
+   Thanh tiến độ dùng chung toàn phân hệ:
+     <div class="progress-track [tall]"><i class="[warn|over]" style="width:@percent%"></i></div>
+     .tall = thanh dày;  .warn từ 80% hạn mức (cam);  .over từ 100% (đỏ).
+   Dòng danh mục: .category-item > .category-info (tên + số tiền) + .progress-track
+   ===================================================================== */
+.finance-page .progress-track { height: 7px; overflow: hidden; border-radius: 20px; background: var(--finance-soft); }
+.finance-page .progress-track.tall { height: 10px; }
+.finance-page .progress-track > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--finance-accent);
+    transition: width .35s ease;
+}
+.finance-page .progress-track > i.warn { background: var(--finance-warn); }
+.finance-page .progress-track > i.over { background: var(--finance-danger); }
+
+.finance-page .expense-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 4px 0 20px;
+    padding: 13px 14px;
+    border-radius: 12px;
+    background: var(--finance-card);
+}
+.finance-page .expense-total span { color: var(--finance-muted); font-size: var(--fs-sm); }
+.finance-page .expense-total h2 { margin: 0; color: var(--finance-text); font-size: var(--fs-2xl); }
+.finance-page .category-list { display: flex; max-height: 260px; flex-direction: column; gap: 14px; overflow-y: auto; padding-right: 4px; }
+.finance-page .category-list.roomy { max-height: none; margin-top: 20px; gap: 20px; }
+.finance-page .category-item { min-width: 0; }
+.finance-page .category-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: var(--finance-text);
+    font-size: var(--fs-sm);
+}
+.finance-page .category-info strong { font-size: var(--fs-sm); white-space: nowrap; }
+.finance-page .category-info.spaced { margin: 9px 0 0; color: var(--finance-muted); }
+
+
+
+/* =====================================================================
+   9. TRẠNG THÁI RỖNG VÀ GHI CHÚ
+   Luôn viết lời hướng dẫn hành động: "Chưa có … Bấm "+ Thêm …" để bắt đầu."
+     .finance-empty   khối trống (có thể có <strong> tiêu đề + <p> mô tả)
+     .finance-note    dòng ghi chú nhỏ trong modal / thẻ (thêm .warn để nhấn mạnh)
+     .muted           chữ phụ
+   ===================================================================== */
+.finance-page .finance-empty { padding: 22px 12px; color: var(--finance-muted); font-size: var(--fs-sm); text-align: center; }
+.finance-page .finance-empty strong { display: block; color: var(--finance-text); font-size: var(--fs-base); }
+.finance-page .finance-empty p { margin: 5px 0 12px; }
+.finance-page .finance-empty > span { display: block; margin-bottom: 8px; color: var(--finance-accent); font-size: var(--fs-2xl); }
+.finance-page .finance-page-note { margin: 0 0 16px; color: var(--finance-muted); font-size: var(--fs-xs); }
+.finance-page .budget-empty-note { margin: 12px 0 0; padding: 11px 13px; border-radius: 10px; background: var(--finance-card); color: var(--finance-muted); font-size: var(--fs-xs); line-height: 1.6; }
+.finance-page .finance-note { margin: 0 0 14px; color: var(--finance-muted); font-size: var(--fs-sm); line-height: 1.6; }
+.finance-page .finance-note.warn { color: var(--finance-warn); font-weight: 600; }
+.finance-page .finance-note:empty { display: none; }
+.finance-page .muted { color: var(--finance-muted); }
+
+
+
+/* =====================================================================
+   10. BẢNG DỮ LIỆU
+     <div class="table-wrap"><table class="finance-table"> … </table></div>
+   .table-wrap cho phép cuộn ngang trên màn nhỏ.
+     td.right  căn phải (số tiền, thao tác)   td.muted  chữ phụ không xuống dòng
+     .row-sub  dòng phụ nhỏ dưới tên trong ô
+     .dot      chấm màu danh mục đứng trước tên
+   ===================================================================== */
+.finance-page .table-wrap,
+.finance-page .table-responsive { width: 100%; overflow-x: auto; }
+.finance-page .finance-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: var(--fs-base); text-align: left; }
+.finance-page .finance-table th {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--finance-border);
+    color: var(--finance-muted);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    white-space: nowrap;
+}
+.finance-page .finance-table td { padding: 12px 10px; border-bottom: 1px solid color-mix(in srgb, var(--finance-border) 65%, transparent); transition: background-color .18s ease, border-color .18s ease; }
+.finance-page .finance-table tbody tr { transition: box-shadow .18s ease, background-color .18s ease; }
+.finance-page .finance-table tbody tr:hover { background: color-mix(in srgb, var(--finance-accent) 5%, transparent); box-shadow: inset 3px 0 0 var(--finance-accent), inset 0 -1px 0 var(--finance-accent), inset 0 1px 0 var(--finance-accent); }
+.finance-page .finance-table tbody tr:last-child td { border-bottom: 0; }
+.finance-page .finance-table .right { text-align: right; }
+.finance-page .finance-table .muted { white-space: nowrap; }
+.finance-page .row-sub { display: block; margin-top: 3px; color: var(--finance-muted); font-size: var(--fs-xs); font-weight: 400; }
+.finance-page .dot { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; }
+.finance-page .result-count { margin: 0 0 12px; color: var(--finance-muted); font-size: var(--fs-sm); }
+.finance-page .transaction-table td.right strong { font-size: var(--fs-sm); }
+.finance-page .transaction-table small { display: block; margin-top: 4px; font-size: var(--fs-2xs); }
+
+
+
+/* =====================================================================
+   11. CHIP LỌC VÀ THANH LỌC GET
+   Chip, hai cách dùng cùng một giao diện:
+     - <a class="finance-chip" asp-route-...>            lọc phía server (Controller lọc, tải lại trang)
+     - <button class="finance-chip" data-category-filter> lọc nhanh phía trình duyệt (finance.js mục 8)
+   Chip đang chọn thêm class "active" (Razor tự gán khi render).
+   Thanh lọc: <form method="get" class="filter-bar"> chip + .filter-row (các select data-autosubmit).
+   .filter-row.inline: hàng lọc gọn đặt trong thẻ (trang Tổng quan).
+   ===================================================================== */
+.finance-page .finance-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.finance-page .finance-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 15px;
+    border: 1px solid var(--finance-border);
+    border-radius: 999px;
+    background: var(--finance-card);
+    color: var(--finance-muted);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .2s ease;
+}
+.finance-page .finance-chip:hover { color: var(--finance-text); }
+.finance-page .finance-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.finance-page .finance-chip:has(input:focus-visible) { outline: 2px solid var(--finance-accent); outline-offset: 2px; }
+.finance-page .finance-chip.active { border-color: var(--finance-accent); background: var(--finance-accent); color: var(--finance-on-accent); }
+html[data-theme="dark"] .finance-page .finance-chip.active,
+:root[data-theme="dark"] .finance-page .finance-chip.active { color: var(--finance-on-accent); }
+
+.finance-page .filter-bar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.finance-page .filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.finance-page .filter-row.inline { margin: 0 0 16px; }
+.finance-page .filter-row > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.finance-page .filter-row label { color: var(--finance-muted); font-size: var(--fs-xs); font-weight: 700; }
+.finance-page .filter-row .finance-select { min-width: 140px; }
+.finance-page .filter-row input[type="search"] { min-width: 200px; padding-right: 12px; cursor: text; }
+
+
+
+/* =====================================================================
+   12. MÀU SỐ TIỀN VÀ NHÃN TRẠNG THÁI
+     .text-income / .text-expense   màu số tiền thu / chi
+     .goal-state.active|achieved|overdue   nhãn trạng thái mục tiêu (key do C# trả về: StateKey)
+     .category-type-pill.income|expense    nhãn loại danh mục
+   Nhãn luôn có chữ, không chỉ dùng màu.
+   ===================================================================== */
+.finance-page .text-income  { color: var(--finance-income); }
+.finance-page .text-expense { color: var(--finance-expense); }
+.finance-page .goal-state,
+.finance-page .category-type-pill { display: inline-block; padding: 4px 9px; border-radius: 20px; font-size: var(--fs-2xs); font-weight: 800; white-space: nowrap; }
+.finance-page .goal-state.active   { background: var(--finance-card-strong); color: var(--finance-accent-dark); }
+.finance-page .goal-state.achieved,
+.finance-page .category-type-pill.income  { background: color-mix(in srgb, var(--finance-income) 15%, transparent); color: var(--finance-income); }
+.finance-page .goal-state.overdue,
+.finance-page .category-type-pill.expense { background: color-mix(in srgb, var(--finance-danger) 15%, transparent); color: var(--finance-danger); }
+
+
+
+/* =====================================================================
+   13. HỘP THOẠI (MODAL) VÀ FORM (CHUẨN PHÂN HỆ WORK - BẢNG MÀU ROSE)
+   - .finance-modal: lớp phủ toàn màn hình (fixed), chứa .finance-modal-backdrop và .finance-modal-box.
+   - .finance-modal-box: hộp thoại chính bo góc 24px, bóng đổ sâu, cuộn dọc khi nội dung dài.
+   - .finance-detail-information + .finance-detail-field: lưới 2 cột xem chi tiết giao dịch/ví/danh mục/mục tiêu.
+   - .finance-form-grid + .field: lưới nhập liệu 2 cột, input/select cao 48px bo 14px nền pastel.
+   - .finance-delete-content: khối xác nhận xóa với biểu tượng cảnh báo đỏ.
+   body.finance-modal-open do JS gắn để khóa cuộn trang phía sau.
+   LƯU Ý: modal là con trực tiếp của .finance-page, không đặt trong thẻ có transform.
+   ===================================================================== */
+body.finance-modal-open { overflow: hidden; }
+
+.finance-page .finance-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.finance-page .finance-modal[hidden] { display: none; }
+.finance-page .finance-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--finance-overlay);
+    backdrop-filter: blur(4px);
+}
+.finance-page .finance-modal-box {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 580px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 28px;
+    border: 1px solid var(--finance-border);
+    border-radius: 24px;
+    background: var(--finance-bg);
+    color: var(--finance-text);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .28);
+}
+.finance-page .finance-modal-box.narrow { max-width: 460px; }
+/* Đầu hộp thoại: nhãn eyebrow nhỏ + tiêu đề chính + nút đóng bo tròn */
+.finance-page .finance-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.finance-page .finance-modal-head .finance-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--finance-accent);
+}
+.finance-page .finance-modal-head h2,
+.finance-page .finance-modal-head h3 {
+    margin: 0;
+    font-size: var(--fs-modal-title);
+    font-weight: 800;
+    color: var(--finance-text);
+}
+.finance-page .finance-modal-close {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 1px solid var(--finance-border);
+    border-radius: 12px;
+    background: var(--finance-card);
+    color: var(--finance-muted);
+    font-size: var(--fs-2xl);
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.finance-page .finance-modal-close:hover {
+    background: var(--finance-card-strong);
+    border-color: var(--finance-accent);
+    color: var(--finance-accent-dark);
+}
+
+/* Lưới xem chi tiết bản ghi tài chính bên trong chế độ detail */
+.finance-page .detail-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border-left: 4px solid var(--ev-color, var(--finance-accent));
+    border-radius: 12px;
+    background: var(--finance-card);
+}
+.finance-page .detail-banner strong { font-size: var(--fs-card-title); color: var(--finance-text); }
+.finance-page .finance-detail-information {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.finance-page .finance-detail-field {
+    padding: 12px 14px;
+    border: 1px solid var(--finance-border);
+    border-radius: 14px;
+    background: var(--finance-card);
+}
+.finance-page .finance-detail-field.full { grid-column: 1 / -1; }
+.finance-page .finance-detail-field span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--finance-muted);
+    font-size: var(--fs-detail-label);
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.finance-page .finance-detail-field strong {
+    display: block;
+    font-size: var(--fs-detail-value);
+    font-weight: 700;
+    color: var(--finance-text);
+    overflow-wrap: anywhere;
+}
+
+/* Chân hộp thoại và biến thể nút xóa nguy hiểm */
+.finance-page .finance-modal-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+}
+.finance-page .finance-modal-foot .finance-btn {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 14px;
+    font-weight: 700;
+}
+.finance-page .finance-btn.danger {
+    background: var(--finance-danger);
+    border-color: var(--finance-danger);
+    color: #fff;
+}
+.finance-page .finance-btn.danger:hover { filter: brightness(.92); }
+.finance-page .finance-btn.danger-outline {
+    margin-right: auto;
+    background: var(--finance-danger-bg);
+    border-color: color-mix(in srgb, var(--finance-danger) 30%, transparent);
+    color: var(--finance-danger);
+}
+.finance-page .finance-btn.danger-outline:hover {
+    background: var(--finance-danger);
+    border-color: var(--finance-danger);
+    color: #fff;
+}
+
+/* Khối xác nhận xóa */
+.finance-page .finance-delete-content {
+    padding: 20px;
+    border: 1px solid color-mix(in srgb, var(--finance-danger) 28%, transparent);
+    border-radius: 18px;
+    background: var(--finance-danger-bg);
+    text-align: center;
+}
+.finance-page .finance-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--finance-danger) 18%, transparent);
+    color: var(--finance-danger);
+    font-size: 22px;
+    font-weight: 900;
+}
+.finance-page .finance-delete-content h3 { margin: 0 0 8px; color: var(--finance-text); font-size: 1.15rem; font-weight: 800; }
+.finance-page .finance-delete-content p { margin: 4px 0 0; color: var(--finance-muted); font-size: var(--fs-base); }
+
+/* Form nhập liệu 2 cột chuẩn Work */
+.finance-page .finance-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.finance-page .finance-form-grid .full { grid-column: 1 / -1; }
+.finance-page .field { min-width: 0; }
+.finance-page .field label { display: block; margin-bottom: 6px; color: var(--finance-muted); font-size: var(--fs-field-label); font-weight: 700; }
+.finance-page .field label .required { color: var(--finance-danger); font-weight: 800; }
+.finance-page .field input,
+.finance-page .field select,
+.finance-page .field textarea {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--finance-border);
+    border-radius: 14px;
+    background: var(--finance-card);
+    color: var(--finance-text);
+    font-size: var(--fs-field-input);
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.finance-page .field textarea { height: auto; min-height: 92px; padding: 12px 14px; resize: vertical; }
+.finance-page .field input[type="color"] { padding: 4px; cursor: pointer; }
+.finance-page .field input:focus,
+.finance-page .field select:focus,
+.finance-page .field textarea:focus {
+    outline: none;
+    border-color: var(--finance-accent);
+    box-shadow: 0 0 0 3px rgba(var(--finance-accent-rgb), .18);
+    background: var(--finance-bg);
+}
+.finance-page .field small { display: block; margin-top: 4px; color: var(--finance-muted); font-size: var(--fs-xs); }
+/* Lỗi kiểm tra form (JS gán khi người dùng bỏ trống hoặc nhập sai) */
+.finance-page .form-error {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border: 1px solid color-mix(in srgb, var(--finance-danger) 28%, transparent);
+    border-radius: 12px;
+    background: var(--finance-danger-bg);
+    color: var(--finance-danger);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+}
+/* Khi gửi sai, JS thêm class invalid / is-invalid để tô viền đỏ ô cần sửa */
+.finance-page .field.invalid input,
+.finance-page .field.invalid select,
+.finance-page .field.invalid textarea,
+.finance-page .field .is-invalid {
+    border-color: var(--finance-danger) !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+
+/* ---- Tương thích modal kiểu cũ (từ finance-modules.css) ---- */
+.finance-page .finance-modal:has(> .finance-modal-content):not(.show) { display: none; }
+.finance-page .finance-modal-content {
+    width: min(100%, 540px);
+    max-height: min(88vh, 760px);
+    overflow-y: auto;
+    padding: 24px;
+    border: 1px solid var(--finance-border);
+    border-radius: 18px;
+    background: var(--finance-bg);
+    color: var(--finance-text);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .25);
+}
+.finance-page .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.finance-page .modal-head h3 { margin: 0; color: var(--finance-text); font-size: var(--fs-modal-title); font-weight: 800; }
+.finance-page .modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.finance-page .modal-grid > div { min-width: 0; }
+.finance-page .finance-modal-content label { display: block; margin: 0 0 6px; color: var(--finance-muted); font-size: var(--fs-xs); font-weight: 750; }
+.finance-page .finance-modal-content input,
+.finance-page .finance-modal-content select {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid var(--finance-border);
+    border-radius: 9px;
+    background: var(--finance-card);
+    color: var(--finance-text);
+    font-size: var(--fs-sm);
+}
+.finance-page .finance-modal-content input:focus,
+.finance-page .finance-modal-content select:focus { outline: 2px solid color-mix(in srgb, var(--finance-accent) 30%, transparent); border-color: var(--finance-accent); }
+.finance-page .finance-modal-content input[type="color"] { padding: 4px; cursor: pointer; }
+.finance-page .finance-modal-content p { margin: 0 0 4px; color: var(--finance-muted); font-size: var(--fs-sm); line-height: 1.6; }
+.finance-page .finance-modal-content form > div:not(.modal-grid):not(.card-actions) { margin-bottom: 12px; }
+.finance-page .finance-modal-content .card-actions { margin-top: 18px; }
+
+
+
+/* =====================================================================
+   14. THÔNG BÁO NHỎ (TOAST)
+   Thông báo thành công / lỗi sau khi lưu do _FinanceFlash.cshtml render (TempData),
+   JS cũng tạo được bằng toast(message, isError). Nhiều thông báo xếp dọc trong .finance-toast-stack.
+   ===================================================================== */
+.finance-page .finance-toast-stack {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 1300;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 340px;
+}
+.finance-page .finance-toast {
+    padding: 12px 16px;
+    border: 1px solid var(--finance-border);
+    border-radius: 12px;
+    background: var(--finance-card-strong);
+    color: var(--finance-text);
+    font-size: var(--fs-base);
+    font-weight: 600;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+}
+.finance-page .finance-toast.error { border-color: var(--finance-danger); }
+/* Toast kiểu cũ đặt thẳng dưới .finance-page (không có .finance-toast-stack) */
+.finance-page > .finance-toast { position: fixed; right: 24px; bottom: 24px; z-index: 1300; max-width: 340px; }
+
+
+
+/* =====================================================================
+   15. THẺ VÍ (trang Ví)
+   Màu nhận diện truyền từ View: <article class="wallet-card" style="--wallet-color:@wallet.Color">
+   Cấu trúc: .wallet-top > h3 > .wallet-balance > .wallet-flow > .mini-list > .card-actions
+   .card-actions luôn dính đáy thẻ (margin-top: auto).
+   ===================================================================== */
+.finance-page .wallet-grid,
+.finance-page .goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.finance-page .wallet-card,
+.finance-page .goal-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--finance-border);
+    border-radius: 16px;
+    background: var(--finance-bg);
+    box-shadow: var(--finance-shadow);
+}
+.finance-page .wallet-card { border-top: 4px solid var(--wallet-color, var(--finance-accent)); }
+.finance-page .wallet-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.finance-page .wallet-kind { color: var(--finance-muted); font-size: var(--fs-xs); font-weight: 700; }
+.finance-page .wallet-card h3 { margin: 10px 0 4px; font-size: var(--fs-card-title); font-weight: 800; }
+.finance-page .wallet-balance { margin-bottom: 14px; overflow-wrap: anywhere; font-size: var(--fs-4xl); font-weight: 800; letter-spacing: -.5px; }
+.finance-page .wallet-flow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.finance-page .wallet-flow div { padding: 9px 11px; border-radius: 10px; background: var(--finance-card); }
+.finance-page .wallet-flow span { display: block; color: var(--finance-muted); font-size: var(--fs-2xs); }
+.finance-page .wallet-flow strong { font-size: var(--fs-sm); }
+.finance-page .wallet-recent-title { margin: 2px 0 5px; color: var(--finance-text); font-size: var(--fs-xs); font-weight: 800; }
+.finance-page .mini-list { flex: 1; margin: 0 0 14px; padding: 0; list-style: none; }
+.finance-page .mini-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--finance-border) 65%, transparent);
+    font-size: var(--fs-xs);
+}
+.finance-page .mini-list li:last-child { border-bottom: 0; }
+.finance-page .mini-list span { min-width: 0; overflow: hidden; color: var(--finance-muted); text-overflow: ellipsis; white-space: nowrap; }
+.finance-page .mini-list b { white-space: nowrap; }
+.finance-page .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; }
+.finance-page .wallet-guidance { margin-top: 18px; }
+.finance-page .guidance-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.finance-page .guidance-grid > div { padding: 14px; border: 1px solid var(--finance-border); border-radius: 12px; background: var(--finance-card); }
+.finance-page .guidance-grid strong { color: var(--finance-text); font-size: var(--fs-sm); }
+.finance-page .guidance-grid p { margin: 6px 0 0; color: var(--finance-muted); font-size: var(--fs-xs); line-height: 1.6; }
+
+
+
+/* =====================================================================
+   16. THẺ MỤC TIÊU TIẾT KIỆM (trang Mục tiêu)
+   Màu nhận diện truyền từ View: style="--goal-color:@goal.Color"; vòng tiến độ nhận thêm --p (0-100).
+   Cấu trúc: .goal-head (.goal-ring + .goal-title-wrap) > .goal-lines > .progress-track > .goal-tip > .card-actions
+   ===================================================================== */
+.finance-page .overall-goal { margin-bottom: 20px; }
+.finance-page .goal-overall-percent { color: var(--finance-accent); font-size: var(--fs-4xl); font-weight: 800; }
+.finance-page .overall-track { height: 11px; margin: 14px 0 9px; }
+.finance-page .overall-track > div { height: 100%; border-radius: inherit; background: var(--finance-accent); transition: width .35s ease; }
+.finance-page .overall-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 9px; color: var(--finance-muted); font-size: var(--fs-xs); }
+.finance-page .goal-filter-heading { align-items: flex-end; margin-bottom: 14px; }
+.finance-page .goal-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.finance-page .goal-ring {
+    display: grid;
+    flex: 0 0 84px;
+    width: 84px;
+    height: 84px;
+    place-items: center;
+    border-radius: 50%;
+    background: conic-gradient(var(--goal-color, var(--finance-accent)) calc(var(--p, 0) * 1%), var(--finance-soft) 0);
+}
+.finance-page .goal-ring > div { display: grid; width: 64px; height: 64px; place-items: center; border-radius: 50%; background: var(--finance-bg); }
+.finance-page .goal-ring strong { font-size: var(--fs-lg); }
+.finance-page .goal-title-wrap { min-width: 0; }
+.finance-page .goal-head h3 { margin: 0 0 6px; overflow-wrap: anywhere; font-size: var(--fs-card-title); font-weight: 800; }
+.finance-page .goal-lines { display: grid; gap: 7px; margin-bottom: 14px; font-size: var(--fs-sm); }
+.finance-page .goal-lines div { display: flex; justify-content: space-between; gap: 10px; }
+.finance-page .goal-lines span { color: var(--finance-muted); }
+.finance-page .goal-lines strong { text-align: right; }
+.finance-page .goal-tip { margin: 14px 0 0; padding: 9px 11px; border-radius: 9px; background: var(--finance-card); color: var(--finance-muted); font-size: var(--fs-xs); line-height: 1.5; }
+
+
+
+/* =====================================================================
+   17. THẺ DANH MỤC VÀ NGÂN SÁCH (trang Danh mục)
+   Màu nhận diện truyền từ View: style="--category-color:@color"
+   Cấu trúc thẻ: .category-management-top > h3 > .category-budget-values ×2 > .progress-track > .category-percent > .card-actions
+   ===================================================================== */
+.finance-page .budget-overview { margin-bottom: 18px; }
+.finance-page .budget-caption { color: var(--finance-muted); font-size: var(--fs-xs); }
+.finance-page .budget-total-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 4px; color: var(--finance-muted); font-size: var(--fs-xs); }
+.finance-page .budget-total-row > div { display: grid; gap: 4px; }
+.finance-page .budget-total-row strong { color: var(--finance-text); font-size: var(--fs-md); }
+.finance-page .budget-overview .progress-track { margin: 12px 0 10px; }
+.finance-page .category-management-card { margin-top: 18px; }
+.finance-page .category-management-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.finance-page .category-management-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--finance-border);
+    border-top: 3px solid var(--category-color, var(--finance-accent));
+    border-radius: 14px;
+    background: var(--finance-card);
+}
+.finance-page .category-management-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.finance-page .category-symbol {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--category-color, var(--finance-accent)) 13%, transparent);
+    color: var(--category-color, var(--finance-accent));
+    font-size: var(--fs-2xl);
+}
+.finance-page .category-management-item h3 { margin: 12px 0; overflow-wrap: anywhere; color: var(--finance-text); font-size: var(--fs-md); font-weight: 800; }
+.finance-page .category-budget-values { display: flex; justify-content: space-between; gap: 8px; margin: 7px 0; color: var(--finance-muted); font-size: var(--fs-2xs); }
+.finance-page .category-budget-values strong { color: var(--finance-text); text-align: right; }
+.finance-page .category-management-item .progress-track { margin-top: 12px; }
+.finance-page .category-management-item .progress-track > i,
+.finance-page .category-management-item .progress-track > div { background: var(--category-color, var(--finance-accent)); }
+/* Thẻ vượt / sắp vượt hạn mức: màu cảnh báo thắng màu danh mục */
+.finance-page .category-management-item .progress-track > i.warn { background: var(--finance-warn); }
+.finance-page .category-management-item .progress-track > i.over { background: var(--finance-danger); }
+.finance-page .category-percent { display: block; margin-top: 6px; color: var(--finance-muted); font-size: var(--fs-2xs); }
+
+
+
+/* =====================================================================
+   18. BÁO CÁO VÀ NGÂN SÁCH THEO DANH MỤC
+   - Trang Báo cáo: month-nav, insights, report-grid, donut, slice-list.
+   - Ngân sách theo danh mục (dùng ở trang Báo cáo VÀ trang Danh mục):
+       <div class="budget-row">
+         <div class="category-info"><span><i class="dot" style="background:@color"></i>Tên</span><strong>đã chi / hạn mức</strong></div>
+         <div class="progress-track"><i class="[warn|over]" style="width:@p%"></i></div>
+         <div class="budget-row-foot"><small [class="over"]>Còn lại …</small> [nút .row-btn]</div>
+       </div>
+     .warn từ 80% hạn mức, .over từ 100%. Cùng quy ước với mục 8.
+   ===================================================================== */
+.finance-page .month-nav { display: inline-flex; align-items: center; gap: 8px; }
+.finance-page .month-nav strong { min-width: 118px; text-align: center; font-size: var(--fs-md); }
+.finance-page .finance-btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+.finance-page .change-up { color: var(--finance-expense); }
+.finance-page .change-down { color: var(--finance-income); }
+.finance-page .insights { display: grid; gap: 8px; margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--finance-border); border-radius: 14px; background: var(--finance-card); list-style: none; font-size: var(--fs-base); }
+.finance-page .insights li::before { content: "•"; margin-right: 8px; color: var(--finance-accent); font-weight: 800; }
+.finance-page .report-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); gap: 17px; margin-bottom: 18px; }
+.finance-page .report-chart { height: 230px; }
+.finance-page .report-chart .chart-columns { height: 100%; }
+.finance-page a.chart-group { border-radius: 10px; text-decoration: none; }
+.finance-page a.chart-group:hover,
+.finance-page .chart-group.is-selected { background: var(--finance-card); }
+.finance-page .chart-group.is-selected small { color: var(--finance-text); font-weight: 800; }
+.finance-page .donut-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
+.finance-page .donut { display: grid; flex: 0 0 150px; width: 150px; height: 150px; place-items: center; border-radius: 50%; }
+.finance-page .donut > div { display: flex; width: 104px; height: 104px; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: var(--finance-bg); text-align: center; }
+.finance-page .donut strong { font-size: var(--fs-sm); }
+.finance-page .donut span { color: var(--finance-muted); font-size: var(--fs-2xs); }
+.finance-page .slice-list { flex: 1; min-width: 160px; margin: 0; padding: 0; list-style: none; }
+.finance-page .slice-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: var(--fs-sm); }
+.finance-page .slice-list li > span { display: inline-flex; align-items: center; }
+
+.finance-page .budget-summary { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 18px; padding: 12px 14px; border-radius: 12px; background: var(--finance-card); font-size: var(--fs-sm); }
+.finance-page .budget-row { margin-bottom: 16px; }
+.finance-page .budget-row:last-child { margin-bottom: 0; }
+.finance-page .budget-row .category-info { margin-bottom: 7px; }
+.finance-page .budget-row .category-info > span { display: inline-flex; min-width: 0; align-items: center; font-weight: 700; }
+.finance-page .budget-row small { display: block; margin-top: 5px; color: var(--finance-muted); font-size: var(--fs-xs); }
+.finance-page .budget-row small.over { color: var(--finance-danger); font-weight: 700; }
+.finance-page .budget-row-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 5px; }
+.finance-page .budget-row-foot small { margin-top: 0; }
+/* Tên cũ .progress-fill (trang Báo cáo) vẫn dùng được, màu lấy từ biến */
+.finance-page .progress-track > .progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--finance-accent); transition: width .35s ease; }
+.finance-page .progress-track > .progress-fill.warn { background: var(--finance-warn); }
+.finance-page .progress-track > .progress-fill.over { background: var(--finance-danger); }
+
+
+
+/* Nút chuyển Lưới / Danh sách & nhóm công cụ đầu mục cho phân hệ Tài chính */
+.finance-page .section-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.finance-page .view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--finance-border); border-radius: 10px; background: var(--finance-card); }
+.finance-page .view-toggle button { height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--finance-muted); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; transition: all .18s ease; }
+.finance-page .view-toggle button.active { background: var(--finance-bg); color: var(--finance-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+
+/* Thẻ lưới bấm mở chi tiết + hiệu ứng hover viền màu phân hệ (--finance-accent) */
+.finance-page .is-clickable-card { cursor: pointer; transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+.finance-page .is-clickable-card:hover { border-color: var(--finance-accent); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, .09); transform: translateY(-2px); }
+.finance-page .is-clickable-card:focus-visible { outline: 2px solid var(--finance-accent); outline-offset: 2px; }
+.finance-page .category-badges { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Chế độ Danh sách (.is-list) cho Ví, Mục tiêu tiết kiệm và Danh mục */
+.finance-page .wallet-grid.is-list,
+.finance-page .goal-grid.is-list,
+.finance-page .category-management-grid.is-list { grid-template-columns: 1fr; gap: 10px; }
+
+.finance-page .wallet-grid.is-list .wallet-card {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.3fr) auto minmax(180px, 1fr);
+    align-items: center;
+    gap: 12px 20px;
+    padding: 15px 18px;
+}
+.finance-page .wallet-grid.is-list .wallet-top { grid-column: 1; }
+.finance-page .wallet-grid.is-list .wallet-card h3 { grid-column: 1; margin: 4px 0 0; }
+.finance-page .wallet-grid.is-list .wallet-balance { grid-column: 2; margin: 0; font-size: var(--fs-2xl); text-align: right; }
+.finance-page .wallet-grid.is-list .wallet-flow { grid-column: 3; margin: 0; }
+.finance-page .wallet-grid.is-list .wallet-recent-title,
+.finance-page .wallet-grid.is-list .mini-list { display: none; }
+
+.finance-page .goal-grid.is-list .goal-card {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.4fr) minmax(240px, 1.3fr) minmax(140px, 1fr);
+    align-items: center;
+    gap: 14px 20px;
+    padding: 15px 18px;
+}
+.finance-page .goal-grid.is-list .goal-head { margin: 0; }
+.finance-page .goal-grid.is-list .goal-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin: 0; }
+.finance-page .goal-grid.is-list .goal-tip { display: none; }
+
+.finance-page .category-management-grid.is-list .category-management-item {
+    display: grid;
+    grid-template-columns: auto minmax(180px, 1.4fr) minmax(180px, 1fr);
+    align-items: center;
+    gap: 12px 18px;
+    padding: 14px 18px;
+    border-top-width: 1px;
+    border-left: 4px solid var(--category-color, var(--finance-accent));
+}
+.finance-page .category-management-grid.is-list .category-management-top { gap: 10px; }
+.finance-page .category-management-grid.is-list .category-main-body h3 { margin: 0 0 4px; }
+.finance-page .category-management-grid.is-list .category-budget-values { margin: 2px 0; }
+.finance-page .category-management-grid.is-list .category-progress-col .progress-track { margin-top: 0; }
+
+@media (max-width: 900px) {
+    .finance-page .wallet-grid.is-list .wallet-card,
+    .finance-page .goal-grid.is-list .goal-card,
+    .finance-page .category-management-grid.is-list .category-management-item { grid-template-columns: 1fr; }
+    .finance-page .wallet-grid.is-list .wallet-balance { text-align: left; }
+}
+
+/* =====================================================================
+   19. RESPONSIVE (gom hết ở đây)
+     <= 1050px  tablet: thẻ chỉ số 2 cột, lưới 1 cột
+     <=  760px  mobile lớn: tiêu đề xếp dọc, form 1 cột
+     <=  480px  mobile nhỏ: thu gọn thẻ, thanh lọc xếp dọc, toast trải ngang
+   ===================================================================== */
+@media (max-width: 1050px) {
+    .finance-page .finance-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .finance-page .finance-grid { grid-template-columns: minmax(0, 1fr); }
+    .finance-page .category-management-grid,
+    .finance-page .guidance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .finance-page .report-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+    .finance-page .finance-heading { align-items: flex-start; flex-direction: column; }
+    .finance-page .heading-actions { width: 100%; }
+    .finance-page .heading-actions .finance-select { flex: 1; min-width: 0; }
+    .finance-page .finance-form-grid,
+    .finance-page .finance-detail-information,
+    .finance-page .modal-grid { grid-template-columns: 1fr; }
+    .finance-page .category-management-grid,
+    .finance-page .guidance-grid { grid-template-columns: 1fr; }
+    .finance-page .filter-row > div,
+    .finance-page .filter-row .finance-select { width: 100%; }
+    .finance-page .goal-head { align-items: flex-start; }
+    .finance-page .budget-total-row { display: grid; grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 480px) {
+    .finance-page .finance-summary { grid-template-columns: 1fr 1fr; gap: 9px; }
+    .finance-page .summary-card { padding: 14px 12px; border-radius: 13px; }
+    .finance-page .summary-top { align-items: flex-start; flex-direction: column; gap: 6px; }
+    .finance-page .summary-card h2 { margin-top: 11px; font-size: var(--fs-stat-value-mobile); }
+    .finance-page .finance-card { padding: 16px 13px; }
+    .finance-page .finance-modal { align-items: flex-start; padding: 12px; }
+    .finance-page .finance-modal-box,
+    .finance-page .finance-modal-content { margin: auto 0; padding: 18px 15px; }
+    .finance-page .finance-toast-stack { right: 12px; left: 12px; bottom: 12px; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .finance-page *, .finance-page *::before, .finance-page *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+/* Cảnh báo phân bổ chi tiêu chạm mốc >= 90%: màu đỏ đen */
+.finance-page .progress-track > i.critical-red-black,
+.finance-page .progress-track > .progress-fill.critical-red-black {
+    background: linear-gradient(90deg, #dc2626 0%, #7f1d1d 55%, #111827 100%);
+}
+.finance-page .category-item.is-critical .category-info span,
+.finance-page .category-item.is-critical .category-info strong {
+    color: #991b1b;
+    font-weight: 800;
+}
+html[data-theme="dark"] .finance-page .category-item.is-critical .category-info span,
+html[data-theme="dark"] .finance-page .category-item.is-critical .category-info strong,
+:root[data-theme="dark"] .finance-page .category-item.is-critical .category-info span,
+:root[data-theme="dark"] .finance-page .category-item.is-critical .category-info strong {
+    color: #f87171;
+}
+
+/* Nút nhập nhanh 0 / 00 / 000 cho các ô số tiền */
+.finance-page .money-quick-zeros {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+.finance-page .money-zero-btn {
+    flex: 1;
+    height: 30px;
+    border: 1px solid var(--finance-border);
+    border-radius: 8px;
+    background: var(--finance-card);
+    color: var(--finance-text);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.finance-page .money-zero-btn:hover {
+    border-color: var(--finance-accent);
+    background: var(--finance-accent);
+    color: #fff;
+}

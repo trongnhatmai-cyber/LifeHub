@@ -1,0 +1,1110 @@
+/* =====================================================================
+   LIFEHUB - AI ASSISTANT MANAGEMENT (TRỢ LÝ AI)        wwwroot/css/ai.css
+
+   Xây dựng theo đúng chuẩn study.css / goal.css / habit.css / knowledge.css:
+     - Mọi selector bắt đầu bằng .ai-page để cô lập tuyệt đối phạm vi CSS.
+     - Toàn bộ cỡ chữ lấy từ biến var(--fs-...) trong layout.css.
+     - Bảng màu nhận diện: Xanh bầu trời (Sky Blue Pastel) khớp với
+       --pastel-ai (#f0f9ff) và --pastel-ai-accent (#0284c7) của Sidebar.
+     - Hỗ trợ đầy đủ cả Chế độ Sáng và Chế độ Tối ([data-theme="dark"]).
+   ===================================================================== */
+
+/* =====================================================================
+   1. BIẾN GIAO DIỆN (SÁNG & TỐI)
+   ===================================================================== */
+.ai-page {
+    --ai-bg: #ffffff;
+    --ai-card: #f0f9ff;
+    --ai-card-strong: #e0f2fe;
+    --ai-soft: #bae6fd;
+    --ai-border: #dbeafe;
+    --ai-line-subtle: #e2e8f0;
+    --ai-text: #0c4a6e;
+    --ai-body-text: #1e293b;
+    --ai-muted: #64748b;
+    --ai-accent: #0284c7;
+    --ai-accent-dark: #0369a1;
+    --ai-on-accent: #ffffff;
+    --ai-danger: #dc2626;
+    --ai-danger-bg: rgba(220, 38, 38, .1);
+    --ai-overlay: rgba(15, 23, 42, .52);
+    --ai-shadow: 0 6px 20px rgba(2, 132, 199, .05);
+
+    color: var(--ai-text);
+    width: 100%;
+    min-width: 0;
+    transition: background .3s ease, color .3s ease;
+}
+
+:root[data-theme="dark"] .ai-page,
+html[data-theme="dark"] .ai-page {
+    --ai-bg: #111621;
+    --ai-card: #0b1f33;
+    --ai-card-strong: #12314f;
+    --ai-soft: #1a446d;
+    --ai-border: #1d3c5e;
+    --ai-line-subtle: #243042;
+    --ai-text: #e0f2fe;
+    --ai-body-text: #f1f5f9;
+    --ai-muted: #94a3b8;
+    --ai-accent: #38bdf8;
+    --ai-accent-dark: #0ea5e9;
+    --ai-on-accent: #082f49;
+    --ai-shadow: 0 8px 28px rgba(0, 0, 0, .4);
+}
+
+/* =====================================================================
+   2. NỀN TẢNG
+   ===================================================================== */
+.ai-page * {
+    box-sizing: border-box;
+}
+
+.ai-page h1,
+.ai-page h2,
+.ai-page h3,
+.ai-page p {
+    margin-top: 0;
+}
+
+.ai-page button,
+.ai-page input,
+.ai-page select,
+.ai-page textarea {
+    font: inherit;
+}
+
+.ai-page [hidden] {
+    display: none !important;
+}
+
+.ai-page .inline-form {
+    display: inline;
+    margin: 0;
+}
+
+/* =====================================================================
+   3. TIÊU ĐỀ TRANG & NÚT HÀNH ĐỘNG
+   ===================================================================== */
+.ai-page .ai-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.ai-page .ai-label {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: var(--ai-accent);
+    font-size: var(--fs-eyebrow);
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.ai-page .ai-heading h1 {
+    margin-bottom: 6px;
+    font-size: var(--fs-page-title);
+    font-weight: 800;
+    letter-spacing: -.6px;
+    color: var(--ai-text);
+}
+
+.ai-page .ai-heading p {
+    margin-bottom: 0;
+    color: var(--ai-muted);
+    font-size: var(--fs-page-sub);
+    line-height: 1.6;
+}
+
+.ai-page .heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* =====================================================================
+   4. NÚT BẤM (.ai-btn | .primary | .small | .danger)
+   ===================================================================== */
+.ai-page .ai-btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 16px;
+    border: 1px solid var(--ai-border);
+    border-radius: 12px;
+    background: var(--ai-card);
+    color: var(--ai-text);
+    font-size: var(--fs-btn);
+    font-weight: 650;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all .2s cubic-bezier(.16, 1, .3, 1);
+}
+
+.ai-page .ai-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .06);
+}
+
+.ai-page .ai-btn.primary {
+    border-color: var(--ai-accent);
+    background: var(--ai-accent);
+    color: var(--ai-on-accent);
+    box-shadow: 0 4px 14px rgba(2, 132, 199, .24);
+}
+
+.ai-page .ai-btn.small {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: var(--fs-btn-sm);
+}
+
+.ai-page .ai-btn.danger {
+    border-color: var(--ai-danger);
+    background: var(--ai-danger);
+    color: #ffffff;
+}
+
+.ai-page .ai-btn.danger-soft {
+    border-color: rgba(220, 38, 38, .25);
+    background: var(--ai-danger-bg);
+    color: var(--ai-danger);
+}
+
+/* =====================================================================
+   5. 4 THẺ CHỈ SỐ ĐẦU TRANG
+   ===================================================================== */
+.ai-page .ai-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.ai-page .summary-card {
+    position: relative;
+    overflow: hidden;
+    padding: 20px;
+    border-radius: 18px;
+    border: 1px solid var(--ai-border);
+    background: var(--ai-card);
+    box-shadow: var(--ai-shadow);
+    transition: transform .25s cubic-bezier(.16, 1, .3, 1), box-shadow .25s ease;
+}
+
+.ai-page .summary-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px -6px rgba(0, 0, 0, .08);
+}
+
+.ai-page .summary-card::after {
+    position: absolute;
+    right: -24px;
+    bottom: -36px;
+    width: 105px;
+    height: 105px;
+    border-radius: 50%;
+    background: var(--ai-accent);
+    opacity: .12;
+    content: "";
+}
+
+.ai-page .summary-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--fs-stat-label);
+    font-weight: 600;
+    color: var(--ai-muted);
+}
+
+.ai-page .summary-badge {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: var(--fs-stat-badge);
+    font-weight: 800;
+    letter-spacing: .5px;
+    background: var(--ai-card-strong);
+    color: var(--ai-accent);
+}
+
+.ai-page .summary-card h2 {
+    position: relative;
+    z-index: 1;
+    margin: 14px 0 4px;
+    font-size: var(--fs-stat-value);
+    font-weight: 800;
+    letter-spacing: -.6px;
+    color: var(--ai-text);
+}
+
+.ai-page .summary-card p {
+    margin: 0;
+    color: var(--ai-muted);
+    font-size: var(--fs-stat-note);
+}
+
+/* =====================================================================
+   6. BỐ CỤC WORKSPACE 2 CỘT
+   ===================================================================== */
+.ai-page .ai-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+.ai-page .ai-side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+}
+
+.ai-page .ai-card {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    background: var(--ai-bg);
+    border: 1px solid var(--ai-border);
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: var(--ai-shadow);
+}
+
+.ai-page .section-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    min-width: 0;
+}
+
+.ai-page .section-heading > div {
+    min-width: 0;
+}
+
+.ai-page .section-heading h3 {
+    margin: 0 0 3px;
+    font-size: var(--fs-panel-title);
+    font-weight: 800;
+    color: var(--ai-text);
+}
+
+.ai-page .section-heading p {
+    margin: 0;
+    font-size: var(--fs-meta);
+    color: var(--ai-muted);
+}
+
+/* =====================================================================
+   7. CỘT TRÁI: TÌM KIẾM, DANH SÁCH HỘI THOẠI & NGỮ CẢNH
+   ===================================================================== */
+.ai-page .ai-search-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 12px;
+}
+
+.ai-page .ai-search-bar input {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding: 0 32px 0 12px;
+    border: 1px solid var(--ai-border);
+    border-radius: 11px;
+    background: var(--ai-card);
+    color: var(--ai-body-text);
+    font-size: var(--fs-base);
+    outline: none;
+    transition: border-color .2s ease;
+}
+
+.ai-page .ai-search-bar input:focus {
+    border-color: var(--ai-accent);
+}
+
+.ai-page .ai-clear-search {
+    position: absolute;
+    right: 9px;
+    color: var(--ai-muted);
+    text-decoration: none;
+    font-size: var(--fs-lg);
+    font-weight: 700;
+}
+
+.ai-page .ai-conv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    max-height: 340px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+}
+
+.ai-page .ai-conv-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 12px;
+    border-radius: 13px;
+    border: 1px solid transparent;
+    background: var(--ai-card);
+    transition: border-color .2s ease, background .2s ease;
+}
+
+.ai-page .ai-conv-item:hover {
+    border-color: var(--ai-soft);
+}
+
+.ai-page .ai-conv-item.active {
+    background: var(--ai-card-strong);
+    border-color: var(--ai-accent);
+}
+
+.ai-page .ai-conv-link {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+}
+
+.ai-page .ai-conv-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    margin-bottom: 3px;
+}
+
+.ai-page .ai-conv-title {
+    flex: 1 1 0%;
+    min-width: 0;
+    font-size: var(--fs-base);
+    font-weight: 700;
+    color: var(--ai-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ai-page .ai-conv-time {
+    font-size: var(--fs-2xs);
+    color: var(--ai-muted);
+    flex-shrink: 0;
+}
+
+.ai-page .ai-conv-preview {
+    margin: 0;
+    max-width: 100%;
+    font-size: var(--fs-xs);
+    color: var(--ai-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ai-page .ai-conv-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+
+.ai-page .ai-conv-item:hover .ai-conv-actions,
+.ai-page .ai-conv-item.active .ai-conv-actions {
+    opacity: 1;
+}
+
+.ai-page .row-btn {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--ai-border);
+    border-radius: 7px;
+    background: var(--ai-bg);
+    color: var(--ai-muted);
+    display: grid;
+    place-items: center;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    transition: color .15s ease, border-color .15s ease;
+}
+
+.ai-page .row-btn:hover {
+    color: var(--ai-accent);
+    border-color: var(--ai-accent);
+}
+
+.ai-page .row-btn.danger:hover {
+    color: var(--ai-danger);
+    border-color: var(--ai-danger);
+}
+
+.ai-page .ai-empty-small {
+    padding: 22px 14px;
+    border-radius: 12px;
+    border: 1px dashed var(--ai-border);
+    text-align: center;
+    font-size: var(--fs-sm);
+    color: var(--ai-muted);
+    line-height: 1.55;
+}
+
+/* Ngữ cảnh cá nhân hôm nay */
+.ai-page .ai-context-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ai-page .ai-context-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 9px 12px;
+    border-radius: 11px;
+    background: var(--ai-card);
+    border: 1px solid var(--ai-border);
+    font-size: var(--fs-sm);
+    color: var(--ai-body-text);
+}
+
+.ai-page .ai-context-row span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ai-page .ai-context-row strong {
+    color: var(--ai-accent-dark);
+    font-weight: 800;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+html[data-theme="dark"] .ai-page .ai-context-row strong {
+    color: var(--ai-accent);
+}
+
+/* =====================================================================
+   8. CỘT PHẢI: KHUNG TRÒ CHUYỆN (CHAT PANEL)
+   ===================================================================== */
+.ai-page .ai-chat-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    min-height: 620px;
+    padding: 0;
+    overflow: hidden;
+}
+
+.ai-page .ai-chat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--ai-border);
+    background: var(--ai-card);
+    flex-wrap: wrap;
+}
+
+.ai-page .ai-chat-head-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.ai-page .ai-chat-head-info > div:last-child {
+    min-width: 0;
+}
+
+.ai-page .ai-avatar-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--ai-accent);
+    color: var(--ai-on-accent);
+    display: grid;
+    place-items: center;
+    font-size: var(--fs-xl);
+    font-weight: 800;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, .25);
+}
+
+.ai-page .ai-chat-head h2 {
+    margin: 0 0 2px;
+    font-size: var(--fs-lead);
+    font-weight: 800;
+    color: var(--ai-text);
+    overflow-wrap: anywhere;
+}
+
+.ai-page .ai-chat-head p {
+    margin: 0;
+    font-size: var(--fs-meta);
+    color: var(--ai-muted);
+}
+
+.ai-page .ai-chat-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Luồng tin nhắn */
+.ai-page .ai-chat-stream {
+    flex: 1;
+    min-height: 360px;
+    max-height: 470px;
+    overflow-y: auto;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Trạng thái chào mừng khi chưa có tin nhắn */
+.ai-page .ai-welcome {
+    margin: auto;
+    max-width: 620px;
+    text-align: center;
+    padding: 18px 8px;
+}
+
+.ai-page .ai-welcome-icon {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 14px;
+    border-radius: 16px;
+    background: var(--ai-card-strong);
+    color: var(--ai-accent);
+    display: grid;
+    place-items: center;
+    font-size: var(--fs-4xl);
+    font-weight: 800;
+}
+
+.ai-page .ai-welcome h3 {
+    margin: 0 0 8px;
+    font-size: var(--fs-2xl);
+    font-weight: 800;
+    color: var(--ai-text);
+}
+
+.ai-page .ai-welcome > p {
+    margin: 0 auto 22px;
+    font-size: var(--fs-base);
+    line-height: 1.6;
+    color: var(--ai-muted);
+    max-width: 520px;
+}
+
+.ai-page .ai-prompt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    text-align: left;
+}
+
+.ai-page .ai-prompt-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--ai-border);
+    background: var(--ai-card);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.ai-page .ai-prompt-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--ai-accent);
+    box-shadow: 0 8px 20px rgba(2, 132, 199, .09);
+}
+
+.ai-page .ai-prompt-cat {
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .08em;
+}
+
+.ai-page .ai-prompt-card strong {
+    font-size: var(--fs-base);
+    font-weight: 750;
+    color: var(--ai-text);
+}
+
+.ai-page .ai-prompt-card small {
+    font-size: var(--fs-xs);
+    color: var(--ai-muted);
+    line-height: 1.45;
+}
+
+/* Bong bóng tin nhắn */
+.ai-page .ai-msg {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    max-width: 86%;
+}
+
+.ai-page .ai-msg.is-user {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+}
+
+.ai-page .ai-msg-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--ai-card-strong);
+    color: var(--ai-accent);
+    display: grid;
+    place-items: center;
+    font-size: var(--fs-md);
+    font-weight: 800;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.ai-page .ai-msg-body {
+    min-width: 0;
+}
+
+.ai-page .ai-msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: var(--fs-xs);
+    color: var(--ai-muted);
+}
+
+.ai-page .ai-msg.is-user .ai-msg-meta {
+    justify-content: flex-end;
+}
+
+.ai-page .ai-msg-bubble {
+    padding: 13px 16px;
+    border-radius: 4px 16px 16px 16px;
+    background: var(--ai-card);
+    border: 1px solid var(--ai-border);
+    color: var(--ai-body-text);
+    font-size: var(--fs-md);
+    line-height: 1.62;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.ai-page .ai-msg-bubble p,
+.ai-page .ai-msg-bubble ul,
+.ai-page .ai-msg-bubble ol,
+.ai-page .ai-msg-bubble pre,
+.ai-page .ai-msg-bubble blockquote,
+.ai-page .ai-msg-bubble h1,
+.ai-page .ai-msg-bubble h2,
+.ai-page .ai-msg-bubble h3,
+.ai-page .ai-msg-bubble h4 {
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.ai-page .ai-msg-bubble ul,
+.ai-page .ai-msg-bubble ol {
+    padding-left: 20px;
+}
+
+.ai-page .ai-msg-bubble p:last-child,
+.ai-page .ai-msg-bubble ul:last-child,
+.ai-page .ai-msg-bubble ol:last-child,
+.ai-page .ai-msg-bubble pre:last-child,
+.ai-page .ai-msg-bubble blockquote:last-child {
+    margin-bottom: 0;
+}
+
+.ai-page .ai-msg-bubble pre {
+    overflow-x: auto;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, .08);
+    white-space: pre;
+}
+
+.ai-page .ai-msg-bubble :not(pre) > code {
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, .08);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: .92em;
+}
+
+.ai-page .ai-msg-bubble blockquote {
+    margin-left: 0;
+    padding-left: 12px;
+    border-left: 3px solid var(--ai-accent);
+    color: var(--ai-muted);
+}
+
+.ai-page .ai-msg.is-user .ai-msg-bubble {
+    border-radius: 16px 4px 16px 16px;
+    background: var(--ai-accent);
+    border-color: var(--ai-accent);
+    color: var(--ai-on-accent);
+    white-space: pre-line;
+}
+
+.ai-page .ai-thinking-bubble {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+}
+
+.ai-page .ai-thinking-dots::after {
+    content: "";
+    animation: ai-thinking-dots 1.2s steps(4, end) infinite;
+}
+
+.ai-page .ai-thinking-time {
+    margin-left: 10px;
+    color: var(--ai-muted);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.ai-page .ai-composer-box textarea:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+.ai-page .ai-send-btn:disabled {
+    cursor: wait;
+    opacity: .7;
+}
+
+@keyframes ai-thinking-dots {
+    0% { content: ""; }
+    25% { content: "."; }
+    50% { content: ".."; }
+    75%, 100% { content: "..."; }
+}
+
+/* Chip câu hỏi nhanh */
+.ai-page .ai-quick-chips {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 10px 20px;
+    border-top: 1px solid var(--ai-line-subtle);
+    background: var(--ai-bg);
+    scrollbar-width: none;
+}
+
+.ai-page .ai-quick-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.ai-page .ai-chip {
+    flex: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--ai-border);
+    background: var(--ai-card);
+    color: var(--ai-text);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.ai-page .ai-chip:hover {
+    background: var(--ai-card-strong);
+    border-color: var(--ai-accent);
+}
+
+/* Khung soạn tin nhắn */
+.ai-page .ai-composer {
+    padding: 14px 20px 18px;
+    border-top: 1px solid var(--ai-border);
+    background: var(--ai-card);
+}
+
+.ai-page .ai-composer-box {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1.5px solid var(--ai-border);
+    background: var(--ai-bg);
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.ai-page .ai-composer-box:focus-within {
+    border-color: var(--ai-accent);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, .12);
+}
+
+.ai-page .ai-composer-box textarea {
+    flex: 1;
+    min-height: 42px;
+    max-height: 140px;
+    border: none;
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: var(--ai-body-text);
+    font-size: var(--fs-field-input);
+    line-height: 1.5;
+}
+
+.ai-page .ai-send-btn {
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 0 18px;
+}
+
+.ai-page .ai-field-error {
+    display: block;
+    margin: 7px 2px 0;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--ai-danger);
+}
+
+.ai-page .field-validation-valid {
+    display: none !important;
+}
+
+/* =====================================================================
+   9. HỘP THOẠI (MODAL) & TOAST THÔNG BÁO (CHUẨN PHÂN HỆ WORK - SKY BLUE)
+   - .ai-modal: lớp phủ cố định kèm nền mờ backdrop-filter.
+   - .ai-modal-box: hộp thoại bo góc 24px, bóng đổ sâu.
+   - .ai-delete-content: khối cảnh báo xóa biểu tượng đỏ.
+   - .field: ô nhập 48px bo góc 14px nền pastel, nhãn * đỏ khi bắt buộc.
+   ===================================================================== */
+.ai-page .ai-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.ai-page .ai-modal[hidden] { display: none; }
+.ai-page .ai-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--ai-overlay);
+    backdrop-filter: blur(4px);
+}
+.ai-page .ai-modal-box {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+    padding: 28px;
+    border-radius: 24px;
+    border: 1px solid var(--ai-border);
+    background: var(--ai-bg);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .24);
+}
+.ai-page .ai-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.ai-page .ai-modal-head .ai-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--ai-accent);
+}
+.ai-page .ai-modal-head h3 {
+    margin: 0;
+    font-size: var(--fs-modal-title);
+    font-weight: 800;
+    color: var(--ai-text);
+}
+.ai-page .ai-modal-close {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--ai-border);
+    border-radius: 12px;
+    background: var(--ai-card);
+    color: var(--ai-muted);
+    font-size: var(--fs-2xl);
+    line-height: 1;
+    cursor: pointer;
+}
+.ai-page .ai-delete-content {
+    padding: 20px;
+    border: 1px solid rgba(220, 38, 38, .25);
+    border-radius: 18px;
+    background: var(--ai-danger-bg);
+    text-align: center;
+}
+.ai-page .ai-delete-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, .15);
+    color: var(--ai-danger);
+    font-size: 22px;
+    font-weight: 900;
+}
+.ai-page .ai-delete-content h3 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: var(--ai-text); }
+.ai-page .ai-delete-content p { margin: 4px 0 0; font-size: var(--fs-base); color: var(--ai-muted); }
+
+.ai-page .ai-form-grid { display: grid; gap: 14px; }
+.ai-page .field { display: flex; flex-direction: column; gap: 6px; }
+.ai-page .field label { font-size: var(--fs-field-label); font-weight: 700; color: var(--ai-text); }
+.ai-page .field label .required { color: var(--ai-danger); font-weight: 800; }
+.ai-page .field input,
+.ai-page .field textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--ai-border);
+    border-radius: 14px;
+    background: var(--ai-card);
+    color: var(--ai-body-text);
+    font-size: var(--fs-field-input);
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.ai-page .field input:focus,
+.ai-page .field textarea:focus {
+    border-color: var(--ai-accent);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, .18);
+    background: var(--ai-bg);
+}
+.ai-page .field .is-invalid { border-color: var(--ai-danger) !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .12); }
+.ai-page .field-hint { font-size: var(--fs-xs); color: var(--ai-muted); }
+.ai-page .ai-note { font-size: var(--fs-md); line-height: 1.6; color: var(--ai-body-text); margin-bottom: 18px; }
+.ai-page .form-error {
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--ai-danger-bg);
+    color: var(--ai-danger);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+}
+.ai-page .ai-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.ai-page .ai-modal-foot .ai-btn { min-height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 700; }
+
+/* Toast thông báo góc màn hình */
+.ai-page .ai-toast-stack {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 70;
+    display: grid;
+    gap: 8px;
+}
+
+.ai-page .ai-toast {
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--ai-accent);
+    color: var(--ai-on-accent);
+    font-size: var(--fs-base);
+    font-weight: 650;
+    box-shadow: 0 12px 28px rgba(2, 132, 199, .28);
+}
+
+.ai-page .ai-toast.error {
+    background: var(--ai-danger);
+    color: #ffffff;
+}
+
+/* =====================================================================
+   10. RESPONSIVE
+   ===================================================================== */
+@media (max-width: 1100px) {
+    .ai-page .ai-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ai-page .ai-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .ai-page .ai-conv-actions {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 640px) {
+    .ai-page .ai-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .ai-page .ai-summary,
+    .ai-page .ai-prompt-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ai-page .ai-msg {
+        max-width: 96%;
+    }
+
+    .ai-page .ai-composer-box {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .ai-page .ai-send-btn {
+        width: 100%;
+    }
+}
