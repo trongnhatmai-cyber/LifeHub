@@ -65,6 +65,7 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public DateTime UploadedAt { get; set; }
         public string? LinkedTo { get; set; }                // VD "Môn học: Lập trình Web"
         public string ModuleKey { get; set; } = "general";   // study | project | task | general
+        public string? DriveUrl { get; set; }                // Liên kết mở tệp trực tiếp trên Google Drive
         public bool IsShared { get; set; }
         public bool CanDelete { get; set; } = true;
         public string? SharedByName { get; set; }

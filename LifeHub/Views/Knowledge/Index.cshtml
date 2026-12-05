@@ -190,7 +190,8 @@
                          data-kindlabel="@d.KindLabel" data-sizelabel="@d.SizeLabel"
                          data-uploadedlabel="@d.UploadedAt.ToString("dd/MM/yyyy")"
                          data-linkedto="@(d.LinkedTo ?? "Thư viện kiến thức")"
-                         data-downloadurl="@Url.Action("Download", "Knowledge", new { id = d.Id })">
+                         data-downloadurl="@Url.Action("Download", "Knowledge", new { id = d.Id })"
+                         data-driveurl="@d.DriveUrl">
                         <div class="doc-head">
                             <span class="file-badge ft-@d.Kind" aria-hidden="true">@d.Badge</span>
                             <div class="doc-title">
@@ -200,6 +201,10 @@
                         </div>
                         <div class="row-actions">
                             <a class="know-btn small primary" asp-action="Download" asp-route-id="@d.Id">Tải xuống</a>
+                            @if (!string.IsNullOrEmpty(d.DriveUrl) && !d.IsShared)
+                            {
+                                <a class="know-btn small" href="@d.DriveUrl" target="_blank" rel="noopener noreferrer">Drive</a>
+                            }
                         </div>
                     </div>
                 }

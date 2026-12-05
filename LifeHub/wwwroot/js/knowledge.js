@@ -130,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (field) field.classList.remove("invalid");
     });
 
-    const RESERVED = new Set(["open", "mode", "action", "title", "count", "deletable", "editable", "editorurl", "downloadurl", "notesurl"]);
+    const RESERVED = new Set(["open", "mode", "action", "title", "count", "deletable", "editable", "editorurl", "downloadurl", "driveurl", "notesurl"]);
 
     function fillDetail(modal, trigger) {
         lastTrigger = trigger;
@@ -152,6 +152,12 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const downloadLink = modal.querySelector("[data-download-link]");
         if (downloadLink) downloadLink.href = d.downloadurl || "#";
+        const driveLink = modal.querySelector("[data-drive-link]");
+        if (driveLink) {
+            const hasDrive = !!(d.driveurl && d.driveurl.trim());
+            driveLink.hidden = !hasDrive;
+            driveLink.href = hasDrive ? d.driveurl : "#";
+        }
         const notesLink = modal.querySelector("[data-notes-link]");
         if (notesLink) notesLink.href = d.notesurl || "#";
         modal.querySelectorAll("[data-if-deletable]").forEach(el => { el.hidden = d.deletable === "false"; });

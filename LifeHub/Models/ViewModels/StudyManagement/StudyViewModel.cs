@@ -79,6 +79,7 @@ namespace LifeHub.Models.ViewModels.StudyManagement
 
         public int? AttachmentDocId { get; set; }                   // tệp đính kèm (bảng documents)
         public string AttachmentName { get; set; } = string.Empty;
+        public string? AttachmentDriveUrl { get; set; }            // liên kết mở tệp trên Google Drive
         public int? ContentDocId { get; set; }                      // nội dung soạn trong web (bảng documents)
 
         public bool IsExam => Kind is "midterm" or "final";         // [MỚI]

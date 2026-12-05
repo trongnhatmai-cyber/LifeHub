@@ -1,8 +1,14 @@
 @model List<LifeHub.Models.ViewModels.StudyManagement.StudyCourseItem>
+@{
+    var driveConnected = ViewBag.GoogleDriveConnected is bool connected && connected;
+}
 @* =====================================================================
    MODAL TÀI LIỆU HỌC TẬP (Dùng riêng cho menu con Tài liệu - Study/Documents.cshtml)
    Chuẩn phân hệ Work: gồm form Thêm tài liệu và xác nhận Xóa tài liệu trong cùng hộp thoại.
    ===================================================================== *@
+<form id="studyDocConnectDriveForm" asp-controller="Knowledge" asp-action="ConnectGoogleDrive" method="post" hidden>
+    <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+</form>
 <div class="study-modal" id="documentModal" role="dialog" aria-modal="true" aria-labelledby="documentModalTitle" hidden>
     <div class="study-modal-backdrop" data-close></div>
 
@@ -45,10 +51,21 @@
                         </select>
                     </div>
                     <div class="field full">
-                        <label for="dFile">Tệp từ máy tính</label>
-                        <input id="dFile" name="File" type="file" data-max-mb="20"
-                               accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp4" />
-                        <small>PDF, Word, PowerPoint, Excel, ảnh, văn bản hoặc MP4 · tối đa 20 MB.</small>
+                        <label for="dFile">Tệp từ máy tính (lưu lên Google Drive)</label>
+                        <input id="dFile" name="File" type="file" data-max-mb="100"
+                               accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp4"
+                               @(driveConnected ? null : "disabled") />
+                        @if (driveConnected)
+                        {
+                            <small>PDF, Word, PowerPoint, Excel, ảnh, văn bản hoặc MP4 (tối đa 100 MB/lần). Tệp lưu thẳng vào Google Drive của bạn (thư mục LifeHub/Học tập).</small>
+                        }
+                        else
+                        {
+                            <small>
+                                Cần kết nối Google Drive để tải tệp từ máy lên (không chiếm dung lượng máy chủ).
+                                <button type="submit" form="studyDocConnectDriveForm" class="study-btn small" style="margin-left:6px">Kết nối Google Drive</button>
+                            </small>
+                        }
                     </div>
                     <div class="field full">
                         <label id="dContentLabel">Nội dung (soạn như một tệp Word)</label>

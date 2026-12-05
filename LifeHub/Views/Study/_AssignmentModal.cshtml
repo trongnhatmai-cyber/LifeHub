@@ -1,8 +1,14 @@
 @model List<LifeHub.Models.ViewModels.StudyManagement.StudyCourseItem>
+@{
+    var driveConnected = ViewBag.GoogleDriveConnected is bool connected && connected;
+}
 @* =====================================================================
    MODAL BÀI TẬP & KỲ THI (Dùng cho menu con Bài tập & Trang Tổng quan Study)
    Gồm: Thêm/Sửa bài tập, Xác nhận xóa bài tập, và Nhập điểm bài tập.
    ===================================================================== *@
+<form id="studyAsgConnectDriveForm" asp-controller="Knowledge" asp-action="ConnectGoogleDrive" method="post" hidden>
+    <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+</form>
 <div class="study-modal" id="assignmentModal" role="dialog" aria-modal="true" aria-labelledby="assignmentModalTitle" hidden>
     <div class="study-modal-backdrop" data-close></div>
 
@@ -67,10 +73,21 @@
                     </div>
 
                     <div class="field full">
-                        <label for="asgFile">Tệp đính kèm (đề bài, bài làm...)</label>
-                        <input id="asgFile" name="Attachment" type="file" data-max-mb="20"
-                               accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp4" />
-                        <small>Tối đa 20 MB. Chọn tệp mới sẽ thay tệp đang đính kèm.</small>
+                        <label for="asgFile">Tệp đính kèm (lưu lên Google Drive)</label>
+                        <input id="asgFile" name="Attachment" type="file" data-max-mb="100"
+                               accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp4"
+                               @(driveConnected ? null : "disabled") />
+                        @if (driveConnected)
+                        {
+                            <small>Tối đa 100 MB/lần. Tệp lưu thẳng vào Google Drive của bạn (thư mục LifeHub/Học tập). Chọn tệp mới sẽ thay tệp đang đính kèm.</small>
+                        }
+                        else
+                        {
+                            <small>
+                                Cần kết nối Google Drive để tải tệp đính kèm lên (không chiếm dung lượng máy chủ).
+                                <button type="submit" form="studyAsgConnectDriveForm" class="study-btn small" style="margin-left:6px">Kết nối Google Drive</button>
+                            </small>
+                        }
                         <div class="study-current-file" data-current-attachment hidden>
                             <span>Đang đính kèm: <strong data-current-name></strong></span>
                             <label class="study-check"><input type="checkbox" name="RemoveAttachment" value="true" /> Gỡ tệp này</label>

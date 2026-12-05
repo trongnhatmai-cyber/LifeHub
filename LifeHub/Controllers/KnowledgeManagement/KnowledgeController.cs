@@ -198,10 +198,20 @@ namespace LifeHub.Controllers
             return RedirectToAction(nameof(Documents));
         }
 
+        private const string DriveReturnUrlSessionKey = "GoogleDriveReturnUrl";
+
+        private string? GoogleDriveRedirectUri()
+            => Url.Action(nameof(GoogleDriveCallback), "Knowledge", null, Request.Scheme);
+
+        private IActionResult RedirectToReturnOrDocuments(string? returnUrl)
+            => !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Documents));
+
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(21 * 1024 * 1024)]
-        [RequestFormLimits(MultipartBodyLengthLimit = 21 * 1024 * 1024)]
+        [RequestSizeLimit(105L * 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 105L * 1024 * 1024)]
         public async Task<IActionResult> UploadDocument([Bind(Prefix = "UploadInput")] UploadKnowledgeDocumentInput input)
         {
             var userId = User.GetUserId();
@@ -236,23 +246,32 @@ namespace LifeHub.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ConnectGoogleDrive()
+        public async Task<IActionResult> ConnectGoogleDrive(string? returnUrl = null)
         {
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+                HttpContext.Session.SetString(DriveReturnUrlSessionKey, returnUrl);
+            else
+                HttpContext.Session.Remove(DriveReturnUrlSessionKey);
+
             try
             {
                 var state = await _googleDriveService.CreateStateAsync(User.GetUserId());
-                return Redirect(_googleDriveService.BuildAuthorizationUrl(state));
+                return Redirect(_googleDriveService.BuildAuthorizationUrl(state, GoogleDriveRedirectUri()));
             }
             catch (InvalidOperationException)
             {
+                HttpContext.Session.Remove(DriveReturnUrlSessionKey);
                 TempData["ErrorMessage"] = "Google Drive chưa được cấu hình trong ứng dụng.";
-                return RedirectToAction(nameof(Documents));
+                return RedirectToReturnOrDocuments(returnUrl);
             }
         }
 
         [HttpGet]
         public async Task<IActionResult> GoogleDriveCallback(string? code, string? state, string? error)
         {
+            var returnUrl = HttpContext.Session.GetString(DriveReturnUrlSessionKey);
+            HttpContext.Session.Remove(DriveReturnUrlSessionKey);
+
             var userId = User.GetUserId();
             if (!await _googleDriveService.ConsumeStateAsync(userId, state))
                 TempData["ErrorMessage"] = "Phiên kết nối Google Drive không hợp lệ hoặc đã hết hạn. Hãy thử kết nối lại.";
@@ -262,8 +281,8 @@ namespace LifeHub.Controllers
             {
                 try
                 {
-                    if (await _googleDriveService.CompleteConnectionAsync(userId, code))
-                        TempData["SuccessMessage"] = "Đã kết nối Google Drive.";
+                    if (await _googleDriveService.CompleteConnectionAsync(userId, code, GoogleDriveRedirectUri()))
+                        TempData["SuccessMessage"] = "Đã kết nối Google Drive. Tài liệu tải lên sẽ lưu trực tiếp trong Drive của bạn.";
                     else
                         TempData["ErrorMessage"] = "Google không trả về quyền truy cập Drive. Hãy thử kết nối lại.";
                 }
@@ -276,16 +295,16 @@ namespace LifeHub.Controllers
                     TempData["ErrorMessage"] = "Google Drive chưa được cấu hình đầy đủ trong ứng dụng.";
                 }
             }
-            return RedirectToAction(nameof(Documents));
+            return RedirectToReturnOrDocuments(returnUrl);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DisconnectGoogleDrive()
+        public async Task<IActionResult> DisconnectGoogleDrive(string? returnUrl = null)
         {
             await _googleDriveService.DisconnectAsync(User.GetUserId());
             TempData["SuccessMessage"] = "Đã ngắt kết nối Google Drive.";
-            return RedirectToAction(nameof(Documents));
+            return RedirectToReturnOrDocuments(returnUrl);
         }
 
         [HttpGet]

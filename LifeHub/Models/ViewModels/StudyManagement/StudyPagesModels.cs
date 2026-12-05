@@ -151,6 +151,7 @@ namespace LifeHub.Models.ViewModels.StudyManagement
         public int PendingCount { get; set; }
         public int OverdueCount { get; set; }
         public int DoneCount { get; set; }
+        public bool GoogleDriveConnected { get; set; }
 
         public bool HasFilter => SelectedStatuses.Count > 0 || SelectedKinds.Count > 0 || Status != "all" || Kind != "all" || CourseId.HasValue || !string.IsNullOrWhiteSpace(Q);
 
@@ -213,9 +214,15 @@ namespace LifeHub.Models.ViewModels.StudyManagement
             "pdf" => "PDF", "slide" => "Slide", "video" => "Video", "note" => "Ghi chú", _ => "Liên kết"
         };
 
-        /// <summary>link = liên kết ngoài, file = tệp tải lên từ máy, content = nội dung soạn trong web</summary>
+        /// <summary>link = liên kết ngoài, file = tệp lưu trên Google Drive/máy chủ, content = nội dung soạn trong web</summary>
         public string Source { get; set; } = "link";
-        public string SourceLabel => Source switch { "file" => "Tệp tải lên", "content" => "Soạn trong web", _ => "Liên kết" };
+        public string? DriveUrl { get; set; }
+        public string SourceLabel => Source switch
+        {
+            "file" => !string.IsNullOrEmpty(DriveUrl) ? "Google Drive" : "Tệp tải lên",
+            "content" => "Soạn trong web",
+            _ => "Liên kết"
+        };
     }
 
     public class StudyDocumentsPageViewModel
@@ -226,6 +233,7 @@ namespace LifeHub.Models.ViewModels.StudyManagement
         public List<StudyDocumentItem> Items { get; set; } = new();
         public List<StudyCourseItem> Courses { get; set; } = new();
         public int TotalCount { get; set; }
+        public bool GoogleDriveConnected { get; set; }
         public bool HasFilter => CourseId.HasValue || Kind != "all" || !string.IsNullOrWhiteSpace(Q);
     }
 

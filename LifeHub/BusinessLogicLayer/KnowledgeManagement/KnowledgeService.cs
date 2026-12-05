@@ -176,6 +176,9 @@ public sealed class KnowledgeService
             UploadedAt = d.UploadedAt,
             LinkedTo = linkedTo,
             ModuleKey = moduleKey,
+            DriveUrl = d.FilePath.StartsWith("drive:", StringComparison.Ordinal)
+                ? GoogleDriveService.BuildDriveViewUrl(d.FilePath[6..])
+                : null,
             IsShared = isShared,
             CanDelete = !isShared,
             SharedByName = sharedByName
@@ -738,7 +741,7 @@ public sealed class KnowledgeService
     {
         if (!await _drive.IsConnectedAsync(userId)) return "Hãy kết nối Google Drive trước khi tải tệp lên.";
         if (file == null || file.Length == 0) return "Vui lòng chọn tệp có nội dung.";
-        if (file.Length > 20 * 1024 * 1024) return "Dung lượng tệp tối đa là 20 MB.";
+        if (file.Length > 100L * 1024 * 1024) return "Mỗi lần tải lên tối đa 100 MB (lưu trữ trực tiếp trên Google Drive của bạn).";
 
         if (courseId.HasValue && !await _context.Courses.AsNoTracking().AnyAsync(c => c.Id == courseId.Value && c.UserId == userId))
             return "Môn học được chọn không tồn tại hoặc không thuộc tài khoản của bạn.";
@@ -749,16 +752,17 @@ public sealed class KnowledgeService
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { ".pdf", ".doc", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".gif", ".zip", ".xlsx", ".pptx" };
+            { ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".zip" };
         if (!allowedExtensions.Contains(extension)) return "Định dạng tệp này chưa được hỗ trợ.";
 
         var safeName = Path.GetFileName(file.FileName.Replace('\\', '/'));
         if (safeName.Length > 255) safeName = safeName[^255..];
         var mimeType = _contentTypes.TryGetContentType(safeName, out var detectedType)
             ? detectedType : "application/octet-stream";
+        var folderName = courseId.HasValue ? "Học tập" : "Kiến thức & Tài liệu";
         string? driveFileId;
         await using (var stream = file.OpenReadStream())
-            driveFileId = await _drive.UploadAsync(userId, safeName, mimeType, stream);
+            driveFileId = await _drive.UploadAsync(userId, safeName, mimeType, stream, folderName);
         if (string.IsNullOrWhiteSpace(driveFileId))
             return "Không thể tải tệp lên Google Drive. Kiểm tra kết nối Drive rồi thử lại.";
 
@@ -802,8 +806,15 @@ public sealed class KnowledgeService
                 return (null, null, null);
         }
 
-        var bytes = await _drive.DownloadAsync(document.UserId, document.FilePath[6..]);
-        return (bytes, document.FileName, document.FileType);
+        var downloaded = await _drive.DownloadWithMetadataAsync(document.UserId, document.FilePath[6..]);
+        if (downloaded == null) return (null, null, null);
+        var downloadName = document.FileName;
+        if (string.IsNullOrEmpty(Path.GetExtension(downloadName)) && !string.IsNullOrEmpty(downloaded.Value.Name))
+        {
+            var metaExt = Path.GetExtension(downloaded.Value.Name);
+            if (!string.IsNullOrEmpty(metaExt)) downloadName += metaExt;
+        }
+        return (downloaded.Value.Content, downloadName, document.FileType);
     }
 
     public async Task<string?> DeleteDocumentAsync(int userId, int documentId)

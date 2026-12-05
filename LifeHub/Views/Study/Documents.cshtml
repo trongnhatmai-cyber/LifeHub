@@ -26,10 +26,35 @@
             <p>Giáo trình, slide, liên kết và ghi chú được gom theo từng môn.</p>
         </div>
         <div class="heading-actions">
+            @if (Model.GoogleDriveConnected)
+            {
+                <span class="study-chip active" title="Tệp tải lên được lưu trong Google Drive của bạn (thư mục LifeHub / Học tập)">Đã kết nối Google Drive</span>
+            }
+            else
+            {
+                <form asp-controller="Knowledge" asp-action="ConnectGoogleDrive" method="post" style="display:inline">
+                    <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                    <button type="submit" class="study-btn">Kết nối Google Drive</button>
+                </form>
+            }
             <a asp-controller="Knowledge" asp-action="Documents" class="study-btn">Kho tài liệu chung (Knowledge) &rarr;</a>
             <button type="button" class="study-btn primary" data-open="documentModal" data-mode="create" data-title="Thêm tài liệu">+ Thêm tài liệu</button>
         </div>
     </header>
+
+    @if (!Model.GoogleDriveConnected)
+    {
+        <div class="study-card" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div>
+                <strong>Lưu tài liệu trực tiếp trên Google Drive của bạn</strong>
+                <p style="margin:4px 0 0;color:var(--muted,#64748b)">Kết nối Google Drive để tệp tải lên không chiếm dung lượng máy chủ và luôn tìm lại được trong Drive của bạn (thư mục <code>LifeHub/Học tập</code>).</p>
+            </div>
+            <form asp-controller="Knowledge" asp-action="ConnectGoogleDrive" method="post">
+                <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                <button type="submit" class="study-btn primary">Kết nối Google Drive</button>
+            </form>
+        </div>
+    }
 
     <section class="study-card">
         <form method="get" asp-action="Documents" class="study-toolbar">
@@ -61,6 +86,7 @@
             {
                 var docLinks = new List<(string, string?)>();
                 if (!string.IsNullOrEmpty(d.Url)) { docLinks.Add((d.Source == "content" ? "Đọc tài liệu" : "Mở tài liệu", d.Url)); }
+                if (!string.IsNullOrEmpty(d.DriveUrl)) { docLinks.Add(("Mở trên Google Drive", d.DriveUrl)); }
                 var detail = D(d.Title, new[]
                 {
                     ("Môn học", d.CourseCode),
@@ -94,6 +120,10 @@
                         else if (d.Source == "file")
                         {
                             <a class="study-btn small" asp-action="OpenDocument" asp-route-id="@d.Id" asp-route-download="true">Tải về</a>
+                            @if (!string.IsNullOrEmpty(d.DriveUrl))
+                            {
+                                <a class="study-btn small" href="@d.DriveUrl" target="_blank" rel="noopener noreferrer">Drive</a>
+                            }
                         }
                         <button type="button" class="study-btn small" data-open="documentModal" data-mode="delete" data-title="Xóa tài liệu" data-id="@d.Id" data-name="@d.Title">Xóa</button>
                     </div>

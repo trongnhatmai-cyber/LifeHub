@@ -27,6 +27,17 @@
             <p>Theo dõi hạn nộp, trọng số, trạng thái và điểm số của từng bài.</p>
         </div>
         <div class="heading-actions">
+            @if (Model.GoogleDriveConnected)
+            {
+                <span class="study-chip active" title="Tệp đính kèm được lưu trong Google Drive của bạn (thư mục LifeHub / Học tập)">Đã kết nối Google Drive</span>
+            }
+            else
+            {
+                <form asp-controller="Knowledge" asp-action="ConnectGoogleDrive" method="post" style="display:inline">
+                    <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                    <button type="submit" class="study-btn">Kết nối Google Drive</button>
+                </form>
+            }
             <button type="button" class="study-btn primary" data-open="assignmentModal" data-mode="create" data-title="Thêm bài tập">+ Thêm bài tập</button>
         </div>
     </header>
@@ -81,6 +92,7 @@
                         var due = a.DueDate.ToString("dd/MM/yyyy") + (a.IsExam ? " " + a.DueDate.ToString("HH:mm") : "") + (hint != "" ? " · " + hint : "");
                         var links = new List<(string, string?)>();
                         if (a.AttachmentDocId.HasValue) { links.Add(("Mở tệp đính kèm", Url.Action("OpenDocument", new { id = a.AttachmentDocId }))); }
+                        if (!string.IsNullOrEmpty(a.AttachmentDriveUrl)) { links.Add(("Mở trên Google Drive", a.AttachmentDriveUrl)); }
                         if (a.ContentDocId.HasValue) { links.Add(("Xem nội dung", Url.Action("ViewDocument", new { id = a.ContentDocId }))); }
                         var detail = D($"{a.Title}", new[]
                         {
@@ -96,6 +108,7 @@
                                 {
                                     <small class="row-sub doc-links">
                                         @if (a.AttachmentDocId.HasValue) { <a asp-action="OpenDocument" asp-route-id="@a.AttachmentDocId" target="_blank" rel="noopener noreferrer">Tệp: @a.AttachmentName</a> }
+                                        @if (!string.IsNullOrEmpty(a.AttachmentDriveUrl)) { <a href="@a.AttachmentDriveUrl" target="_blank" rel="noopener noreferrer">Mở trên Drive</a> }
                                         @if (a.ContentDocId.HasValue) { <a asp-action="ViewDocument" asp-route-id="@a.ContentDocId">Xem nội dung</a> }
                                     </small>
                                 }</td>

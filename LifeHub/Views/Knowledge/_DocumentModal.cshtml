@@ -60,11 +60,12 @@
                 </div>
             </div>
 
-            <p class="know-note">Nhấn Tải xuống để tải tệp trực tiếp từ thư viện tài liệu.</p>
+            <p class="know-note">Tệp được lưu trực tiếp trong Google Drive của bạn (thư mục LifeHub) nên bạn luôn tìm lại được ngay cả khi không dùng website.</p>
 
             <footer class="know-modal-foot">
                 <button type="button" class="know-btn danger-outline" data-delete-detail data-if-deletable hidden>Xóa</button>
                 <button type="button" class="know-btn" data-close>Đóng</button>
+                <a class="know-btn" data-drive-link href="#" target="_blank" rel="noopener noreferrer" hidden>Mở trên Drive</a>
                 <a class="know-btn primary" data-download-link href="#">Tải xuống</a>
             </footer>
         </section>
@@ -77,9 +78,9 @@
                     <div class="know-form-grid">
                         <div class="field full">
                             <label for="upFile">Chọn tệp <span class="required">*</span></label>
-                            <input id="upFile" name="UploadInput.File" type="file" required data-max-mb="20"
-                                   accept=".pdf,.doc,.docx,.xls,.xlsx,.pptx,.txt,.md,.png,.jpg,.jpeg,.gif,.zip" />
-                            <small>PDF, Word, Excel, PowerPoint, hình ảnh, văn bản, ZIP. Tối đa 20 MB. Tệp được lưu trong Google Drive của bạn.</small>
+                            <input id="upFile" name="UploadInput.File" type="file" required data-max-mb="100"
+                                   accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.png,.jpg,.jpeg,.gif,.webp,.mp4,.zip" />
+                            <small>PDF, Word, Excel, PowerPoint, ảnh, văn bản, MP4, ZIP (tối đa 100 MB/lần). Tệp được lưu vào Google Drive của bạn (dung lượng theo Drive cá nhân).</small>
                         </div>
                         <div class="field full">
                             <label for="upDesc">Mô tả (không bắt buộc)</label>

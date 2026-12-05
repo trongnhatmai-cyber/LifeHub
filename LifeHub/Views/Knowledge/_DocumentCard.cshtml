@@ -9,7 +9,8 @@
          data-kindlabel="@Model.KindLabel" data-sizelabel="@Model.SizeLabel"
          data-uploadedlabel="@Model.UploadedAt.ToString("dd/MM/yyyy")"
          data-linkedto="@(Model.IsShared ? $"Chia sẻ từ {Model.SharedByName}" : (Model.LinkedTo ?? "Tài liệu cá nhân"))"
-         data-downloadurl="@Url.Action("Download", "Knowledge", new { id = Model.Id })">
+         data-downloadurl="@Url.Action("Download", "Knowledge", new { id = Model.Id })"
+         data-driveurl="@Model.DriveUrl">
     <div class="doc-head">
         <span class="file-badge ft-@Model.Kind" aria-hidden="true">@Model.Badge</span>
         <div class="doc-title">
@@ -23,6 +24,10 @@
     </div>
     <div class="doc-actions">
         <a class="know-btn small primary" asp-action="Download" asp-route-id="@Model.Id">Tải xuống</a>
+        @if (!string.IsNullOrEmpty(Model.DriveUrl) && !Model.IsShared)
+        {
+            <a class="know-btn small" href="@Model.DriveUrl" target="_blank" rel="noopener noreferrer">Mở trên Drive</a>
+        }
         @if (Model.CanDelete)
         {
             <button type="button" class="know-btn small danger" data-open="documentModal" data-mode="delete"

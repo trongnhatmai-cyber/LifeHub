@@ -13,10 +13,15 @@ namespace LifeHub.BusinessLogicLayer.KnowledgeManagement;
 public sealed class GoogleDriveService
 {
     private const string DriveScope = "https://www.googleapis.com/auth/drive.file";
+    private const string RootFolderName = "LifeHub";
+    private const string FolderMimeType = "application/vnd.google-apps.folder";
     private readonly ApplicationDbContext _db;
     private readonly IHttpClientFactory _clients;
     private readonly IConfiguration _configuration;
     private readonly IDataProtector _protector;
+
+    public static string BuildDriveViewUrl(string driveFileId)
+        => $"https://drive.google.com/file/d/{Uri.EscapeDataString(driveFileId)}/view";
 
     public GoogleDriveService(ApplicationDbContext db, IHttpClientFactory clients,
         IConfiguration configuration, IDataProtectionProvider protectionProvider)
@@ -62,33 +67,33 @@ public sealed class GoogleDriveService
         return true;
     }
 
-    public string BuildAuthorizationUrl(string state)
+    public string BuildAuthorizationUrl(string state, string? redirectUri = null)
     {
-        var clientId = RequiredSetting("GoogleDrive:ClientId");
-        var redirectUri = RequiredSetting("GoogleDrive:RedirectUri");
+        var clientId = GetClientId();
+        var effectiveRedirect = ResolveRedirectUri(redirectUri);
         var query = new Dictionary<string, string>
         {
             ["client_id"] = clientId,
-            ["redirect_uri"] = redirectUri,
+            ["redirect_uri"] = effectiveRedirect,
             ["response_type"] = "code",
             ["scope"] = DriveScope,
             ["access_type"] = "offline",
-            ["prompt"] = "consent",
+            ["prompt"] = "select_account consent",
             ["state"] = state
         };
         return "https://accounts.google.com/o/oauth2/v2/auth?" +
             string.Join("&", query.Select(x => $"{Uri.EscapeDataString(x.Key)}={Uri.EscapeDataString(x.Value)}"));
     }
 
-    public async Task<bool> CompleteConnectionAsync(int userId, string code)
+    public async Task<bool> CompleteConnectionAsync(int userId, string code, string? redirectUri = null)
     {
         var response = await _clients.CreateClient().PostAsync("https://oauth2.googleapis.com/token",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["code"] = code,
-                ["client_id"] = RequiredSetting("GoogleDrive:ClientId"),
-                ["client_secret"] = RequiredSetting("GoogleDrive:ClientSecret"),
-                ["redirect_uri"] = RequiredSetting("GoogleDrive:RedirectUri"),
+                ["client_id"] = GetClientId(),
+                ["client_secret"] = GetClientSecret(),
+                ["redirect_uri"] = ResolveRedirectUri(redirectUri),
                 ["grant_type"] = "authorization_code"
             }));
         if (!response.IsSuccessStatusCode) return false;
@@ -118,15 +123,20 @@ public sealed class GoogleDriveService
         return true;
     }
 
-    public async Task<string?> UploadAsync(int userId, string fileName, string mimeType, Stream content)
+    public async Task<string?> UploadAsync(int userId, string fileName, string mimeType, Stream content, string? folderName = null)
     {
         var accessToken = await GetAccessTokenAsync(userId);
         if (accessToken == null) return null;
 
+        var parentFolderId = await ResolveTargetFolderIdAsync(accessToken, folderName);
+        var metadataObj = string.IsNullOrWhiteSpace(parentFolderId)
+            ? (object)new { name = fileName, description = "Tải lên từ LifeHub" }
+            : new { name = fileName, description = "Tải lên từ LifeHub", parents = new[] { parentFolderId } };
+
         using var request = new HttpRequestMessage(HttpMethod.Post,
             "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        var metadata = JsonSerializer.Serialize(new { name = fileName, description = "Tải lên từ LifeHub" });
+        var metadata = JsonSerializer.Serialize(metadataObj);
         var multipart = new MultipartContent("related");
         var metadataPart = new StringContent(metadata, Encoding.UTF8, "application/json");
         var filePart = new StreamContent(content);
@@ -151,6 +161,36 @@ public sealed class GoogleDriveService
         using var response = await _clients.CreateClient().SendAsync(request);
         if (!response.IsSuccessStatusCode) return null;
         return await response.Content.ReadAsByteArrayAsync();
+    }
+
+    public async Task<(byte[] Content, string? Name, string? MimeType)?> DownloadWithMetadataAsync(int userId, string driveFileId)
+    {
+        var accessToken = await GetAccessTokenAsync(userId);
+        if (accessToken == null) return null;
+
+        var client = _clients.CreateClient();
+        string? driveName = null;
+        string? driveMime = null;
+        using (var metaReq = new HttpRequestMessage(HttpMethod.Get,
+            $"https://www.googleapis.com/drive/v3/files/{Uri.EscapeDataString(driveFileId)}?fields=name,mimeType"))
+        {
+            metaReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            using var metaRes = await client.SendAsync(metaReq);
+            if (metaRes.IsSuccessStatusCode)
+            {
+                using var metaJson = JsonDocument.Parse(await metaRes.Content.ReadAsStreamAsync());
+                driveName = metaJson.RootElement.TryGetProperty("name", out var n) ? n.GetString() : null;
+                driveMime = metaJson.RootElement.TryGetProperty("mimeType", out var m) ? m.GetString() : null;
+            }
+        }
+
+        using var req = new HttpRequestMessage(HttpMethod.Get,
+            $"https://www.googleapis.com/drive/v3/files/{Uri.EscapeDataString(driveFileId)}?alt=media");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var res = await client.SendAsync(req);
+        if (!res.IsSuccessStatusCode) return null;
+        var bytes = await res.Content.ReadAsByteArrayAsync();
+        return (bytes, driveName, driveMime);
     }
 
     public async Task<bool> DeleteFileAsync(int userId, string driveFileId)
@@ -191,8 +231,8 @@ public sealed class GoogleDriveService
         var response = await _clients.CreateClient().PostAsync("https://oauth2.googleapis.com/token",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["client_id"] = RequiredSetting("GoogleDrive:ClientId"),
-                ["client_secret"] = RequiredSetting("GoogleDrive:ClientSecret"),
+                ["client_id"] = GetClientId(),
+                ["client_secret"] = GetClientSecret(),
                 ["refresh_token"] = refreshToken,
                 ["grant_type"] = "refresh_token"
             }));
@@ -201,8 +241,77 @@ public sealed class GoogleDriveService
         return json.RootElement.TryGetProperty("access_token", out var access) ? access.GetString() : null;
     }
 
-    private string RequiredSetting(string key) =>
-        !string.IsNullOrWhiteSpace(_configuration[key])
-            ? _configuration[key]!
-            : throw new InvalidOperationException($"Thiếu cấu hình {key}.");
+    private async Task<string?> ResolveTargetFolderIdAsync(string accessToken, string? subFolderName)
+    {
+        try
+        {
+            var rootId = await EnsureFolderAsync(accessToken, RootFolderName, null);
+            if (string.IsNullOrWhiteSpace(rootId)) return null;
+            if (string.IsNullOrWhiteSpace(subFolderName)) return rootId;
+            return await EnsureFolderAsync(accessToken, subFolderName.Trim(), rootId) ?? rootId;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<string?> EnsureFolderAsync(string accessToken, string folderName, string? parentId)
+    {
+        var escapedName = folderName.Replace("'", "\\'");
+        var query = string.IsNullOrWhiteSpace(parentId)
+            ? $"name = '{escapedName}' and mimeType = '{FolderMimeType}' and trashed = false"
+            : $"name = '{escapedName}' and mimeType = '{FolderMimeType}' and '{parentId}' in parents and trashed = false";
+
+        var client = _clients.CreateClient();
+        using (var searchReq = new HttpRequestMessage(HttpMethod.Get,
+            $"https://www.googleapis.com/drive/v3/files?q={Uri.EscapeDataString(query)}&fields=files(id)&pageSize=1"))
+        {
+            searchReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            using var searchRes = await client.SendAsync(searchReq);
+            if (searchRes.IsSuccessStatusCode)
+            {
+                using var searchJson = JsonDocument.Parse(await searchRes.Content.ReadAsStreamAsync());
+                if (searchJson.RootElement.TryGetProperty("files", out var files) &&
+                    files.ValueKind == JsonValueKind.Array && files.GetArrayLength() > 0 &&
+                    files[0].TryGetProperty("id", out var foundId))
+                {
+                    return foundId.GetString();
+                }
+            }
+        }
+
+        var payload = string.IsNullOrWhiteSpace(parentId)
+            ? (object)new { name = folderName, mimeType = FolderMimeType }
+            : new { name = folderName, mimeType = FolderMimeType, parents = new[] { parentId } };
+        using var createReq = new HttpRequestMessage(HttpMethod.Post,
+            "https://www.googleapis.com/drive/v3/files?fields=id");
+        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        createReq.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        using var createRes = await client.SendAsync(createReq);
+        if (!createRes.IsSuccessStatusCode) return null;
+        using var createJson = JsonDocument.Parse(await createRes.Content.ReadAsStreamAsync());
+        return createJson.RootElement.TryGetProperty("id", out var createdId) ? createdId.GetString() : null;
+    }
+
+    private string GetClientId() => RequiredSettingWithFallback("GoogleDrive:ClientId", "Authentication:Google:ClientId");
+
+    private string GetClientSecret() => RequiredSettingWithFallback("GoogleDrive:ClientSecret", "Authentication:Google:ClientSecret");
+
+    private string ResolveRedirectUri(string? fallbackRedirectUri)
+    {
+        var configured = _configuration["GoogleDrive:RedirectUri"];
+        if (!string.IsNullOrWhiteSpace(configured)) return configured;
+        if (!string.IsNullOrWhiteSpace(fallbackRedirectUri)) return fallbackRedirectUri;
+        throw new InvalidOperationException("Thiếu cấu hình GoogleDrive:RedirectUri.");
+    }
+
+    private string RequiredSettingWithFallback(string primaryKey, string fallbackKey)
+    {
+        var primary = _configuration[primaryKey];
+        if (!string.IsNullOrWhiteSpace(primary)) return primary;
+        var fallback = _configuration[fallbackKey];
+        if (!string.IsNullOrWhiteSpace(fallback)) return fallback;
+        throw new InvalidOperationException($"Thiếu cấu hình {primaryKey}.");
+    }
 }
