@@ -917,7 +917,8 @@ html[data-theme="dark"] .project-page .task-prio-urgent { color: var(--project-d
 .project-page .project-link { color: var(--project-accent-dark); font-size: var(--fs-btn-sm); font-weight: 650; text-decoration: none; white-space: nowrap; }
 .project-page .project-link:hover { text-decoration: underline; }
 .project-page .project-overview-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; margin-bottom: 22px; }
-.project-page .project-stack { display: grid; gap: 16px; align-content: start; }
+.project-page .project-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; height: 100%; }
+.project-page .project-stack > .project-card:last-child { flex: 1; }
 .project-page .project-block { margin-bottom: 22px; }
 /* ---- Khu vực "Cần chú ý" ---- */
 .project-page .project-attn-list { display: grid; gap: 10px; }

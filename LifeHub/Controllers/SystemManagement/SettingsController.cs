@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models;
@@ -58,14 +59,23 @@ namespace LifeHub.Controllers
         private readonly ApplicationDbContext _context;
         private readonly LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService _systemSettings;
         private readonly LifeHub.BusinessLogicLayer.SystemManagement.AchievementService _achievements;
+        private readonly AuthService _authService;
+        private readonly IEmailService _emailService;
+        private const string PendingEmailVerifyAtKey = "PendingEmailVerifyAt";
+        private const string PendingEmailVerifyAttemptsKey = "PendingEmailVerifyAttempts";
+
         public SettingsController(
             ApplicationDbContext context,
             LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService systemSettings,
-            LifeHub.BusinessLogicLayer.SystemManagement.AchievementService achievements)
+            LifeHub.BusinessLogicLayer.SystemManagement.AchievementService achievements,
+            AuthService authService,
+            IEmailService emailService)
         {
             _context = context;
             _systemSettings = systemSettings;
             _achievements = achievements;
+            _authService = authService;
+            _emailService = emailService;
         }
 
         // ---------------------------------------------------------------- helpers
@@ -162,6 +172,15 @@ namespace LifeHub.Controllers
                 .Select(t => new SecurityTokenItem { TokenType = t.TokenType, CreatedAt = t.CreatedAt, ExpiresAt = t.ExpiresAt, UsedAt = t.UsedAt })
                 .ToListAsync();
 
+            var pendingTicksRaw = HttpContext.Session.GetString(PendingEmailVerifyAtKey);
+            var hasPending = long.TryParse(pendingTicksRaw, out var sentTicks);
+            var cooldown = 0;
+            if (hasPending)
+            {
+                var elapsed = (int)(DateTime.UtcNow - new DateTime(sentTicks, DateTimeKind.Utc)).TotalSeconds;
+                cooldown = Math.Max(0, 60 - elapsed);
+            }
+
             return new ProfileViewModel
             {
                 FullName = user.FullName,
@@ -172,6 +191,9 @@ namespace LifeHub.Controllers
                 RoleLabel = user.Role == UserRole.Admin ? "Quản trị viên" : "Người dùng",
                 CreatedAt = user.CreatedAt,
                 LastLoginAt = user.LastLoginAt,
+                EmailSmtpConfigured = _emailService.IsSmtpConfigured,
+                HasPendingEmailVerify = hasPending && !user.EmailVerified,
+                VerifyCooldownSecondsRemaining = cooldown,
                 SecurityTokens = tokens
             };
         }
@@ -245,9 +267,19 @@ namespace LifeHub.Controllers
             Page("Cài đặt thông báo");
             var userId = User.GetUserId();
             var s = await GetSettingsAsync(userId);
+            var userEmail = await _context.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.Email)
+                .FirstOrDefaultAsync() ?? string.Empty;
             ViewBag.Unread = await _context.Notifications.AsNoTracking().CountAsync(n => n.UserId == userId && !n.IsRead);
             ViewBag.PendingReminders = await _context.Reminders.AsNoTracking().CountAsync(r => r.UserId == userId && !r.IsSent);
-            return View(new SettingsViewModel { NotifyEmail = s.NotifyEmail, NotifyPush = s.NotifyPush });
+            return View(new SettingsViewModel
+            {
+                NotifyEmail = s.NotifyEmail,
+                NotifyPush = s.NotifyPush,
+                UserEmail = userEmail,
+                EmailSmtpConfigured = _emailService.IsSmtpConfigured
+            });
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -260,6 +292,46 @@ namespace LifeHub.Controllers
             Log(userId, "update", "Thay đổi cài đặt thông báo");
             await _context.SaveChangesAsync();
             return Back(nameof(Notifications), ok: "Đã lưu cài đặt thông báo.");
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendTestNotificationEmail()
+        {
+            var userId = User.GetUserId();
+            var user = await _context.Users.AsNoTracking()
+                .Where(u => u.Id == userId && u.Active)
+                .Select(u => new { u.Email, u.FullName })
+                .FirstOrDefaultAsync();
+            if (user == null || string.IsNullOrWhiteSpace(user.Email))
+                return Back(nameof(Notifications), error: "Không tìm thấy địa chỉ email của tài khoản.");
+
+            var unread = await _context.Notifications.AsNoTracking()
+                .Where(n => n.UserId == userId && !n.IsRead)
+                .OrderByDescending(n => n.CreatedAt)
+                .Take(5)
+                .Select(n => new EmailNotificationDigestItem("Thông báo LifeHub", n.Title, n.Message, n.LinkUrl))
+                .ToListAsync();
+
+            var res = unread.Count > 0
+                ? await _emailService.SendReminderDigestEmailAsync(user.Email, user.FullName, unread)
+                : await _emailService.SendNotificationEmailAsync(
+                    user.Email,
+                    user.FullName,
+                    "Kiểm tra thông báo qua Email từ LifeHub",
+                    "Kênh nhận thông báo qua Email của bạn đang hoạt động bình thường. Các nhắc nhở hạn công việc, mục tiêu, bài tập và cảnh báo ngân sách sẽ được gửi tới địa chỉ này.",
+                    "/Notification",
+                    "Kiểm tra thông báo");
+
+            if (!res.Success)
+                return Back(nameof(Notifications), error: res.ErrorMessage ?? "Không thể gửi email thông báo.");
+
+            Log(userId, "update", $"Gửi email kiểm tra thông báo tới {user.Email}");
+            await _context.SaveChangesAsync();
+
+            var msg = res.UsedDevOutbox
+                ? $"Đã tạo email thử nghiệm cho {user.Email} (chế độ Development Outbox tại {res.OutboxPath})."
+                : $"Đã gửi email thông báo tới {user.Email}. Hãy kiểm tra hộp thư (kể cả Spam).";
+            return Back(nameof(Notifications), ok: msg);
         }
 
         // ---------------------------------------------------------------- 5. Bảo mật
@@ -292,6 +364,66 @@ namespace LifeHub.Controllers
             Log(userId, "security", "Đổi mật khẩu");
             await _context.SaveChangesAsync();
             return Back(nameof(Security), ok: "Đã đổi mật khẩu.");
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendEmailVerifyOtp()
+        {
+            var userId = User.GetUserId();
+            var user = await _context.Users.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Id == userId && u.Active);
+            if (user == null) return Back(nameof(Security), error: "Không tìm thấy tài khoản.");
+            if (user.EmailVerified) return Back(nameof(Security), ok: "Email của bạn đã được xác thực trước đó.");
+
+            var issue = await _authService.CreateEmailVerifyOtpAsync(userId, cooldownSeconds: 60, expireMinutes: 10);
+            if (issue.CooldownRemainingSeconds > 0)
+            {
+                return Back(nameof(Security), error: $"Vui lòng chờ {issue.CooldownRemainingSeconds} giây trước khi gửi lại mã OTP.");
+            }
+            if (issue.OtpCode == null)
+                return Back(nameof(Security), error: "Không thể tạo mã OTP xác thực email.");
+
+            var res = await _emailService.SendOtpEmailAsync(user.Email, user.FullName, issue.OtpCode, "verify_email", 10);
+            if (!res.Success)
+            {
+                if (issue.TokenId.HasValue)
+                    await _authService.InvalidateUserTokenAsync(issue.TokenId.Value);
+                return Back(nameof(Security), error: res.ErrorMessage ?? "Không thể gửi mã OTP tới email.");
+            }
+
+            HttpContext.Session.SetString(PendingEmailVerifyAtKey, DateTime.UtcNow.Ticks.ToString());
+            HttpContext.Session.SetInt32(PendingEmailVerifyAttemptsKey, 0);
+
+            if (res.UsedDevOutbox)
+                TempData["DevOtpBanner"] = $"[Development] Chưa cấu hình Gmail SMTP — email OTP đã lưu tại {res.OutboxPath}. Mã OTP xác thực email: {issue.OtpCode}";
+
+            return Back(nameof(Security), ok: $"Mã OTP 6 chữ số đã được gửi tới {user.Email}.");
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyEmailOtp(string? otpCode)
+        {
+            var userId = User.GetUserId();
+            var code = (otpCode ?? string.Empty).Trim();
+            if (code.Length != 6 || !code.All(char.IsDigit))
+                return Back(nameof(Security), error: "Vui lòng nhập đúng mã OTP gồm 6 chữ số.");
+
+            var attempts = (HttpContext.Session.GetInt32(PendingEmailVerifyAttemptsKey) ?? 0) + 1;
+            var res = await _authService.VerifyEmailOtpAsync(userId, code, invalidateOnFailure: attempts >= 5);
+            if (!res.Succeeded)
+            {
+                HttpContext.Session.SetInt32(PendingEmailVerifyAttemptsKey, attempts);
+                var msg = attempts >= 5
+                    ? "Bạn đã nhập sai quá 5 lần. Vui lòng bấm gửi lại mã OTP mới."
+                    : $"{res.ErrorMessage ?? "Mã OTP không chính xác."} Bạn còn {5 - attempts} lần thử.";
+                return Back(nameof(Security), error: msg);
+            }
+
+            HttpContext.Session.Remove(PendingEmailVerifyAtKey);
+            HttpContext.Session.Remove(PendingEmailVerifyAttemptsKey);
+            Log(userId, "security", "Xác thực địa chỉ email qua mã OTP");
+            await _context.SaveChangesAsync();
+            return Back(nameof(Security), ok: "Xác thực địa chỉ email thành công!");
         }
 
         // ---------------------------------------------------------------- 6. Chia sẻ & phân quyền

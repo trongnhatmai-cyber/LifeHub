@@ -303,3 +303,18 @@
 .settings-page .ach-modal-desc { margin: 0 0 14px; color: var(--sys-text); font-size: var(--fs-base); line-height: 1.55; }
 .settings-page .ach-modal-status { margin: 10px 0 0; color: var(--sys-muted); font-size: var(--fs-sm); font-weight: 600; }
 .settings-page .settings-modal-foot { display: flex; justify-content: flex-end; margin-top: 18px; }
+.settings-page .ach-rank-card.is-clickable { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.settings-page .ach-rank-card.is-clickable:hover { transform: translateY(-2px); border-color: var(--sys-accent); box-shadow: 0 10px 24px rgba(0, 0, 0, .08); }
+.settings-page .ach-rank-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.settings-page .ach-rank-hint { font-size: var(--fs-xs); font-weight: 700; color: var(--sys-accent); white-space: nowrap; }
+.settings-page .settings-modal-box.wide { max-width: 620px; }
+.settings-page .ach-tiers-list { display: grid; gap: 10px; max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+.settings-page .ach-tier-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--sys-border); border-radius: 14px; background: var(--sys-card); }
+.settings-page .ach-tier-row.is-current { border-color: var(--sys-accent); background: color-mix(in srgb, var(--sys-accent) 10%, var(--sys-bg)); }
+.settings-page .ach-tier-row.is-locked { opacity: .68; }
+.settings-page .ach-tier-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; background: var(--sys-bg); border: 1px solid var(--sys-border); font-size: 22px; }
+.settings-page .ach-tier-body { flex: 1; min-width: 0; }
+.settings-page .ach-tier-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.settings-page .ach-tier-top strong { font-size: var(--fs-base); color: var(--sys-text); }
+.settings-page .ach-tier-range { font-size: var(--fs-xs); font-weight: 700; color: var(--sys-accent); }
+.settings-page .ach-tier-body p { margin: 3px 0 0; font-size: var(--fs-xs); color: var(--sys-muted); line-height: 1.45; }

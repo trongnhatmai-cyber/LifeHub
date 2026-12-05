@@ -44,12 +44,30 @@
 </form>
 
 <section class="settings-card">
-    <div class="section-heading"><div><h3>Hiện trạng</h3></div></div>
+    <div class="section-heading">
+        <div>
+            <h3>Hiện trạng &amp; Kiểm tra gửi Email</h3>
+            <p>Email nhận thông báo: <strong>@Model.UserEmail</strong></p>
+        </div>
+        <span class="status @(Model.EmailSmtpConfigured ? "st-success" : "st-warn")">
+            @(Model.EmailSmtpConfigured ? "Gmail SMTP đã cấu hình" : "Chế độ Dev Outbox")
+        </span>
+    </div>
     <dl class="settings-facts">
         <div><dt>Thông báo chưa đọc</dt><dd>@unread</dd></div>
         <div><dt>Nhắc nhở đang chờ</dt><dd>@pending</dd></div>
     </dl>
-    <div class="settings-actions start">
+    @if (!Model.EmailSmtpConfigured)
+    {
+        <p class="settings-empty" style="text-align:left;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--sys-card);">
+            Chưa cấu hình <code>Email:SenderEmail</code> và <code>Email:Password</code> (App Password Gmail) trong <code>appsettings.json</code>. Ở môi trường Development, các email thông báo và OTP sẽ tự động lưu bản xem trước HTML vào thư mục <code>App_Data/EmailOutbox</code>.
+        </p>
+    }
+    <div class="settings-actions start" style="display:flex;flex-wrap:wrap;gap:10px;">
+        <form asp-controller="Settings" asp-action="SendTestNotificationEmail" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="settings-btn primary">Gửi email thông báo thử ngay</button>
+        </form>
         <a asp-controller="Notification" asp-action="Index" class="settings-btn">Xem tất cả thông báo</a>
     </div>
 </section>

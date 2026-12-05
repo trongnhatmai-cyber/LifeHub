@@ -158,7 +158,11 @@ public sealed class DashboardService
                 DueTime = dueTime,
                 IsCompleted = isDone,
                 Status = NormalizeTaskStatus(t.Status),
-                IsOverdue = isOverdue
+                IsOverdue = isOverdue,
+                Description = (t.Description ?? string.Empty).Trim(),
+                DeadlineLabel = t.Deadline.HasValue ? t.Deadline.Value.ToString("HH:mm · dd/MM/yyyy", Vi) : "Không đặt hạn",
+                EstimatedLabel = t.EstimatedMinutes is > 0 ? $"{t.EstimatedMinutes} phút" : "Chưa đặt",
+                DetailUrl = t.ProjectId.HasValue ? $"/Project/Details/{t.ProjectId.Value}" : "/Task/Task"
             };
         }).ToList();
 
@@ -202,12 +206,17 @@ public sealed class DashboardService
             .ToListAsync();
         var habitIds = habits.Select(h => h.Id).ToArray();
         var habitLookup = habits.ToDictionary(h => h.Id, h => h.Title);
+        var habitGoalLookup = habits.ToDictionary(h => h.Id, h => h.GoalId);
 
-        var weekHabitLogs = habitIds.Length == 0
+        var prevDayStart = weekStart.AddDays(-1);
+        var prevDayStartDate = weekStartDate.AddDays(-1);
+
+        var weekHabitLogsAll = habitIds.Length == 0
             ? new List<LifeHub.Models.HabitManagement.HabitLog>()
             : await _context.HabitLogs.AsNoTracking()
-                .Where(h => habitIds.Contains(h.HabitId) && h.IsCompleted && h.CheckDate >= weekStartDate && h.CheckDate <= todayDate)
+                .Where(h => habitIds.Contains(h.HabitId) && h.IsCompleted && h.CheckDate >= prevDayStartDate && h.CheckDate <= todayDate)
                 .ToListAsync();
+        var weekHabitLogs = weekHabitLogsAll.Where(h => h.CheckDate >= weekStartDate).ToList();
 
         var completedTodayHabitIds = weekHabitLogs
             .Where(h => h.CheckDate == todayDate)
@@ -237,74 +246,195 @@ public sealed class DashboardService
             .SumAsync(b => (decimal?)b.LimitAmount) ?? 0m;
 
         // 8. Tuần này của bạn (Pomodoro + Công việc hoàn thành 7 ngày + Biểu đồ năng suất 7 ngày)
-        var weekCompletedTasksList = userTasks
-            .Where(t => IsTaskDone(t.Status) && (t.CompletedAt ?? t.UpdatedAt) >= weekStart && (t.CompletedAt ?? t.UpdatedAt) < tomorrow)
+        var taskTitleLookup = userTasks.ToDictionary(t => t.Id, t => t.Title);
+        var weekCompletedTasksAll = userTasks
+            .Where(t => IsTaskDone(t.Status) && (t.CompletedAt ?? t.UpdatedAt) >= prevDayStart && (t.CompletedAt ?? t.UpdatedAt) < tomorrow)
+            .ToList();
+        var weekCompletedTasksList = weekCompletedTasksAll
+            .Where(t => (t.CompletedAt ?? t.UpdatedAt) >= weekStart)
             .ToList();
         var weeklyCompletedTasks = weekCompletedTasksList.Count;
 
-        var weekPomodoros = await _context.PomodoroSessions.AsNoTracking()
-            .Where(p => p.UserId == userId && p.IsCompleted && (p.CompletedAt ?? p.StartedAt) >= weekStart && (p.CompletedAt ?? p.StartedAt) < tomorrow)
+        var weekPomodorosAll = await _context.PomodoroSessions.AsNoTracking()
+            .Where(p => p.UserId == userId && p.IsCompleted && (p.CompletedAt ?? p.StartedAt) >= prevDayStart && (p.CompletedAt ?? p.StartedAt) < tomorrow)
             .ToListAsync();
+        var weekPomodoros = weekPomodorosAll
+            .Where(p => (p.CompletedAt ?? p.StartedAt) >= weekStart)
+            .ToList();
         var weeklyFocusMinutes = weekPomodoros.Sum(p => p.DurationMinutes);
         var focusMinutesToday = weekPomodoros
             .Where(p => (p.CompletedAt ?? p.StartedAt).Date == today)
             .Sum(p => p.DurationMinutes);
 
         var storedScores = await _context.ProductivityScores.AsNoTracking()
-            .Where(ps => ps.UserId == userId && ps.ScoreDate >= weekStartDate && ps.ScoreDate <= todayDate)
+            .Where(ps => ps.UserId == userId && ps.ScoreDate >= prevDayStartDate && ps.ScoreDate <= todayDate)
             .ToDictionaryAsync(ps => ps.ScoreDate, ps => Math.Clamp(ps.ScoreValue, 0, 100));
+
+        var goalProgressLogs = await _context.SystemLogs.AsNoTracking()
+            .Where(l => l.UserId == userId && l.Action == "goal_progress" && l.Details != null && l.CreatedAt < tomorrow)
+            .OrderBy(l => l.CreatedAt)
+            .ThenBy(l => l.Id)
+            .Select(l => new { l.Details, l.CreatedAt })
+            .ToListAsync();
+
+        var goalHistoryByGoal = new Dictionary<int, List<(DateOnly Day, int Pct)>>();
+        foreach (var gl in goalProgressLogs)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(gl.Details ?? "", @"\[goal:(\d+)\]\s*(\d+)%");
+            if (!m.Success) continue;
+            if (!int.TryParse(m.Groups[1].Value, out var gid) || !int.TryParse(m.Groups[2].Value, out var gpct)) continue;
+            if (!goalHistoryByGoal.TryGetValue(gid, out var list))
+            {
+                list = new List<(DateOnly, int)>();
+                goalHistoryByGoal[gid] = list;
+            }
+            list.Add((DateOnly.FromDateTime(gl.CreatedAt), Math.Clamp(gpct, 0, 100)));
+        }
+
+        var trackedGoals = allGoals
+            .Where(g => !IsOneOf(g.Status, "cancelled", "archived")
+                        && (!g.IsCompleted || !g.TargetDate.HasValue || g.TargetDate.Value >= weekStartDate))
+            .ToList();
 
         var hasAnyWeeklyActivity = storedScores.Count > 0 ||
             weeklyCompletedTasks > 0 ||
             weeklyFocusMinutes > 0 ||
-            weekHabitLogs.Count > 0;
+            weekHabitLogs.Count > 0 ||
+            activeGoals.Count > 0 ||
+            habits.Count > 0;
 
         var productivityWeek = new List<DashboardChartPoint>();
         var productivityScore = 0;
         var productivityChange = 0;
         var weeklyMomentumPercent = 0;
 
+        (int Score, bool IsStored, int TasksCount, int TaskPts, int HabitsCount, int HabitPts, int FocusMin, int FocusPts) EvalDay(DateOnly d)
+        {
+            var tasksCount = weekCompletedTasksAll.Count(t => DateOnly.FromDateTime((t.CompletedAt ?? t.UpdatedAt)!.Value) == d);
+            var focusMin = weekPomodorosAll.Where(p => DateOnly.FromDateTime(p.CompletedAt ?? p.StartedAt) == d).Sum(p => p.DurationMinutes);
+            var habitsCount = weekHabitLogsAll.Where(l => l.CheckDate == d).Select(l => l.HabitId).Distinct().Count();
+            var tPts = Math.Min(40, tasksCount * 15);
+            var hPts = habits.Count > 0 ? Math.Min(35, (int)Math.Round(habitsCount * 35.0 / habits.Count)) : 0;
+            var fPts = Math.Min(25, (int)Math.Round(focusMin * 25.0 / 60.0));
+            if (storedScores.TryGetValue(d, out var savedScore))
+                return (savedScore, true, tasksCount, tPts, habitsCount, hPts, focusMin, fPts);
+            return (Math.Clamp(tPts + hPts + fPts, 0, 100), false, tasksCount, tPts, habitsCount, hPts, focusMin, fPts);
+        }
+
         if (hasAnyWeeklyActivity)
         {
+            int? prevScore = EvalDay(prevDayStartDate).Score;
             for (var offset = -6; offset <= 0; offset++)
             {
                 var dayDate = todayDate.AddDays(offset);
-                int score;
-                if (storedScores.TryGetValue(dayDate, out var savedScore))
-                {
-                    score = savedScore;
-                }
-                else
-                {
-                    var tasksDoneOnDay = weekCompletedTasksList.Count(t =>
-                        DateOnly.FromDateTime((t.CompletedAt ?? t.UpdatedAt)!.Value) == dayDate);
-                    var focusMinOnDay = weekPomodoros
-                        .Where(p => DateOnly.FromDateTime(p.CompletedAt ?? p.StartedAt) == dayDate)
-                        .Sum(p => p.DurationMinutes);
-                    var habitsDoneOnDay = weekHabitLogs
-                        .Where(l => l.CheckDate == dayDate)
-                        .Select(l => l.HabitId)
-                        .Distinct()
-                        .Count();
+                var eval = EvalDay(dayDate);
 
-                    var taskPts = Math.Min(40, tasksDoneOnDay * 15);
-                    var habitPts = habits.Count > 0
-                        ? Math.Min(35, (int)Math.Round(habitsDoneOnDay * 35.0 / habits.Count))
-                        : 0;
-                    var focusPts = Math.Min(25, (int)Math.Round(focusMinOnDay * 25.0 / 60.0));
-                    score = Math.Clamp(taskPts + habitPts + focusPts, 0, 100);
-                }
+                var dayTasks = weekCompletedTasksAll
+                    .Where(t => DateOnly.FromDateTime((t.CompletedAt ?? t.UpdatedAt)!.Value) == dayDate)
+                    .Select(t => t.Title)
+                    .ToList();
+                var dayHabits = weekHabitLogsAll
+                    .Where(l => l.CheckDate == dayDate)
+                    .Select(l => l.HabitId)
+                    .Distinct()
+                    .Select(hid => habitLookup.GetValueOrDefault(hid, "Thói quen"))
+                    .ToList();
+                var dayPomos = weekPomodorosAll
+                    .Where(p => DateOnly.FromDateTime(p.CompletedAt ?? p.StartedAt) == dayDate)
+                    .OrderByDescending(p => p.CompletedAt ?? p.StartedAt)
+                    .Select(p =>
+                    {
+                        var target = p.TaskId.HasValue && taskTitleLookup.TryGetValue(p.TaskId.Value, out var tn)
+                            ? tn
+                            : p.CourseId.HasValue && courseLookup.TryGetValue(p.CourseId.Value, out var cn)
+                                ? cn.CourseName
+                                : "Tập trung tự do";
+                        var at = (p.CompletedAt ?? p.StartedAt).ToString("HH:mm");
+                        return $"{target} · {p.DurationMinutes}p ({at})";
+                    })
+                    .ToList();
+
+                var goalIdsTouchedByTasks = weekCompletedTasksAll
+                    .Where(t => t.GoalId.HasValue && DateOnly.FromDateTime((t.CompletedAt ?? t.UpdatedAt)!.Value) == dayDate)
+                    .Select(t => t.GoalId!.Value);
+                var goalIdsTouchedByHabits = weekHabitLogsAll
+                    .Where(l => l.CheckDate == dayDate && habitGoalLookup.TryGetValue(l.HabitId, out var gid) && gid.HasValue)
+                    .Select(l => habitGoalLookup[l.HabitId]!.Value);
+                var goalIdsTouchedByLogs = goalHistoryByGoal
+                    .Where(kv => kv.Value.Any(x => x.Day == dayDate))
+                    .Select(kv => kv.Key);
+                var goalIdsCreatedOnDay = trackedGoals
+                    .Where(g => DateOnly.FromDateTime(g.CreatedAt) == dayDate)
+                    .Select(g => g.Id);
+
+                var touchedGoalIds = goalIdsTouchedByTasks
+                    .Concat(goalIdsTouchedByHabits)
+                    .Concat(goalIdsTouchedByLogs)
+                    .Concat(goalIdsCreatedOnDay)
+                    .ToHashSet();
+
+                var dayGoals = trackedGoals
+                    .Where(g => touchedGoalIds.Contains(g.Id))
+                    .Select(g =>
+                    {
+                        int pct = g.ProgressPercent;
+                        if (goalHistoryByGoal.TryGetValue(g.Id, out var hist))
+                        {
+                            var atOrBefore = hist.Where(x => x.Day <= dayDate).Select(x => (int?)x.Pct).LastOrDefault();
+                            if (atOrBefore.HasValue) pct = atOrBefore.Value;
+                        }
+                        var tCnt = weekCompletedTasksAll.Count(t => t.GoalId == g.Id && DateOnly.FromDateTime((t.CompletedAt ?? t.UpdatedAt)!.Value) == dayDate);
+                        var hCnt = weekHabitLogsAll.Count(l => l.CheckDate == dayDate && habitGoalLookup.TryGetValue(l.HabitId, out var hg) && hg == g.Id);
+                        var parts = new List<string>();
+                        if (tCnt > 0) parts.Add($"{tCnt} việc");
+                        if (hCnt > 0) parts.Add($"{hCnt} thói quen");
+                        return new DashboardGoalItem
+                        {
+                            Id = g.Id,
+                            Title = g.Title,
+                            ProgressPercent = Math.Clamp(pct, 0, 100),
+                            Category = parts.Count > 0 ? string.Join(", ", parts) : (g.Category ?? g.GoalType)
+                        };
+                    })
+                    .OrderByDescending(g => g.ProgressPercent)
+                    .ToList();
+
+                var goalSum = dayGoals.Sum(g => g.ProgressPercent);
+                var goalAvg = dayGoals.Count > 0 ? (int)Math.Round(dayGoals.Average(g => g.ProgressPercent)) : 0;
 
                 productivityWeek.Add(new DashboardChartPoint
                 {
                     Label = DayShortLabel(dayDate.DayOfWeek),
-                    Value = score,
-                    IsToday = dayDate == todayDate
+                    DateKey = dayDate.ToString("yyyy-MM-dd"),
+                    DateLabel = dayDate.ToString("dd/MM"),
+                    FullLabel = dayDate == todayDate
+                        ? $"Hôm nay ({dayDate:dd/MM})"
+                        : dayDate == todayDate.AddDays(-1)
+                            ? $"Hôm qua ({dayDate:dd/MM})"
+                            : $"{DayFullLabel(dayDate.DayOfWeek)} ({dayDate:dd/MM})",
+                    Value = eval.Score,
+                    PrevDelta = prevScore.HasValue ? eval.Score - prevScore.Value : null,
+                    IsToday = dayDate == todayDate,
+                    IsStoredScore = eval.IsStored,
+                    TasksDoneCount = eval.TasksCount,
+                    TaskPts = eval.TaskPts,
+                    HabitsDoneCount = eval.HabitsCount,
+                    HabitsTotalCount = habits.Count,
+                    HabitPts = eval.HabitPts,
+                    FocusMinutes = eval.FocusMin,
+                    FocusPts = eval.FocusPts,
+                    GoalSumPercent = goalSum,
+                    GoalAvgPercent = goalAvg,
+                    GoalsOnDay = dayGoals,
+                    CompletedTasks = dayTasks,
+                    CheckedHabits = dayHabits,
+                    FocusSessions = dayPomos
                 });
+                prevScore = eval.Score;
             }
 
             productivityScore = productivityWeek[^1].Value;
-            productivityChange = productivityWeek.Count >= 2 ? productivityWeek[^1].Value - productivityWeek[^2].Value : 0;
+            productivityChange = productivityWeek[^1].PrevDelta ?? 0;
             weeklyMomentumPercent = (int)Math.Round(productivityWeek.Average(p => p.Value));
         }
 
@@ -381,12 +511,19 @@ public sealed class DashboardService
             .Take(6))
         {
             var verb = IsTaskDone(t.Task.Status) ? "Hoàn thành công việc" : "Cập nhật công việc";
+            var deadlineStr = t.Task.Deadline.HasValue ? t.Task.Deadline.Value.ToString("HH:mm dd/MM/yyyy") : "Không đặt hạn";
+            var targetLink = t.Task.ProjectId.HasValue ? $"/Project/Details/{t.Task.ProjectId.Value}" : "/Task/Task";
             items.Add((t.When, new DashboardActivityItem
             {
                 Kind = "task",
+                Title = t.Task.Title,
                 Text = $"{verb}: {t.Task.Title}",
                 TimeAgo = FormatTimeAgo(t.When, now),
-                Link = "/Task/Task"
+                TimeExact = t.When.ToString("HH:mm · dd/MM/yyyy"),
+                ModuleLabel = t.Task.ProjectId.HasValue ? "Công việc dự án" : "Công việc",
+                DetailNote = $"{verb}. Hạn chót: {deadlineStr}.{(string.IsNullOrWhiteSpace(t.Task.Description) ? "" : " Mô tả: " + t.Task.Description.Trim())}",
+                Link = targetLink,
+                LinkLabel = t.Task.ProjectId.HasValue ? "Mở dự án" : "Mở trong Công việc"
             }));
         }
 
@@ -403,20 +540,25 @@ public sealed class DashboardService
 
             foreach (var log in recentLogs)
             {
-                var when = log.CheckDate == todayDate
+                var when = log.CheckedAt ?? (log.CheckDate == todayDate
                     ? now
-                    : log.CheckDate.ToDateTime(new TimeOnly(23, 59));
+                    : log.CheckDate.ToDateTime(new TimeOnly(23, 59)));
                 var title = habitLookup.GetValueOrDefault(log.HabitId, "Thói quen");
                 items.Add((when, new DashboardActivityItem
                 {
                     Kind = "habit",
+                    Title = title,
                     Text = $"Check-in thói quen: {title}",
                     TimeAgo = log.CheckDate == todayDate
                         ? "Hôm nay"
                         : log.CheckDate == todayDate.AddDays(-1)
                             ? "Hôm qua"
                             : log.CheckDate.ToString("dd/MM/yyyy"),
-                    Link = "/Habit/HabitTracking"
+                    TimeExact = log.CheckedAt.HasValue ? log.CheckedAt.Value.ToString("HH:mm · dd/MM/yyyy") : log.CheckDate.ToString("dd/MM/yyyy"),
+                    ModuleLabel = "Thói quen",
+                    DetailNote = $"Đã check-in thói quen “{title}” ngày {log.CheckDate:dd/MM/yyyy}.{(string.IsNullOrWhiteSpace(log.Note) ? "" : " Ghi chú: " + log.Note.Trim())}",
+                    Link = "/Habit/HabitTracking",
+                    LinkLabel = "Mở trong Thói quen"
                 }));
             }
         }
@@ -439,9 +581,14 @@ public sealed class DashboardService
             items.Add((tx.CreatedAt, new DashboardActivityItem
             {
                 Kind = "finance",
+                Title = $"{prefix} {tx.Amount:N0} ₫",
                 Text = $"{prefix} {tx.Amount:N0} ₫{desc}",
                 TimeAgo = FormatTimeAgo(tx.CreatedAt, now),
-                Link = "/Finance"
+                TimeExact = tx.CreatedAt.ToString("HH:mm · dd/MM/yyyy"),
+                ModuleLabel = "Tài chính",
+                DetailNote = $"Giao dịch {prefix.ToLowerInvariant()} ngày {tx.TransactionDate:dd/MM/yyyy}, số tiền {tx.Amount:N0} ₫.{(string.IsNullOrWhiteSpace(tx.Note) ? "" : " Ghi chú: " + tx.Note.Trim())}",
+                Link = "/Finance/Transaction",
+                LinkLabel = "Mở trong Tài chính"
             }));
         }
 
@@ -454,9 +601,14 @@ public sealed class DashboardService
             items.Add((g.CreatedAt, new DashboardActivityItem
             {
                 Kind = "goal",
+                Title = g.Title,
                 Text = text,
                 TimeAgo = FormatTimeAgo(g.CreatedAt, now),
-                Link = "/Goal"
+                TimeExact = g.CreatedAt.ToString("HH:mm · dd/MM/yyyy"),
+                ModuleLabel = "Mục tiêu",
+                DetailNote = $"Tiến độ hiện tại: {g.ProgressPercent}% · Hạn mục tiêu: {(g.TargetDate.HasValue ? g.TargetDate.Value.ToString("dd/MM/yyyy") : "Không đặt")}.",
+                Link = "/Goal",
+                LinkLabel = "Mở trong Mục tiêu"
             }));
         }
 
@@ -476,9 +628,14 @@ public sealed class DashboardService
                 items.Add((a.CreatedAt, new DashboardActivityItem
                 {
                     Kind = "project",
+                    Title = projName,
                     Text = $"{projName}: {detail}",
                     TimeAgo = FormatTimeAgo(a.CreatedAt, now),
-                    Link = $"/Project/Details/{a.ProjectId}"
+                    TimeExact = a.CreatedAt.ToString("HH:mm · dd/MM/yyyy"),
+                    ModuleLabel = "Dự án",
+                    DetailNote = detail,
+                    Link = $"/Project/Details/{a.ProjectId}",
+                    LinkLabel = "Mở chi tiết dự án"
                 }));
             }
         }
@@ -525,6 +682,17 @@ public sealed class DashboardService
         DayOfWeek.Friday => "T6",
         DayOfWeek.Saturday => "T7",
         _ => "CN"
+    };
+
+    private static string DayFullLabel(DayOfWeek dow) => dow switch
+    {
+        DayOfWeek.Monday => "Thứ Hai",
+        DayOfWeek.Tuesday => "Thứ Ba",
+        DayOfWeek.Wednesday => "Thứ Tư",
+        DayOfWeek.Thursday => "Thứ Năm",
+        DayOfWeek.Friday => "Thứ Sáu",
+        DayOfWeek.Saturday => "Thứ Bảy",
+        _ => "Chủ Nhật"
     };
 
     private static string DisplayEventType(string? raw) => (raw ?? string.Empty).Trim().ToLowerInvariant() switch

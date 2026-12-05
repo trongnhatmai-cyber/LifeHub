@@ -5,7 +5,8 @@
     var now = DateTime.Now;
     var showAnnouncement = cfg.SystemNotificationsEnabled && !string.IsNullOrWhiteSpace(cfg.AnnouncementText);
     // Báo trước bảo trì: đã bật, có giờ bắt đầu, chưa đến lúc kết thúc; khi bảo trì đang bật thì người dùng thường đã bị chặn
-    var showNotice = cfg.SystemNotificationsEnabled && cfg.MaintenanceNoticeEnabled && !cfg.MaintenanceMode
+    var maintActive = cfg.IsMaintenanceActive(now);
+    var showNotice = cfg.SystemNotificationsEnabled && cfg.MaintenanceNoticeEnabled && !maintActive
                      && cfg.MaintenanceStartAt.HasValue && (cfg.MaintenanceEndAt ?? cfg.MaintenanceStartAt.Value) > now;
 }
 @if (showAnnouncement || showNotice)

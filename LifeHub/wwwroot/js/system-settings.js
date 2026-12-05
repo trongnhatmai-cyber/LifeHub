@@ -160,9 +160,10 @@
         if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView({ block: "center" }); }
     })();
 
-    /* ---------- Thành tựu: nhấp vào thẻ huy hiệu hiện modal chi tiết & hiệu ứng ---------- */
+    /* ---------- Thành tựu: nhấp vào thẻ huy hiệu hoặc thẻ cấp bậc để xem chi tiết ---------- */
     var achModal = document.getElementById("achievementDetailModal");
-    if (achModal) {
+    var rankModal = document.getElementById("rankTiersModal");
+    if (achModal || rankModal) {
         var mTitle = document.getElementById("achModalTitle");
         var mDesc = document.getElementById("achModalDesc");
         var mIcon = document.getElementById("achModalIcon");
@@ -171,7 +172,15 @@
         var mBar = document.getElementById("achModalBar");
 
         document.addEventListener("click", function (e) {
-            var card = e.target.closest("[data-ach-detail]");
+            if (rankModal && e.target.closest("[data-open-ranks]")) {
+                rankModal.hidden = false;
+                return;
+            }
+            if (rankModal && e.target.closest("[data-rank-close]")) {
+                rankModal.hidden = true;
+                return;
+            }
+            var card = achModal ? e.target.closest("[data-ach-detail]") : null;
             if (card) {
                 if (mTitle) mTitle.textContent = card.dataset.title || "—";
                 if (mDesc) mDesc.textContent = card.dataset.desc || "—";
@@ -182,12 +191,14 @@
                 achModal.hidden = false;
                 return;
             }
-            if (e.target.closest("[data-ach-close]")) {
+            if (achModal && e.target.closest("[data-ach-close]")) {
                 achModal.hidden = true;
             }
         });
         document.addEventListener("keydown", function (e) {
-            if (e.key === "Escape" && !achModal.hidden) achModal.hidden = true;
+            if (e.key !== "Escape") return;
+            if (achModal && !achModal.hidden) achModal.hidden = true;
+            if (rankModal && !rankModal.hidden) rankModal.hidden = true;
         });
     }
 })();

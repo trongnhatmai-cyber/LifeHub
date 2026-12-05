@@ -17,11 +17,11 @@
 </div>
 
 <section class="settings-rank-checkin">
-    <article class="settings-card ach-rank-card">
+    <button type="button" class="settings-card ach-rank-card is-clickable" data-open-ranks aria-label="Xem tất cả 7 cấp bậc danh hiệu LifeHub">
         <div class="ach-rank-head">
             <div>
-                <span class="status st-info">CẤP BẬC LV.@Model.RankLevel</span>
-                <h2>@Model.RankTitle</h2>
+                <span class="status st-info">CẤP BẬC LV.@Model.RankLevel / @Model.RankTiers.Count</span>
+                <h2>@Model.RankIcon @Model.RankTitle</h2>
             </div>
             <strong class="ach-rank-pts">@Model.TotalPoints điểm</strong>
         </div>
@@ -29,17 +29,20 @@
         <div class="ach-progress-track" role="progressbar" aria-valuenow="@Model.RankProgressPercent" aria-valuemin="0" aria-valuemax="100">
             <i style="width:@(Model.RankProgressPercent)%"></i>
         </div>
-        <small class="ach-rank-meta">
-            @if (Model.NextRankPoints.HasValue)
-            {
-                <span>Còn <strong>@(Model.NextRankPoints.Value - Model.TotalPoints) điểm</strong> để lên cấp <strong>@Model.NextRankTitle</strong> (@Model.NextRankPoints.Value điểm)</span>
-            }
-            else
-            {
-                <span>Bạn đã đạt cấp bậc danh hiệu cao nhất trong hệ thống!</span>
-            }
-        </small>
-    </article>
+        <div class="ach-rank-foot">
+            <small class="ach-rank-meta">
+                @if (Model.NextRankPoints.HasValue)
+                {
+                    <span>Còn <strong>@(Model.NextRankPoints.Value - Model.TotalPoints) điểm</strong> để lên cấp <strong>@Model.NextRankTitle</strong> (@Model.NextRankPoints.Value điểm)</span>
+                }
+                else
+                {
+                    <span>Bạn đã đạt cấp bậc danh hiệu cao nhất trong hệ thống!</span>
+                }
+            </small>
+            <span class="ach-rank-hint">Xem 7 cấp bậc &rarr;</span>
+        </div>
+    </button>
 
     <article class="settings-card ach-checkin-card">
         <div class="ach-rank-head">
@@ -113,6 +116,40 @@ else
         <p id="achModalStatus" class="ach-modal-status">—</p>
         <footer class="settings-modal-foot">
             <button type="button" class="settings-btn primary" data-ach-close>Đóng</button>
+        </footer>
+    </div>
+</div>
+
+<div class="settings-modal" id="rankTiersModal" role="dialog" aria-modal="true" aria-labelledby="rankModalTitle" hidden>
+    <div class="settings-modal-backdrop" data-rank-close></div>
+    <div class="settings-modal-box wide">
+        <header class="settings-modal-head">
+            <div>
+                <span class="status st-info">HỆ THỐNG CẤP BẬC LIFEHUB</span>
+                <h2 id="rankModalTitle" style="margin:6px 0 0">7 cấp bậc danh hiệu (hiện tại: @Model.TotalPoints điểm)</h2>
+            </div>
+            <button type="button" class="settings-modal-close" data-rank-close aria-label="Đóng">&times;</button>
+        </header>
+        <div class="ach-tiers-list">
+            @foreach (var t in Model.RankTiers)
+            {
+                <div class="ach-tier-row @(t.IsCurrent ? "is-current" : t.IsUnlocked ? "is-unlocked" : "is-locked")">
+                    <span class="ach-tier-icon" aria-hidden="true">@t.Icon</span>
+                    <div class="ach-tier-body">
+                        <div class="ach-tier-top">
+                            <strong>Lv.@t.Level · @t.Title</strong>
+                            <span class="ach-tier-range">@t.RangeLabel</span>
+                        </div>
+                        <p>@t.Benefit</p>
+                    </div>
+                    <span class="status @(t.IsCurrent ? "st-info" : t.IsUnlocked ? "st-success" : "st-neutral")">
+                        @(t.IsCurrent ? "Hiện tại" : t.IsUnlocked ? "Đã đạt" : "Chưa đạt")
+                    </span>
+                </div>
+            }
+        </div>
+        <footer class="settings-modal-foot">
+            <button type="button" class="settings-btn primary" data-rank-close>Đóng</button>
         </footer>
     </div>
 </div>

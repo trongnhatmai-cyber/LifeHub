@@ -338,7 +338,7 @@ namespace LifeHub.Controllers
             if(task.ProjectId.HasValue)_context.ProjectActivities.Add(new LifeHub.Models.ProjectManagement.ProjectActivity{ProjectId=task.ProjectId.Value,UserId=uid,Action="task_created",Detail=$"Đã tạo nhiệm vụ: {task.Title}".Substring(0,Math.Min(255,$"Đã tạo nhiệm vụ: {task.Title}".Length)),TargetType="task",TargetId=task.Id,CreatedAt=DateTime.Now});
             foreach(var name in (input.Tags??"").Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).Take(10))
             {if(name.Length>40)continue;var tag=await _context.Tags.FirstOrDefaultAsync(t=>t.UserId==uid&&t.Name==name);if(tag==null){tag=new LifeHub.Models.TaskManagement.Tag{UserId=uid,Name=name,Color="#ea580c"};_context.Tags.Add(tag);await _context.SaveChangesAsync();}_context.TaskTags.Add(new LifeHub.Models.TaskManagement.TaskTag{TaskId=task.Id,TagId=tag.Id});}
-            await _context.SaveChangesAsync();return RedirectToAction(nameof(Index));
+            await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã tạo công việc mới.";return RedirectToAction(nameof(Index));
         }
 
         // POST /Task/UpdateStatus  (kéo thả thẻ sang cột khác trên Kanban)
@@ -407,9 +407,10 @@ namespace LifeHub.Controllers
 
             if (task.Status == "done") await _achievements.EvaluateAsync(uid);
 
-            return Request.Headers.XRequestedWith == "XMLHttpRequest"
-                ? Json(new { success = true, status = task.Status })
-                : RedirectToAction(nameof(Task));
+            if (Request.Headers.XRequestedWith == "XMLHttpRequest")
+                return Json(new { success = true, status = task.Status });
+            TempData["SuccessMessage"] = "Đã cập nhật trạng thái công việc.";
+            return RedirectToAction(nameof(Task));
         }
 
         // POST /Task/AddComment  (khung "Bình luận & trao đổi" trong chi tiết công việc)
@@ -428,6 +429,7 @@ namespace LifeHub.Controllers
             _context.TaskComments.Add(new LifeHub.Models.TaskManagement.TaskComment { TaskId = task.Id, UserId = uid, Content = trimmed, CreatedAt = DateTime.Now });
             if (task.ProjectId.HasValue) _context.ProjectActivities.Add(new LifeHub.Models.ProjectManagement.ProjectActivity { ProjectId = task.ProjectId.Value, UserId = uid, Action = "task_comment", Detail = $"Đã bình luận trong nhiệm vụ #{task.Id}", TargetType = "task", TargetId = task.Id, CreatedAt = DateTime.Now });
             await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Đã thêm bình luận.";
             return RedirectToAction(nameof(Index));
         }
 

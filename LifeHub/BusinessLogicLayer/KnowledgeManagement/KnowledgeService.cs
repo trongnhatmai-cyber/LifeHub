@@ -341,7 +341,7 @@ public sealed class KnowledgeService
             CategoryCount = catRows.Count,
             DocumentCount = docs.Count,
             PinnedNotes = notes.Where(n => n.IsPinned).Take(4).ToList(),
-            RecentNotes = notes.OrderByDescending(n => n.UpdatedAt).Take(5).ToList(),
+            RecentNotes = notes.OrderByDescending(n => n.UpdatedAt).Take(4).ToList(),
             TopCategories = tree,
             RecentDocuments = docs.Take(4).ToList(),
             Activities = activities,

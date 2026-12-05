@@ -36,6 +36,19 @@
         "project" => "Dự án",
         _ => "Công việc"
     };
+
+    string D(string eyebrow, string title, (string Label, string Value)[] rows, string? linkUrl = null, string? linkLabel = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            eyebrow,
+            title,
+            rows = rows.Where(r => !string.IsNullOrWhiteSpace(r.Value)).Select(r => new[] { r.Label, r.Value }),
+            linkUrl = linkUrl ?? string.Empty,
+            linkLabel = linkLabel ?? string.Empty
+        });
+
+    var todayWeekIdx = Math.Max(0, Model.ProductivityWeek.FindIndex(p => p.IsToday));
+    var todayPt = Model.ProductivityWeek.ElementAtOrDefault(todayWeekIdx);
 }
 
 @section Styles {
@@ -43,6 +56,7 @@
 }
 
 <div class="dashboard-page">
+    <form id="dashTaskTokenForm" hidden>@Html.AntiForgeryToken()</form>
 
     <!-- ===== 1. LỜI CHÀO VÀ THAO TÁC NHANH ===== -->
     <header class="dash-heading">
@@ -66,7 +80,7 @@
                 <span class="summary-ico"><svg class="lh-ico"><use href="#i-check"></use></svg></span>
                 <span class="summary-badge">TASKS</span>
             </div>
-            <h2>@Model.TodayOpenTasksCount.ToString("00")</h2>
+            <h2 id="dashOpenTaskCount">@Model.TodayOpenTasksCount.ToString("00")</h2>
             <p>Việc đang chờ xử lý hôm nay</p>
         </a>
 
@@ -124,8 +138,34 @@
                 <div class="dash-task-list">
                     @foreach (var t in priorityTasks)
                     {
-                        <a asp-controller="Task" asp-action="Task" class="dash-task @(t.IsCompleted ? "is-done" : "")">
-                            <span class="task-ring @(t.IsCompleted ? "done" : "")" aria-hidden="true">@(t.IsCompleted ? "✓" : "")</span>
+                        var taskDetail = D(
+                            "CÔNG VIỆC ƯU TIÊN",
+                            t.Title,
+                            new[]
+                            {
+                                ("Trạng thái", t.StatusLabel),
+                                ("Mức ưu tiên", t.PriorityLabel),
+                                ("Danh mục / Nguồn", t.Category),
+                                ("Hạn chót", t.DeadlineLabel),
+                                ("Ước tính", t.EstimatedLabel),
+                                ("Mô tả", t.Description)
+                            },
+                            t.DetailUrl,
+                            t.DetailUrl.StartsWith("/Project/", StringComparison.OrdinalIgnoreCase) ? "Mở chi tiết dự án" : "Mở trong Công việc");
+                        <div class="dash-task is-clickable @(t.IsCompleted ? "is-done" : "")"
+                             tabindex="0"
+                             role="button"
+                             data-task-row="@t.Id"
+                             data-dash-detail="@taskDetail"
+                             data-prev-status-key="@(t.IsOverdue ? "overdue" : t.Status == "in_progress" ? "submitted" : "upcoming")"
+                             data-prev-status-label="@(t.IsOverdue ? "Quá hạn" : t.Status == "in_progress" ? "Đang làm" : "Chưa làm")">
+                            <button type="button"
+                                    class="task-ring @(t.IsCompleted ? "done" : "")"
+                                    data-task-toggle
+                                    data-task-id="@t.Id"
+                                    data-next-status="@(t.IsCompleted ? "todo" : "done")"
+                                    aria-pressed="@(t.IsCompleted ? "true" : "false")"
+                                    aria-label="@(t.IsCompleted ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu hoàn thành")">@(t.IsCompleted ? "✓" : "")</button>
 
                             <span class="dash-task-main">
                                 <span class="dash-task-title">@t.Title</span>
@@ -140,9 +180,9 @@
 
                             <span class="dash-task-tags">
                                 <span class="prio prio-@t.Priority">@t.PriorityLabel</span>
-                                <span class="status st-@t.StatusKey">@t.StatusLabel</span>
+                                <span class="status st-@t.StatusKey" data-task-status-badge>@t.StatusLabel</span>
                             </span>
-                        </a>
+                        </div>
                     }
                 </div>
             }
@@ -191,13 +231,22 @@
     </div>
 
     <!-- ===== 5. WEEKLY SNAPSHOT ===== -->
-    <section class="dash-card dash-block" aria-labelledby="dashWeekTitle">
-        <div class="section-heading">
+    <section class="dash-card dash-block" id="dashWeekSection" aria-labelledby="dashWeekTitle" data-default-idx="@todayWeekIdx">
+        <div class="section-heading week-heading">
             <div>
                 <h3 id="dashWeekTitle">Tuần này của bạn</h3>
-                <p>Nhìn lại nhịp làm việc trong 7 ngày</p>
+                <p>Nhấp vào từng cột hoặc dùng &lt; &gt; để xem chi tiết từng ngày và cả 7 ngày</p>
             </div>
-            <a asp-controller="Report" asp-action="Index" class="dash-btn small">Thống kê →</a>
+            <div class="week-nav">
+                @if (Model.HasWeeklyData && Model.ProductivityWeek.Count > 0)
+                {
+                    <button type="button" class="dash-btn small" id="weekPrevBtn" aria-label="Ngày trước">&lsaquo;</button>
+                    <span class="week-day-pill" id="weekDayPill">@(todayPt?.FullLabel ?? "Hôm nay")</span>
+                    <button type="button" class="dash-btn small" id="weekNextBtn" aria-label="Ngày sau">&rsaquo;</button>
+                    <button type="button" class="dash-btn small" id="weekAllBtn" aria-pressed="false">Cả 7 ngày</button>
+                }
+                <a asp-controller="Report" asp-action="Index" class="dash-btn small">Thống kê &rarr;</a>
+            </div>
         </div>
 
         @if (!Model.HasWeeklyData)
@@ -206,45 +255,103 @@
         }
         else
         {
+            <script type="application/json" id="dashWeekPayload">
+                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    todayIndex = todayWeekIdx,
+                    weeklyTasks = Model.WeeklyCompletedTasks,
+                    weeklyFocusMinutes = Model.WeeklyFocusMinutes,
+                    weeklyMomentum = Model.WeeklyMomentumPercent,
+                    goalSumPercent = Model.WeeklyGoalProgressPercent,
+                    goalAvgPercent = Model.WeeklyGoalAveragePercent,
+                    goals = Model.Goals.Select(g => new { g.Id, g.Title, g.ProgressPercent, g.Category }),
+                    days = Model.ProductivityWeek.Select(p => new
+                    {
+                        label = p.Label,
+                        dateKey = p.DateKey,
+                        dateLabel = p.DateLabel,
+                        fullLabel = p.FullLabel,
+                        value = p.Value,
+                        prevDelta = p.PrevDelta,
+                        isToday = p.IsToday,
+                        isStoredScore = p.IsStoredScore,
+                        tasksDoneCount = p.TasksDoneCount,
+                        taskPts = p.TaskPts,
+                        habitsDoneCount = p.HabitsDoneCount,
+                        habitsTotalCount = p.HabitsTotalCount,
+                        habitPts = p.HabitPts,
+                        focusMinutes = p.FocusMinutes,
+                        focusPts = p.FocusPts,
+                        goalSumPercent = p.GoalSumPercent,
+                        goalAvgPercent = p.GoalAvgPercent,
+                        goals = p.GoalsOnDay.Select(g => new { g.Id, g.Title, g.ProgressPercent, g.Category }),
+                        completedTasks = p.CompletedTasks,
+                        checkedHabits = p.CheckedHabits,
+                        focusSessions = p.FocusSessions
+                    })
+                }))
+            </script>
+
             <div class="dash-week">
                 <div class="dash-week-stats">
                     <div class="week-stat">
-                        <span>Việc đã hoàn thành</span>
-                        <strong>@Model.WeeklyCompletedTasks</strong>
+                        <div>
+                            <span id="weekStatTasksLabel">Việc đã hoàn thành</span>
+                            <small class="week-stat-sub" id="weekStatTasksSub">Cả tuần: @Model.WeeklyCompletedTasks việc</small>
+                        </div>
+                        <strong id="weekStatTasks">@(todayPt?.TasksDoneCount ?? 0)</strong>
                     </div>
                     <div class="week-stat">
-                        <span>Thời gian tập trung</span>
-                        <strong>@FormatMinutes(Model.WeeklyFocusMinutes)</strong>
+                        <div>
+                            <span id="weekStatFocusLabel">Thời gian tập trung</span>
+                            <small class="week-stat-sub" id="weekStatFocusSub">Cả tuần: @FormatMinutes(Model.WeeklyFocusMinutes)</small>
+                        </div>
+                        <strong id="weekStatFocus">@FormatMinutes(todayPt?.FocusMinutes ?? 0)</strong>
                     </div>
                     <div class="week-stat">
-                        <span>Tiến độ mục tiêu</span>
-                        <strong>@Model.WeeklyGoalProgressPercent%</strong>
+                        <div>
+                            <span>Tiến độ mục tiêu</span>
+                            <small class="week-stat-sub" id="weekStatGoalSub">Tổng @(todayPt?.GoalsOnDay.Count ?? Model.Goals.Count) mục tiêu cộng lại (TB @(todayPt?.GoalAvgPercent ?? Model.WeeklyGoalAveragePercent)%)</small>
+                        </div>
+                        <strong id="weekStatGoal">@(todayPt?.GoalSumPercent ?? Model.WeeklyGoalProgressPercent)%</strong>
                     </div>
                 </div>
 
                 <div class="dash-week-chart">
-                    @if (Model.ProductivityScore > 0)
-                    {
-                        <p class="week-trend">
-                            Điểm năng suất hôm nay: <strong>@Model.ProductivityScore/100</strong>
-                            @if (Model.ProductivityChange != 0)
-                            {
-                                <span class="week-delta @(Model.ProductivityChange > 0 ? "up" : "down")">@(Model.ProductivityChange > 0 ? "+" : "")@Model.ProductivityChange</span>
-                            }
-                        </p>
-                    }
-
-                    <div class="week-bars" role="img" aria-label="Biểu đồ năng suất 7 ngày">
-                        @foreach (var pt in Model.ProductivityWeek)
+                    <p class="week-trend" id="weekTrend">
+                        Điểm năng suất @(todayPt?.FullLabel ?? "hôm nay"): <strong>@(todayPt?.Value ?? Model.ProductivityScore)/100</strong>
+                        @if (todayPt?.PrevDelta is int dlt)
                         {
-                            <div class="week-bar-col @(pt.IsToday ? "today" : "")">
-                                <div class="week-bar-track"><i style="height:@(Math.Max(pt.Value, 4))%" title="@pt.Value"></i></div>
-                                <small>@pt.Label</small>
-                            </div>
+                            if (dlt != 0)
+                            {
+                                <span class="week-delta @(dlt > 0 ? "up" : "down")">@(dlt > 0 ? "+" : "")@dlt điểm so với hôm trước</span>
+                            }
+                            else
+                            {
+                                <span class="week-delta flat">Bằng hôm trước</span>
+                            }
+                        }
+                    </p>
+
+                    <div class="week-bars" role="group" aria-label="Biểu đồ năng suất 7 ngày">
+                        @for (var idx = 0; idx < Model.ProductivityWeek.Count; idx++)
+                        {
+                            var pt = Model.ProductivityWeek[idx];
+                            <button type="button"
+                                    class="week-bar-col @(pt.IsToday ? "today is-selected" : "")"
+                                    data-week-idx="@idx"
+                                    aria-pressed="@(pt.IsToday ? "true" : "false")"
+                                    title="@pt.FullLabel: @pt.Value/100 điểm">
+                                <span class="week-bar-score">@pt.Value</span>
+                                <span class="week-bar-track"><i style="height:@(Math.Max(pt.Value, 4))%"></i></span>
+                                <small>@pt.Label<span class="week-bar-date">@pt.DateLabel</span></small>
+                            </button>
                         }
                     </div>
                 </div>
             </div>
+
+            <div class="week-breakdown" id="weekBreakdown" aria-live="polite"></div>
         }
     </section>
 
@@ -314,16 +421,20 @@
             <ul class="dash-activity">
                 @foreach (var a in Model.RecentActivities)
                 {
-                    <li>
+                    var actDetail = D(
+                        "HOẠT ĐỘNG GẦN ĐÂY",
+                        string.IsNullOrEmpty(a.Title) ? a.Text : a.Title,
+                        new[]
+                        {
+                            ("Phân hệ", string.IsNullOrEmpty(a.ModuleLabel) ? KindLabel(a.Kind) : a.ModuleLabel),
+                            ("Thời gian", string.IsNullOrEmpty(a.TimeExact) ? a.TimeAgo : a.TimeExact),
+                            ("Nội dung", string.IsNullOrEmpty(a.DetailNote) ? a.Text : a.DetailNote)
+                        },
+                        a.Link,
+                        string.IsNullOrEmpty(a.LinkLabel) ? "Mở phân hệ" : a.LinkLabel);
+                    <li class="dash-activity-item is-clickable" tabindex="0" role="button" data-dash-detail="@actDetail">
                         <span class="act-dot act-@a.Kind" aria-hidden="true"></span>
-                        @if (!string.IsNullOrEmpty(a.Link))
-                        {
-                            <a href="@a.Link" class="act-text">@a.Text</a>
-                        }
-                        else
-                        {
-                            <span class="act-text">@a.Text</span>
-                        }
+                        <span class="act-text">@a.Text</span>
                         <span class="dash-tag">@KindLabel(a.Kind)</span>
                         <span class="act-time">@a.TimeAgo</span>
                     </li>
@@ -331,6 +442,24 @@
             </ul>
         }
     </section>
+
+    <div class="dash-modal" id="dashDetailModal" role="dialog" aria-modal="true" aria-labelledby="dashDetailTitle" hidden>
+        <div class="dash-modal-backdrop" data-dash-close></div>
+        <div class="dash-modal-box">
+            <header class="dash-modal-head">
+                <div>
+                    <span class="dash-label" id="dashDetailEyebrow">CHI TIẾT</span>
+                    <h2 id="dashDetailTitle">—</h2>
+                </div>
+                <button type="button" class="dash-modal-close" data-dash-close aria-label="Đóng">&times;</button>
+            </header>
+            <dl class="dash-detail-list" id="dashDetailList"></dl>
+            <footer class="dash-modal-foot">
+                <a class="dash-btn" id="dashDetailLink" href="#" hidden>Mở trong phân hệ</a>
+                <button type="button" class="dash-btn primary" data-dash-close>Đóng</button>
+            </footer>
+        </div>
+    </div>
 </div>
 
 @section Scripts {

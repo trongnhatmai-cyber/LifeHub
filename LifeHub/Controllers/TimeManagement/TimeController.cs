@@ -221,7 +221,6 @@ namespace LifeHub.Controllers
                 .ThenByDescending(g => g.CreatedAt)
                 .ToListAsync();
 
-            var taskNames = tasks.ToDictionary(t => t.Id, t => t.Title);
             var courseNames = courses.ToDictionary(c => c.Id, c => c.CourseName);
 
             var targets = new List<PomodoroTarget> { new() { Value = "", Label = "Tập trung tự do (không gắn công việc)" } };
@@ -230,7 +229,7 @@ namespace LifeHub.Controllers
             targets.AddRange(courses.Select(c => new PomodoroTarget { Value = "course:" + c.Id, Label = "Môn học: " + c.CourseName }));
 
             string NameOf(PomodoroSession p) =>
-                p.TaskId.HasValue ? (taskNames.TryGetValue(p.TaskId.Value, out var tn) ? "Công việc: " + tn : "Công việc")
+                p.TaskId.HasValue ? (allTasksForLookup.TryGetValue(p.TaskId.Value, out var tn) ? "Công việc: " + tn : "Công việc")
                 : p.CourseId.HasValue ? (courseNames.TryGetValue(p.CourseId.Value, out var cn) ? "Môn học: " + cn : "Môn học")
                 : "Tập trung tự do";
 
@@ -266,20 +265,20 @@ namespace LifeHub.Controllers
                 };
             }).ToList();
 
-            // Phân bổ theo mục tiêu tập trung (Top 3)
-            var targetGroups = done
+            // Phân bổ theo mục tiêu tập trung (Top 5)
+            var allTargetGroups = done
                 .GroupBy(p => NameOf(p))
                 .Select(g => new { Name = g.Key, Sessions = g.Count(), Minutes = g.Sum(x => x.DurationMinutes) })
                 .OrderByDescending(g => g.Minutes)
-                .Take(3)
                 .ToList();
-            var topTargets = targetGroups.Select(g => new PomodoroTargetStat
+            var topTargets = allTargetGroups.Take(5).Select(g => new PomodoroTargetStat
             {
                 Name = g.Name,
                 Sessions = g.Sessions,
                 Minutes = g.Minutes,
                 Percent = totalMins > 0 ? (int)Math.Round(g.Minutes * 100.0 / totalMins) : 0
             }).ToList();
+            var focusedLinked = done.Where(p => p.TaskId.HasValue || p.CourseId.HasValue).ToList();
 
             var pomoGoalRows = pomoGoalsRaw.Select(g => new PomodoroGoalRow
             {
@@ -318,7 +317,10 @@ namespace LifeHub.Controllers
                 TotalSessions = done.Count,
                 TotalMinutesText = Minutes(totalMins),
                 AvgMinutesPerSession = avgMins,
-                FocusStreakDays = streak
+                FocusStreakDays = streak,
+                TrackedTargetsCount = allTargetGroups.Count,
+                FocusedTargetSessions = focusedLinked.Count,
+                FocusedTargetText = Minutes(focusedLinked.Sum(p => p.DurationMinutes))
             });
         }
 

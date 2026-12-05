@@ -84,7 +84,7 @@ namespace LifeHub.Models.ViewModels.AdminManagement
     {
         public static string RoleName(UserRole r, bool isSuperAdmin = false) =>
             r == UserRole.Admin
-                ? (isSuperAdmin ? "Quản trị viên cấp cao" : "Quản trị viên")
+                ? (isSuperAdmin ? "Quản trị viên cấp cao" : "Admin cấp dưới")
                 : "Người dùng";
 
         /// <summary>(nhãn, lớp màu) của trạng thái tài khoản.</summary>

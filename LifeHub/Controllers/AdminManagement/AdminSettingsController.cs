@@ -132,22 +132,35 @@ namespace LifeHub.Controllers
             var end = ToMinute(input.MaintenanceEndAt);
             if (start.HasValue && end.HasValue && end <= start)
                 return Fail("maintenance", "Thời gian kết thúc dự kiến phải sau thời gian bắt đầu.");
+            var now = DateTime.Now;
+            if (input.MaintenanceMode && end.HasValue && end.Value <= now)
+                return Fail("maintenance", "Khi bật bảo trì ngay, thời gian kết thúc dự kiến phải lớn hơn hiện tại.");
 
             var s = await _settings.GetEntityAsync();
+            var wasActive = SystemSettingsSnapshot.From(s).IsMaintenanceActive(now);
+            var willBeActive = new SystemSettingsSnapshot(
+                s.AppName, s.Description, s.RegistrationOpen, s.MinPasswordLength,
+                s.SystemNotificationsEnabled, s.AnnouncementText, s.MaintenanceNoticeEnabled,
+                input.MaintenanceMode, msg.Length == 0 ? null : msg, start, end).IsMaintenanceActive(now);
+
             var ch = new List<SettingChange>();
             var warn = new List<string>();
             bool important = false;
             if (input.MaintenanceMode != s.MaintenanceMode)
             {
                 important = true;
-                ch.Add(new("Chế độ bảo trì", B(s.MaintenanceMode, "Bật", "Tắt"), B(input.MaintenanceMode, "Bật", "Tắt")));
-                warn.Add(input.MaintenanceMode
+                ch.Add(new("Bật bảo trì thủ công", B(s.MaintenanceMode, "Bật", "Tắt"), B(input.MaintenanceMode, "Bật", "Tắt")));
+            }
+            if (msg != (s.MaintenanceMessage ?? "")) ch.Add(new("Nội dung thông báo bảo trì", T(s.MaintenanceMessage), T(msg)));
+            if (start != ToMinute(s.MaintenanceStartAt)) ch.Add(new("Thời gian bắt đầu", Dt(s.MaintenanceStartAt), Dt(start)));
+            if (end != ToMinute(s.MaintenanceEndAt)) ch.Add(new("Thời gian kết thúc", Dt(s.MaintenanceEndAt), Dt(end)));
+            if (willBeActive != wasActive)
+            {
+                important = true;
+                warn.Add(willBeActive
                     ? "Ngay khi lưu, mọi người dùng không phải quản trị viên sẽ bị chuyển tới trang bảo trì. Quản trị viên vẫn đăng nhập và dùng bình thường."
                     : "Người dùng sẽ truy cập lại hệ thống bình thường.");
             }
-            if (msg != (s.MaintenanceMessage ?? "")) ch.Add(new("Nội dung thông báo bảo trì", T(s.MaintenanceMessage), T(msg)));
-            if (start != ToMinute(s.MaintenanceStartAt)) ch.Add(new("Dự kiến bắt đầu", Dt(s.MaintenanceStartAt), Dt(start)));
-            if (end != ToMinute(s.MaintenanceEndAt)) ch.Add(new("Dự kiến kết thúc", Dt(s.MaintenanceEndAt), Dt(end)));
 
             return await Commit("maintenance", "Bảo trì", nameof(Maintenance),
                 Fields(("MaintenanceMode", Bool(input.MaintenanceMode)), ("MaintenanceMessage", msg),

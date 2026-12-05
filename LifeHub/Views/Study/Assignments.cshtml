@@ -41,27 +41,27 @@
     <section class="study-card">
         <form method="get" asp-action="Assignments" class="study-toolbar">
             <input type="search" name="q" value="@Model.Q" placeholder="Tìm bài tập, môn học..." aria-label="Tìm bài tập" />
+            <button type="submit" class="study-btn">Lọc</button>
             <select name="courseId" aria-label="Lọc môn học" data-autosubmit>
                 <option value="">Mọi môn học</option>
                 @foreach (var c in Model.Courses) { <option value="@c.Id" selected="@(Model.CourseId == c.Id)">@c.Code - @c.Name</option> }
             </select>
-            <button type="submit" class="study-btn">Lọc</button>
             @if (Model.HasFilter) { <a asp-action="Assignments" class="study-btn">Xóa lọc</a> }
 
-            <div class="study-multi-filters" style="display:flex;flex-wrap:wrap;gap:6px 10px;width:100%;margin-top:4px" role="group" aria-label="Chọn nhiều điều kiện lọc">
+            <div class="study-chips study-multi-filters" role="group" aria-label="Chọn nhiều điều kiện lọc">
                 @foreach (var (sKey, sLabel) in new[] { ("upcoming", "Chưa nộp"), ("overdue", "Quá hạn"), ("done", "Đã nộp") })
                 {
                     var checkedAttr = Model.SelectedStatuses.Contains(sKey);
-                    <label class="study-chip @(checkedAttr ? "active" : "")" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
-                        <input type="checkbox" name="status" value="@sKey" checked="@checkedAttr" data-autosubmit style="margin:0" />
+                    <label class="study-chip @(checkedAttr ? "active" : "")">
+                        <input type="checkbox" class="study-chip-input" name="status" value="@sKey" checked="@checkedAttr" data-autosubmit />
                         <span>@sLabel</span>
                     </label>
                 }
                 @foreach (var (kKey, kLabel) in new[] { ("assignment", "Bài tập"), ("quiz", "Kiểm tra nhanh"), ("project", "Đồ án"), ("midterm", "Thi giữa kỳ"), ("final", "Thi cuối kỳ") })
                 {
                     var checkedAttr = Model.SelectedKinds.Contains(kKey);
-                    <label class="study-chip @(checkedAttr ? "active" : "")" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
-                        <input type="checkbox" name="kind" value="@kKey" checked="@checkedAttr" data-autosubmit style="margin:0" />
+                    <label class="study-chip @(checkedAttr ? "active" : "")">
+                        <input type="checkbox" class="study-chip-input" name="kind" value="@kKey" checked="@checkedAttr" data-autosubmit />
                         <span>@kLabel</span>
                     </label>
                 }

@@ -1,3 +1,4 @@
+using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models.SystemManagement;
 using Microsoft.EntityFrameworkCore;
@@ -5,32 +6,50 @@ using Microsoft.EntityFrameworkCore;
 namespace LifeHub.BusinessLogicLayer.SystemManagement;
 
 /// <summary>
-/// Tự động tạo nhắc nhở thông minh (tối đa 1 lần/ngày mỗi mục) khi người dùng bật NotifyPush:
+/// Tự động tạo nhắc nhở thông minh (tối đa 1 lần/ngày mỗi mục) khi người dùng bật NotifyPush
+/// và gửi email tóm tắt nhắc nhở khi người dùng bật NotifyEmail:
 /// - Công việc sắp đến hạn hôm nay hoặc quá hạn gần đây
+/// - Mục tiêu sắp đến hạn hoặc quá hạn
 /// - Bài tập sắp nộp trong 48 giờ tới
 /// - Ngân sách tháng chạm ngưỡng cảnh báo hoặc vượt hạn mức
 /// </summary>
 public sealed class SmartReminderService
 {
     private readonly ApplicationDbContext _context;
+    private readonly IEmailService _emailService;
 
-    public SmartReminderService(ApplicationDbContext context) => _context = context;
+    public SmartReminderService(ApplicationDbContext context, IEmailService emailService)
+    {
+        _context = context;
+        _emailService = emailService;
+    }
 
     public async Task SyncForUserAsync(int userId)
     {
         if (userId <= 0) return;
 
-        var notifyPush = await _context.UserSettings.AsNoTracking()
-            .Where(s => s.UserId == userId)
-            .Select(s => (bool?)s.NotifyPush)
-            .FirstOrDefaultAsync() ?? true;
+        var user = await _context.Users.AsNoTracking()
+            .Where(u => u.Id == userId && u.Active)
+            .Select(u => new { u.Id, u.Email, u.FullName })
+            .FirstOrDefaultAsync();
+        if (user == null) return;
 
-        if (!notifyPush) return;
+        var prefs = await _context.UserSettings.AsNoTracking()
+            .Where(s => s.UserId == userId)
+            .Select(s => new { s.NotifyPush, s.NotifyEmail })
+            .FirstOrDefaultAsync();
+
+        var notifyPush = prefs?.NotifyPush ?? true;
+        var notifyEmail = prefs?.NotifyEmail ?? true;
+        if (!notifyPush && !notifyEmail) return;
 
         var now = DateTime.Now;
         var todayStart = now.Date;
         var tomorrowEnd = todayStart.AddDays(2);
         var weekAgo = todayStart.AddDays(-7);
+
+        var alreadyEmailedToday = !notifyEmail || await _context.SystemLogs.AsNoTracking()
+            .AnyAsync(l => l.UserId == userId && l.Action == "email_digest" && l.CreatedAt >= todayStart);
 
         // Lấy danh sách (NotificationType, RefType, RefId) đã gửi trong ngày hôm nay để chống trùng lặp
         var sentToday = await _context.Notifications.AsNoTracking()
@@ -41,7 +60,7 @@ public sealed class SmartReminderService
         bool AlreadySent(string type, string refType, int refId) =>
             sentToday.Any(x => x.NotificationType == type && x.RefType == refType && x.RefId == refId);
 
-        var added = false;
+        var pendingItems = new List<(string Type, string RefType, int RefId, string Category, string Title, string Message, string LinkUrl)>();
 
         // 1. Công việc đến hạn hôm nay, sắp đến hạn trong 48h hoặc quá hạn (trong 7 ngày)
         var dueTasks = await _context.Tasks.AsNoTracking()
@@ -58,23 +77,15 @@ public sealed class SmartReminderService
             if (AlreadySent("task_deadline", "task", t.Id)) continue;
             var overdue = t.Deadline < now;
             var isToday = t.Deadline.Date == todayStart;
-            _context.Notifications.Add(new Notification
-            {
-                UserId = userId,
-                Title = overdue ? "Công việc đã quá hạn" : isToday ? "Công việc đến hạn hôm nay" : "Công việc sắp đến hạn",
-                Message = overdue
+            pendingItems.Add((
+                "task_deadline", "task", t.Id, "Công việc",
+                overdue ? "Công việc đã quá hạn" : isToday ? "Công việc đến hạn hôm nay" : "Công việc sắp đến hạn",
+                overdue
                     ? $"“{t.Title}” đã quá hạn từ {t.Deadline:dd/MM HH:mm}."
                     : isToday
                         ? $"“{t.Title}” cần hoàn thành trước {t.Deadline:HH:mm} hôm nay."
                         : $"“{t.Title}” đến hạn vào {t.Deadline:dd/MM HH:mm}.",
-                LinkUrl = "/Task",
-                NotificationType = "task_deadline",
-                RefType = "task",
-                RefId = t.Id,
-                IsRead = false,
-                CreatedAt = now
-            });
-            added = true;
+                "/Task"));
         }
 
         // 1b. Mục tiêu sắp đến hạn cuối (trong 3 ngày tới) hoặc đã qua hạn mà chưa hoàn thành
@@ -94,21 +105,13 @@ public sealed class SmartReminderService
         {
             if (AlreadySent("goal_deadline", "goal", g.Id)) continue;
             var overdue = g.TargetDate < todayDate;
-            _context.Notifications.Add(new Notification
-            {
-                UserId = userId,
-                Title = overdue ? "Mục tiêu chưa xong đã quá hạn" : "Mục tiêu sắp đến hạn cuối",
-                Message = overdue
+            pendingItems.Add((
+                "goal_deadline", "goal", g.Id, "Mục tiêu",
+                overdue ? "Mục tiêu chưa xong đã quá hạn" : "Mục tiêu sắp đến hạn cuối",
+                overdue
                     ? $"Mục tiêu “{g.Title}” ({g.ProgressPercent}%) đã qua hạn {g.TargetDate:dd/MM/yyyy} nhưng chưa hoàn thành."
                     : $"Mục tiêu “{g.Title}” ({g.ProgressPercent}%) sắp đến hạn {g.TargetDate:dd/MM/yyyy}.",
-                LinkUrl = "/Goal/GoalList",
-                NotificationType = "goal_deadline",
-                RefType = "goal",
-                RefId = g.Id,
-                IsRead = false,
-                CreatedAt = now
-            });
-            added = true;
+                "/Goal/GoalList"));
         }
 
         // 2. Bài tập sắp đến hạn trong 48 giờ tới
@@ -125,21 +128,13 @@ public sealed class SmartReminderService
         {
             if (AlreadySent("study_assignment", "assignment", a.Id)) continue;
             var overdue = a.DueDate < now;
-            _context.Notifications.Add(new Notification
-            {
-                UserId = userId,
-                Title = overdue ? "Bài tập đã quá hạn nộp" : "Bài tập sắp đến hạn nộp",
-                Message = overdue
+            pendingItems.Add((
+                "study_assignment", "assignment", a.Id, "Học tập",
+                overdue ? "Bài tập đã quá hạn nộp" : "Bài tập sắp đến hạn nộp",
+                overdue
                     ? $"“{a.Title}” ({a.CourseCode}) đã qua hạn nộp {a.DueDate:dd/MM HH:mm}."
                     : $"“{a.Title}” ({a.CourseCode}) hạn nộp lúc {a.DueDate:dd/MM HH:mm}.",
-                LinkUrl = "/Study/Assignments",
-                NotificationType = "study_assignment",
-                RefType = "assignment",
-                RefId = a.Id,
-                IsRead = false,
-                CreatedAt = now
-            });
-            added = true;
+                "/Study/Assignments"));
         }
 
         // 3. Ngân sách tháng hiện tại chạm ngưỡng cảnh báo hoặc vượt hạn mức
@@ -169,24 +164,58 @@ public sealed class SmartReminderService
                 if (pct < b.Threshold || AlreadySent("budget_alert", "budget", b.Id)) continue;
 
                 var exceeded = pct >= 100;
-                _context.Notifications.Add(new Notification
-                {
-                    UserId = userId,
-                    Title = exceeded ? "Vượt ngân sách tháng" : "Ngân sách sắp chạm hạn mức",
-                    Message = exceeded
+                pendingItems.Add((
+                    "budget_alert", "budget", b.Id, "Tài chính",
+                    exceeded ? "Vượt ngân sách tháng" : "Ngân sách sắp chạm hạn mức",
+                    exceeded
                         ? $"Danh mục {b.CategoryName} đã chi {pct}% hạn mức tháng {now.Month}/{now.Year}."
                         : $"Danh mục {b.CategoryName} đã dùng {pct}% ngân sách tháng này.",
-                    LinkUrl = "/Finance",
-                    NotificationType = "budget_alert",
-                    RefType = "budget",
-                    RefId = b.Id,
-                    IsRead = false,
-                    CreatedAt = now
-                });
-                added = true;
+                    "/Finance"));
             }
         }
 
-        if (added) await _context.SaveChangesAsync();
+        if (pendingItems.Count == 0) return;
+
+        var changed = false;
+        if (notifyPush)
+        {
+            foreach (var item in pendingItems)
+            {
+                _context.Notifications.Add(new Notification
+                {
+                    UserId = userId,
+                    Title = item.Title,
+                    Message = item.Message,
+                    LinkUrl = item.LinkUrl,
+                    NotificationType = item.Type,
+                    RefType = item.RefType,
+                    RefId = item.RefId,
+                    IsRead = false,
+                    CreatedAt = now
+                });
+            }
+            changed = true;
+        }
+
+        if (notifyEmail && !alreadyEmailedToday && !string.IsNullOrWhiteSpace(user.Email))
+        {
+            var digest = pendingItems
+                .Select(i => new EmailNotificationDigestItem(i.Category, i.Title, i.Message, i.LinkUrl))
+                .ToList();
+            var emailRes = await _emailService.SendReminderDigestEmailAsync(user.Email, user.FullName, digest);
+            if (emailRes.Success)
+            {
+                _context.SystemLogs.Add(new SystemLog
+                {
+                    UserId = userId,
+                    Action = "email_digest",
+                    Details = $"Đã gửi tóm tắt {digest.Count} nhắc nhở qua email tới {user.Email}",
+                    CreatedAt = now
+                });
+                changed = true;
+            }
+        }
+
+        if (changed) await _context.SaveChangesAsync();
     }
 }

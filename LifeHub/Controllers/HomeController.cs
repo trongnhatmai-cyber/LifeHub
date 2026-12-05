@@ -24,7 +24,7 @@ public class HomeController : Controller
     public async Task<IActionResult> Maintenance([FromServices] SystemSettingsService settings)
     {
         var s = await settings.GetAsync();
-        if (!s.MaintenanceMode) return RedirectToAction(nameof(Index));
+        if (!s.IsMaintenanceActive(DateTime.Now)) return RedirectToAction(nameof(Index));
 
         Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         if (s.MaintenanceEndAt is { } end && end > DateTime.Now)

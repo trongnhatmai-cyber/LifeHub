@@ -2,6 +2,7 @@ using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models.GoalManagement;
+using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.GoalManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -201,6 +202,8 @@ namespace LifeHub.Controllers
             };
             _context.Goals.Add(goal);
             await _context.SaveChangesAsync();
+            RecordGoalProgress(userId, goal.Id, goal.ProgressPercent);
+            await _context.SaveChangesAsync();
             if (goal.IsCompleted) await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = "Đã tạo mục tiêu.";
             return RedirectToAction(nameof(GoalList));
@@ -219,6 +222,7 @@ namespace LifeHub.Controllers
                 return RedirectToAction(nameof(GoalList));
             }
 
+            var prevProgress = goal.ProgressPercent;
             goal.Title = input.Title;
             goal.Description = input.Description;
             goal.Category = input.Category;
@@ -229,6 +233,8 @@ namespace LifeHub.Controllers
             goal.IsCompleted = input.Status == GoalStatusKeys.Completed;
             var hasKeyResults = await _context.KeyResults.AnyAsync(k => k.GoalId == goal.Id);
             goal.ProgressPercent = goal.IsCompleted ? 100 : hasKeyResults ? await CalculateProgressAsync(goal.Id) : (input.ProgressPercent ?? 0);
+            await EnsureBaselineGoalProgressAsync(userId, goal.Id, prevProgress);
+            RecordGoalProgress(userId, goal.Id, goal.ProgressPercent);
             await _context.SaveChangesAsync();
             if (goal.IsCompleted) await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = "Đã cập nhật mục tiêu.";
@@ -348,10 +354,13 @@ namespace LifeHub.Controllers
             var goal = await _context.Goals.FirstOrDefaultAsync(g => g.Id == id && g.UserId == userId);
             if (goal == null) return NotFound();
             if (status is not (GoalStatusKeys.Active or GoalStatusKeys.Paused or GoalStatusKeys.Completed)) return BadRequest();
+            var prevProgress = goal.ProgressPercent;
             goal.Status = status;
             goal.IsCompleted = status == GoalStatusKeys.Completed;
             if (goal.IsCompleted) goal.ProgressPercent = 100;
             else if (await _context.KeyResults.AnyAsync(k => k.GoalId == id)) goal.ProgressPercent = await CalculateProgressAsync(id);
+            await EnsureBaselineGoalProgressAsync(userId, goal.Id, prevProgress);
+            RecordGoalProgress(userId, goal.Id, goal.ProgressPercent);
             await _context.SaveChangesAsync();
             if (goal.IsCompleted) await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = "Đã cập nhật trạng thái mục tiêu.";
@@ -398,6 +407,7 @@ namespace LifeHub.Controllers
 
         private async Task RefreshGoalProgressAsync(Goal goal)
         {
+            var prevProgress = goal.ProgressPercent;
             if (goal.IsCompleted)
             {
                 goal.ProgressPercent = 100;
@@ -411,8 +421,38 @@ namespace LifeHub.Controllers
                 goal.IsCompleted = true;
                 goal.Status = GoalStatusKeys.Completed;
             }
+            await EnsureBaselineGoalProgressAsync(goal.UserId, goal.Id, prevProgress);
+            RecordGoalProgress(goal.UserId, goal.Id, goal.ProgressPercent);
             await _context.SaveChangesAsync();
             if (goal.IsCompleted) await _achievements.EvaluateAsync(goal.UserId);
+        }
+
+        private async Task EnsureBaselineGoalProgressAsync(int userId, int goalId, int previousPercent)
+        {
+            var tag = $"[goal:{goalId}]";
+            var hasAny = await _context.SystemLogs.AsNoTracking()
+                .AnyAsync(l => l.UserId == userId && l.Action == "goal_progress" && l.Details != null && l.Details.Contains(tag));
+            if (!hasAny)
+            {
+                _context.SystemLogs.Add(new SystemLog
+                {
+                    UserId = userId,
+                    Action = "goal_progress",
+                    Details = $"{tag} {previousPercent}%",
+                    CreatedAt = DateTime.Today.AddDays(-1).AddHours(23)
+                });
+            }
+        }
+
+        private void RecordGoalProgress(int userId, int goalId, int progressPercent)
+        {
+            _context.SystemLogs.Add(new SystemLog
+            {
+                UserId = userId,
+                Action = "goal_progress",
+                Details = $"[goal:{goalId}] {Math.Clamp(progressPercent, 0, 100)}%",
+                CreatedAt = DateTime.Now
+            });
         }
 
         private async Task<int> CalculateProgressAsync(int goalId)

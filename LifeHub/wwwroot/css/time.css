@@ -913,8 +913,11 @@ body.time-modal-open { overflow: hidden; }
 .time-page .pomo-top-grid { align-items: stretch; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
 .time-page .pomo-timer-card { display: flex; flex-direction: column; justify-content: center; height: 100%; }
 .time-page .pomo-side-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 100%; }
-.time-page .pomo-side-stack > .time-card:last-child { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
-.time-page .pomo-goals-card { margin-top: 2px; }
+.time-page .pomo-side-stack > .time-card:last-child { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; }
+.time-page .pomo-side-stack > .time-card:last-child .section-heading { margin-bottom: 4px; }
+.time-page .pomo-target-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--time-border); display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; font-size: var(--fs-meta); color: var(--time-muted); }
+.time-page .pomo-target-footer strong { color: var(--time-text); }
+.time-page .pomo-goals-card { margin-top: 0; margin-bottom: 20px; }
 .time-page .pomo-goal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
 .time-page .pomo-goal-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--time-border); border-radius: 14px; background: var(--time-card); cursor: pointer; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
 .time-page .pomo-goal-item:hover { border-color: var(--time-accent); background: var(--time-bg); transform: translateY(-1px); }

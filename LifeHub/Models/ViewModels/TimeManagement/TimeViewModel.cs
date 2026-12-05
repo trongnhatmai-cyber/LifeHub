@@ -199,5 +199,8 @@ namespace LifeHub.Models.ViewModels.TimeManagement
         public string TotalMinutesText { get; set; } = "0p";
         public int AvgMinutesPerSession { get; set; }
         public int FocusStreakDays { get; set; }
+        public int TrackedTargetsCount { get; set; }
+        public int FocusedTargetSessions { get; set; }
+        public string FocusedTargetText { get; set; } = "0p";
     }
 }

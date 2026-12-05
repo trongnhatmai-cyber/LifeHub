@@ -64,6 +64,10 @@
                 {
                     <div class="auth-flash error" role="alert">@err</div>
                 }
+                @if (TempData["DevOtpBanner"] is string devOtp && !string.IsNullOrWhiteSpace(devOtp))
+                {
+                    <div class="auth-flash success" role="status">@devOtp</div>
+                }
             </div>
 
             <form class="auth-form" asp-controller="Auth" asp-action="@verifyAction" method="post" novalidate>

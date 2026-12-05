@@ -271,10 +271,25 @@ public sealed class AchievementService
         }).OrderByDescending(i => i.IsEarned).ThenBy(i => i.PointsReward).ToList();
 
         var totalPoints = items.Where(i => i.IsEarned).Sum(i => i.PointsReward) + checkinPoints;
-        var (level, rankTitle, benefit, nextTitle, prevCap, nextCap) = ResolveRank(totalPoints);
+        var currentTier = ResolveRankTier(totalPoints);
+        var nextTier = RankTiers.FirstOrDefault(t => t.Level == currentTier.Level + 1);
+        var prevCap = currentTier.MinPoints;
+        int? nextCap = nextTier?.MinPoints;
         var rankPct = nextCap.HasValue && nextCap.Value > prevCap
             ? (int)Math.Clamp(Math.Round((totalPoints - prevCap) * 100.0 / (nextCap.Value - prevCap)), 0, 100)
             : 100;
+
+        var tierItems = RankTiers.Select((t, idx) => new LifeHub.Models.ViewModels.SystemManagement.RankTierItem
+        {
+            Level = t.Level,
+            Title = t.Title,
+            Icon = t.Icon,
+            MinPoints = t.MinPoints,
+            MaxPoints = idx + 1 < RankTiers.Count ? RankTiers[idx + 1].MinPoints - 1 : null,
+            Benefit = t.Benefit,
+            IsCurrent = t.Level == currentTier.Level,
+            IsUnlocked = totalPoints >= t.MinPoints
+        }).ToList();
 
         return new LifeHub.Models.ViewModels.SystemManagement.AchievementPageViewModel
         {
@@ -283,12 +298,14 @@ public sealed class AchievementService
             CheckedInToday = checkedInToday,
             CheckinStreak = checkinStreak,
             TotalCheckinDays = checkinDates.Count,
-            RankLevel = level,
-            RankTitle = rankTitle,
-            RankBenefit = benefit,
-            NextRankTitle = nextTitle,
+            RankLevel = currentTier.Level,
+            RankTitle = currentTier.Title,
+            RankIcon = currentTier.Icon,
+            RankBenefit = currentTier.Benefit,
+            NextRankTitle = nextTier?.Title,
             NextRankPoints = nextCap,
-            RankProgressPercent = rankPct
+            RankProgressPercent = rankPct,
+            RankTiers = tierItems
         };
     }
 
@@ -338,10 +355,25 @@ public sealed class AchievementService
         return streak;
     }
 
-    private static (int Level, string Title, string Benefit, string? NextTitle, int PrevCap, int? NextCap) ResolveRank(int pts) =>
-        pts >= 500 ? (5, "Huyền thoại LifeHub", "Danh hiệu cao nhất: Tinh hoa LifeHub — mở khóa toàn bộ mốc danh hiệu hồ sơ.", null, 500, null)
-        : pts >= 300 ? (4, "Bậc thầy hiệu suất", "Danh hiệu: Hiệu suất cao — thể hiện kỷ luật ổn định trên toàn hệ thống.", "Huyền thoại LifeHub", 300, 500)
-        : pts >= 150 ? (3, "Chuyên gia kỷ luật", "Danh hiệu: Kỷ luật thép — khẳng định thói quen & mục tiêu vững vàng.", "Bậc thầy hiệu suất", 150, 300)
-        : pts >= 50 ? (2, "Người kiên trì", "Danh hiệu: Bền bỉ — bạn đã bắt đầu hình thành nhịp làm việc tích cực.", "Chuyên gia kỷ luật", 50, 150)
-        : (1, "Tân binh LifeHub", "Tích lũy điểm qua điểm danh hằng ngày & mở khóa huy hiệu để thăng cấp danh hiệu.", "Người kiên trì", 0, 50);
+    private sealed record RankTierDef(int Level, int MinPoints, string Icon, string Title, string Benefit);
+
+    private static readonly IReadOnlyList<RankTierDef> RankTiers = new RankTierDef[]
+    {
+        new(1, 0,   "🌱", "Tân binh LifeHub",    "Bắt đầu hành trình quản lý cá nhân — tích điểm qua điểm danh & huy hiệu đầu tiên."),
+        new(2, 40,  "🚀", "Người khởi hành",     "Hình thành thói quen tích cực và thiết lập nhịp làm việc ổn định."),
+        new(3, 100, "🔥", "Người kiên trì",      "Duy trì kỷ luật đều đặn qua công việc và chuỗi check-in liên tiếp."),
+        new(4, 180, "⚡", "Chuyên gia kỷ luật",  "Làm chủ kế hoạch học tập, công việc và thói quen hằng ngày."),
+        new(5, 300, "💎", "Bậc thầy hiệu suất",  "Hiệu suất cao toàn diện trên mục tiêu, tài chính và thời gian tập trung."),
+        new(6, 450, "👑", "Tinh hoa LifeHub",    "Nhóm dẫn đầu — thể hiện kỷ luật bền vững trên hầu hết phân hệ."),
+        new(7, 650, "🏆", "Huyền thoại LifeHub", "Danh hiệu cao nhất trong hệ thống — chinh phục đỉnh cao kỷ luật LifeHub.")
+    };
+
+    private static RankTierDef ResolveRankTier(int pts)
+    {
+        for (var i = RankTiers.Count - 1; i >= 0; i--)
+        {
+            if (pts >= RankTiers[i].MinPoints) return RankTiers[i];
+        }
+        return RankTiers[0];
+    }
 }

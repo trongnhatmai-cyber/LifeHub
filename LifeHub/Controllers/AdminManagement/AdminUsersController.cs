@@ -1,3 +1,4 @@
+using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Filters;
@@ -23,7 +24,12 @@ namespace LifeHub.Controllers
         private const int PageSize = 15;
         private const int MaxReason = 300;
         private readonly ApplicationDbContext _context;
-        public AdminUsersController(ApplicationDbContext context) => _context = context;
+        private readonly IEmailService _emailService;
+        public AdminUsersController(ApplicationDbContext context, IEmailService emailService)
+        {
+            _context = context;
+            _emailService = emailService;
+        }
 
         // ------------------------------------------------------------------
         // GET /Admin/Users – danh sách, tìm kiếm, lọc, sắp xếp, phân trang
@@ -163,9 +169,24 @@ namespace LifeHub.Controllers
 
             u.Active = false;
             u.UpdatedAt = DateTime.Now;
+            _context.Notifications.Add(new Notification
+            {
+                UserId = id,
+                Title = "Tài khoản của bạn đã bị tạm khóa",
+                Message = $"Lý do khóa tài khoản: {reason}. Vui lòng liên hệ quản trị viên nếu cần hỗ trợ mở khóa.",
+                NotificationType = "system",
+                IsRead = false,
+                CreatedAt = DateTime.Now
+            });
             Log("admin.user.lock", $"[user:{id}] {u.Email} · Lý do: {reason}");
             await _context.SaveChangesAsync();
-            return Done(id, $"Đã khóa tài khoản {u.Email}. Người dùng sẽ bị đăng xuất ngay ở lượt truy cập tiếp theo.", returnUrl);
+            await _emailService.SendNotificationEmailAsync(
+                u.Email,
+                u.FullName,
+                "Tài khoản của bạn đã bị tạm khóa",
+                $"Lý do khóa tài khoản: {reason}. Vui lòng liên hệ quản trị viên nếu cần hỗ trợ mở khóa.",
+                categoryLabel: "Cảnh báo bảo mật tài khoản");
+            return Done(id, $"Đã khóa tài khoản {u.Email} và gửi thông báo lý do. Người dùng sẽ bị đăng xuất ngay ở lượt truy cập tiếp theo.", returnUrl);
         }
 
         [HttpPost("{id:int}/unlock")]
@@ -204,13 +225,37 @@ namespace LifeHub.Controllers
 
             var old = u.Role;
             u.Role = newRole;
+            u.IsSuperAdmin = false;
             u.AdminPermissions = newRole == UserRole.Admin
                 ? (string.IsNullOrWhiteSpace(u.AdminPermissions) ? AdminPermissions.DefaultSubAdminCsv : u.AdminPermissions)
                 : null;
             u.UpdatedAt = DateTime.Now;
-            Log("admin.user.role", $"[user:{id}] {u.Email} · {AdminUserText.RoleName(old)} → {AdminUserText.RoleName(newRole)}");
+            Log("admin.user.role", $"[user:{id}] {u.Email} · {AdminUserText.RoleName(old, false)} → {AdminUserText.RoleName(newRole, false)}");
             await _context.SaveChangesAsync();
-            return Done(id, $"Đã đổi vai trò của {u.Email} thành {AdminUserText.RoleName(newRole)}. Người dùng cần đăng nhập lại để áp dụng.", returnUrl);
+            return Done(id, $"Đã đổi vai trò của {u.Email} thành {AdminUserText.RoleName(newRole, false)}. Người dùng cần đăng nhập lại để áp dụng.", returnUrl);
+        }
+
+        [HttpPost("{id:int}/promote-super")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PromoteSuper(int id)
+        {
+            var me = User.GetUserId();
+            var actorIsSuper = await _context.Users.AsNoTracking().Where(x => x.Id == me).Select(x => x.IsSuperAdmin).FirstOrDefaultAsync();
+            if (!actorIsSuper) return Fail(id, "Chỉ Quản trị viên cấp cao mới có quyền nâng cấp lên Quản trị viên cấp cao.", null);
+            if (id == me) return Fail(id, "Bạn đã là Quản trị viên cấp cao.", null);
+
+            var u = await _context.Users.FirstOrDefaultAsync(x => x.Id == id);
+            if (u == null) return NotFound();
+            if (!u.Active) return Fail(id, "Không thể nâng quyền tài khoản đang bị khóa.", null);
+            if (u.Role != UserRole.Admin) return Fail(id, "Cần cấp quyền Admin cấp dưới trước khi nâng lên Quản trị viên cấp cao.", null);
+            if (u.IsSuperAdmin) return Fail(id, "Tài khoản này đã là Quản trị viên cấp cao.", null);
+
+            u.IsSuperAdmin = true;
+            u.AdminPermissions = null;
+            u.UpdatedAt = DateTime.Now;
+            Log("admin.user.role", $"[user:{id}] {u.Email} · Admin cấp dưới → Quản trị viên cấp cao");
+            await _context.SaveChangesAsync();
+            return Done(id, $"Đã nâng quyền {u.Email} lên Quản trị viên cấp cao. Người dùng cần đăng nhập lại nếu chưa có phiên mới.", null);
         }
 
         [HttpPost("{id:int}/notify")]
@@ -235,7 +280,22 @@ namespace LifeHub.Controllers
             });
             Log("admin.user.notify", $"[user:{id}] {u.Email} · Tiêu đề: {title}");
             await _context.SaveChangesAsync();
-            return Done(id, $"Đã gửi thông báo hệ thống tới {u.Email}.", null);
+
+            var wantsEmail = await _context.UserSettings.AsNoTracking()
+                .Where(s => s.UserId == id)
+                .Select(s => (bool?)s.NotifyEmail)
+                .FirstOrDefaultAsync() ?? true;
+
+            var emailNote = string.Empty;
+            if (wantsEmail && !string.IsNullOrWhiteSpace(u.Email))
+            {
+                var mailRes = await _emailService.SendNotificationEmailAsync(
+                    u.Email, u.FullName, title, message, "/Notification", "Thông báo từ quản trị viên");
+                if (mailRes.Success)
+                    emailNote = mailRes.UsedDevOutbox ? " (và đã lưu bản email trong Dev Outbox)" : " và gửi qua email";
+            }
+
+            return Done(id, $"Đã gửi thông báo hệ thống{emailNote} tới {u.Email}.", null);
         }
 
         // ------------------------------------------------------------------

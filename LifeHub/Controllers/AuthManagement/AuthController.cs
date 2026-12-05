@@ -109,12 +109,14 @@ public class AuthController : Controller
         var passwordHash = _authService.HashPasswordForPendingRegistration(email, fullName, model.Password);
         var otp = AuthService.GenerateOtpCode();
 
-        var (sent, sendError) = await _emailService.SendOtpEmailAsync(email, fullName, otp, "register", OtpExpiryMinutes);
-        if (!sent)
+        var otpRes = await _emailService.SendOtpEmailAsync(email, fullName, otp, "register", OtpExpiryMinutes);
+        if (!otpRes.Success)
         {
-            ModelState.AddModelError(string.Empty, sendError ?? "Không thể gửi mã OTP tới Gmail của bạn.");
+            ModelState.AddModelError(string.Empty, otpRes.ErrorMessage ?? "Không thể gửi mã OTP tới Gmail của bạn.");
             return View(model);
         }
+        if (otpRes.UsedDevOutbox)
+            TempData["DevOtpBanner"] = $"[Development] Chưa cấu hình Gmail SMTP trong appsettings.json — email đã lưu tại {otpRes.OutboxPath}. Mã OTP của bạn là: {otp}";
 
         var now = DateTime.UtcNow;
         var pending = new PendingOtpRegistration(
@@ -244,13 +246,15 @@ public class AuthController : Controller
         }
 
         var otp = AuthService.GenerateOtpCode();
-        var (sent, sendError) = await _emailService.SendOtpEmailAsync(
+        var otpRes = await _emailService.SendOtpEmailAsync(
             pending.Email, pending.FullName, otp, "register", OtpExpiryMinutes);
-        if (!sent)
+        if (!otpRes.Success)
         {
-            TempData["ErrorMessage"] = sendError ?? "Không thể gửi lại mã OTP.";
+            TempData["ErrorMessage"] = otpRes.ErrorMessage ?? "Không thể gửi lại mã OTP.";
             return RedirectToAction(nameof(VerifyRegisterOtp));
         }
+        if (otpRes.UsedDevOutbox)
+            TempData["DevOtpBanner"] = $"[Development] Email đã lưu tại {otpRes.OutboxPath}. Mã OTP mới của bạn là: {otp}";
 
         var now = DateTime.UtcNow;
         SetSessionJson(PendingOtpRegistrationKey, pending with
@@ -460,6 +464,16 @@ public class AuthController : Controller
 
         if (user == null)
         {
+            var lockReason = await _authService.GetLockedReasonIfPasswordMatchesAsync(model.Email, model.Password);
+            if (!string.IsNullOrEmpty(lockReason))
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    $"Tài khoản của bạn đã bị tạm khóa. Lý do: {lockReason}"
+                );
+                return View(model);
+            }
+
             // Chỉ ghi khi email là tài khoản Admin có thật (xem ActivityLogger)
             await _activity.LogAdminLoginFailedAsync(HttpContext, model.Email);
 
@@ -537,15 +551,17 @@ public class AuthController : Controller
 
         if (issue.ShouldSendEmail && issue.OtpCode != null)
         {
-            var (sent, sendError) = await _emailService.SendOtpEmailAsync(
+            var otpRes = await _emailService.SendOtpEmailAsync(
                 email, issue.FullName, issue.OtpCode, "reset", OtpExpiryMinutes);
-            if (!sent)
+            if (!otpRes.Success)
             {
                 if (issue.TokenId.HasValue)
                     await _authService.InvalidateUserTokenAsync(issue.TokenId.Value);
-                ModelState.AddModelError(string.Empty, sendError ?? "Không thể gửi mã OTP tới Gmail.");
+                ModelState.AddModelError(string.Empty, otpRes.ErrorMessage ?? "Không thể gửi mã OTP tới Gmail.");
                 return View(model);
             }
+            if (otpRes.UsedDevOutbox)
+                TempData["DevOtpBanner"] = $"[Development] Chưa cấu hình Gmail SMTP — email đã lưu tại {otpRes.OutboxPath}. Mã OTP đặt lại mật khẩu: {issue.OtpCode}";
         }
 
         HttpContext.Session.Remove(PendingPasswordResetKey);
@@ -652,15 +668,17 @@ public class AuthController : Controller
 
         if (issue.ShouldSendEmail && issue.OtpCode != null)
         {
-            var (sent, sendError) = await _emailService.SendOtpEmailAsync(
+            var otpRes = await _emailService.SendOtpEmailAsync(
                 pending.Email, issue.FullName, issue.OtpCode, "reset", OtpExpiryMinutes);
-            if (!sent)
+            if (!otpRes.Success)
             {
                 if (issue.TokenId.HasValue)
                     await _authService.InvalidateUserTokenAsync(issue.TokenId.Value);
-                TempData["ErrorMessage"] = sendError ?? "Không thể gửi lại mã OTP.";
+                TempData["ErrorMessage"] = otpRes.ErrorMessage ?? "Không thể gửi lại mã OTP.";
                 return RedirectToAction(nameof(VerifyResetOtp));
             }
+            if (otpRes.UsedDevOutbox)
+                TempData["DevOtpBanner"] = $"[Development] Email đã lưu tại {otpRes.OutboxPath}. Mã OTP mới của bạn là: {issue.OtpCode}";
         }
 
         SetSessionJson(PendingResetOtpKey, new PendingResetOtpState(pending.Email, DateTime.UtcNow, 0));

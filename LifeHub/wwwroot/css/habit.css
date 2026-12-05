@@ -508,7 +508,8 @@ html[data-theme="dark"] .habit-page .heat-cal-cell.missed,
 .habit-page .streak-cal i.l4 { background: var(--habit-color, var(--habit-l4)); border-color: transparent; }
 .habit-page .streak-cal i.today { outline: 2px solid var(--habit-text); outline-offset: 1px; }
 
-.habit-page .habit-stack { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.habit-page .habit-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 100%; }
+.habit-page .habit-stack > .habit-card:last-child { flex: 1; }
 
 /* Chọn ngày và khoảng thời gian */
 .habit-page .day-progress { margin: 0 0 18px; }

@@ -13,7 +13,7 @@
     --lh-muted: #64748b;
     --lh-accent: #0f172a;
     --lh-on: #ffffff;
-    --lh-sidebar: 248px;
+    --lh-sidebar: clamp(216px, 16.5vw, 248px);
 
     /* Pastel Light */
     --pastel-study: #eff6ff;
@@ -58,7 +58,7 @@
 :root {
     /* Tiêu đề trang */
     --fs-eyebrow: 12px;          /* dòng nhỏ in hoa phía trên tiêu đề */
-    --fs-page-title: 30px;       /* h1 */
+    --fs-page-title: clamp(22px, 2vw, 30px);       /* h1 */
     --fs-page-sub: 15px;         /* mô tả dưới h1 */
 
     /* Khối / panel */
@@ -71,7 +71,7 @@
 
     /* Thẻ thống kê (4 thẻ đầu trang) */
     --fs-stat-label: 13px;
-    --fs-stat-value: 30px;
+    --fs-stat-value: clamp(22px, 2.05vw, 30px);
     --fs-stat-value-mobile: 24px;
     --fs-stat-note: 12px;
     --fs-stat-badge: 11px;       /* TOTAL, DONE... */
@@ -591,7 +591,7 @@ html[data-theme="dark"] .app .logo-dark {
     gap: 16px;
 
     height: 64px;
-    padding: 0 28px;
+    padding: 0 clamp(14px, 2.2vw, 28px);
 
     background: color-mix(in srgb, var(--lh-page) 85%, transparent);
     backdrop-filter: blur(12px);
@@ -692,9 +692,9 @@ html[data-theme="dark"] .app .logo-dark {
 
 .app .page-content {
     width: 100%;
-    max-width: 1280px;
+    max-width: none;
 
-    padding: 28px;
+    padding: clamp(16px, 2vw, 26px) clamp(16px, 2.2vw, 32px) 40px;
 }
 
 /* ================= COMING SOON ================= */
@@ -1197,9 +1197,63 @@ html[data-theme="dark"] {
     --lh-mod-shadow-hover: 0 18px 36px -18px rgba(0, 0, 0, .6);
 }
 
-/* Khung nội dung chính: đồng bộ padding & nhịp dọc */
+/* Khung nội dung chính: tự động đầy màn hình ở mọi độ phân giải, giữ padding cân đối */
 .app .page-content {
-    padding: 24px 28px 40px;
+    width: 100%;
+    max-width: none;
+    padding: clamp(16px, 2vw, 26px) clamp(16px, 2.2vw, 32px) 40px;
+}
+.app .page-content > * {
+    width: 100%;
+    min-width: 0;
+}
+
+/* Tiêu đề và nhóm nút đầu trang / đầu khối: tự xuống dòng gọn khi màn hình nhỏ hoặc phóng to */
+.app .page-content :is(.study-heading, .task-heading, .project-heading, .time-heading, .finance-heading, .goal-heading, .habit-heading, .life-heading, .report-heading, .knowledge-heading, .settings-head, .dash-heading, .ai-heading) {
+    flex-wrap: wrap;
+    gap: 12px 18px;
+}
+.app .page-content :is(.study-heading, .task-heading, .project-heading, .time-heading, .finance-heading, .goal-heading, .habit-heading, .life-heading, .report-heading, .knowledge-heading, .settings-head, .dash-heading, .ai-heading) > div:first-child {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+.app .page-content .heading-actions {
+    flex-wrap: wrap;
+}
+.app .page-content .section-heading {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+}
+.app .page-content .section-heading > div:first-child {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.app .page-content .summary-card {
+    min-width: 0;
+}
+.app .page-content .summary-card h2,
+.app .page-content .summary-card p {
+    overflow-wrap: break-word;
+}
+.app .page-content .summary-top {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 1220px) {
+    .app .page-content :is(.dash-summary, .study-summary, .task-summary, .project-summary, .time-summary, .finance-summary, .goal-summary, .habit-summary, .life-summary, .report-summary, .knowledge-summary, .ai-summary) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 1160px) {
+    .app .page-content :is(.dash-grid, .dash-week, .study-grid, .finance-grid, .goal-grid, .habit-grid, .life-grid, .knowledge-grid, .task-overview-grid, .report-grid) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 640px) {
+    .app .page-content :is(.dash-summary, .study-summary, .task-summary, .project-summary, .time-summary, .finance-summary, .goal-summary, .habit-summary, .life-summary, .report-summary, .knowledge-summary, .ai-summary) {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* Thẻ tóm tắt & thẻ nội dung dùng chung mọi phân hệ */

@@ -231,9 +231,10 @@ html[data-theme="dark"] .knowledge-page .know-btn.primary,
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 18px;
     margin-bottom: 20px;
-    align-items: start;
+    align-items: stretch;
 }
-.knowledge-page .know-stack { display: grid; gap: 18px; min-width: 0; }
+.knowledge-page .know-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 100%; }
+.knowledge-page .know-stack > .know-card:last-child { flex: 1; }
 .knowledge-page .know-card {
     background: var(--know-bg);
     border: 1px solid var(--know-border);
@@ -777,6 +778,10 @@ html[data-theme="dark"] .knowledge-page .ft-image { color: #5eead4; }
 
 /* Khối tài liệu rút gọn ở trang Tổng quan */
 .knowledge-page .doc-rows { display: grid; gap: 8px; }
+.knowledge-page .doc-rows.overview-docs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 768px) {
+    .knowledge-page .doc-rows.overview-docs { grid-template-columns: 1fr; }
+}
 .knowledge-page .doc-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 10px 12px; border: 1px solid var(--know-border); border-radius: 12px; background: var(--know-card);

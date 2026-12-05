@@ -8,7 +8,6 @@
     var st = AdminUserText.Status(Model.Active, Model.EmailVerified);
     var avatarOk = !string.IsNullOrWhiteSpace(Model.AvatarUrl) && (Model.AvatarUrl!.StartsWith("/") || Model.AvatarUrl.StartsWith("https://"));
     var initial = string.IsNullOrWhiteSpace(Model.FullName) ? "?" : Model.FullName.Trim()[0].ToString().ToUpperInvariant();
-    var otherRole = Model.Role == UserRole.Admin ? UserRole.User : UserRole.Admin;
 }
 
 <nav class="ad-crumb" aria-label="Đường dẫn">
@@ -129,15 +128,40 @@
             <section class="ad-card" aria-labelledby="actRole">
                 <h2 class="ad-h-sm" id="actRole">Vai trò</h2>
                 <p class="ad-note">Hiện tại: <strong>@AdminUserText.RoleName(Model.Role, Model.IsSuperAdmin)</strong>. Người dùng cần đăng nhập lại để áp dụng vai trò mới. Để bật/tắt quyền chi tiết, truy cập trang Vai trò &amp; phân quyền.</p>
-                <form method="post" asp-controller="AdminUsers" asp-action="ChangeRole" asp-route-id="@Model.Id">
-                    <input type="hidden" name="role" value="@otherRole" />
-                    <button type="submit" class="ad-btn ad-btn-block @(otherRole == UserRole.Admin ? "" : "ad-btn-danger-o")"
-                            data-confirm data-title="@(otherRole == UserRole.Admin ? "Cấp quyền quản trị viên?" : "Thu hồi quyền quản trị viên?")"
-                            data-tone="@(otherRole == UserRole.Admin ? "danger" : "")" data-label="Đổi vai trò"
-                            data-text="@(otherRole == UserRole.Admin ? Model.FullName + " sẽ được cấp quyền Admin cấp dưới (có thể điều chỉnh chi tiết trong Vai trò & phân quyền)." : Model.FullName + " sẽ trở thành người dùng thường và mất quyền truy cập khu vực quản trị.")">
-                        @(otherRole == UserRole.Admin ? "Cấp quyền quản trị viên" : "Chuyển thành người dùng")
-                    </button>
-                </form>
+                <div class="ad-role-actions">
+                    @if (Model.Role == UserRole.User)
+                    {
+                        <form method="post" asp-controller="AdminUsers" asp-action="ChangeRole" asp-route-id="@Model.Id">
+                            <input type="hidden" name="role" value="Admin" />
+                            <button type="submit" class="ad-btn ad-btn-primary ad-btn-block"
+                                    data-confirm data-title="Cấp quyền Admin cấp dưới?"
+                                    data-label="Cấp quyền Admin cấp dưới"
+                                    data-text="@Model.FullName sẽ được cấp quyền Admin cấp dưới mặc định. Sau đó bạn có thể bật/tắt quyền chi tiết hoặc nâng lên Quản trị viên cấp cao.">
+                                Cấp quyền Admin (cấp dưới)
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form method="post" asp-controller="AdminUsers" asp-action="PromoteSuper" asp-route-id="@Model.Id">
+                            <button type="submit" class="ad-btn ad-btn-primary ad-btn-block"
+                                    data-confirm data-title="Nâng lên Quản trị viên cấp cao?"
+                                    data-tone="danger" data-label="Nâng lên Admin cấp cao"
+                                    data-text="@Model.FullName sẽ trở thành Quản trị viên cấp cao với toàn quyền hệ thống (bao gồm phân quyền và quản lý Admin khác).">
+                                Nâng lên Admin cấp cao
+                            </button>
+                        </form>
+                        <form method="post" asp-controller="AdminUsers" asp-action="ChangeRole" asp-route-id="@Model.Id">
+                            <input type="hidden" name="role" value="User" />
+                            <button type="submit" class="ad-btn ad-btn-block ad-btn-danger-o"
+                                    data-confirm data-title="Chuyển thành người dùng?"
+                                    data-tone="danger" data-label="Chuyển thành người dùng"
+                                    data-text="@Model.FullName sẽ trở thành người dùng thường và mất toàn bộ quyền truy cập khu vực quản trị.">
+                                Chuyển thành người dùng
+                            </button>
+                        </form>
+                    }
+                </div>
             </section>
         }
 
@@ -150,6 +174,26 @@
             }
             else
             {
+                <div class="ad-field" style="margin-bottom:12px">
+                    <label>Mẫu thông báo nhanh</label>
+                    <div class="ad-preset-grid" role="group" aria-label="Mẫu thông báo có sẵn">
+                        <button type="button" class="ad-preset-chip is-warn" data-notify-preset
+                                data-ntitle="Cảnh báo bảo mật tài khoản"
+                                data-nmsg="Hệ thống phát hiện dấu hiệu đăng nhập hoặc hoạt động bất thường (nghi ngờ bị xâm nhập) trên tài khoản của bạn. Vui lòng đổi mật khẩu ngay và kiểm tra lại bảo mật tài khoản.">Cảnh báo dấu hiệu hack</button>
+                        <button type="button" class="ad-preset-chip is-warn" data-notify-preset
+                                data-ntitle="Nhắc nhở tuân thủ quy định"
+                                data-nmsg="Tài khoản của bạn vừa có hoạt động chưa phù hợp với quy định sử dụng của LifeHub. Vui lòng điều chỉnh để tránh bị tạm khóa tài khoản.">Cảnh báo vi phạm</button>
+                        <button type="button" class="ad-preset-chip is-ok" data-notify-preset
+                                data-ntitle="Chúc mừng thành tích nổi bật!"
+                                data-nmsg="Chúc mừng bạn đã duy trì thói quen tích cực và hoàn thành nhiều mục tiêu ấn tượng trên LifeHub. Chúc bạn tiếp tục giữ vững phong độ!">Chúc mừng thành tích</button>
+                        <button type="button" class="ad-preset-chip" data-notify-preset
+                                data-ntitle="Cảm ơn góp ý của bạn"
+                                data-nmsg="Ban quản trị LifeHub trân trọng cảm ơn những phản hồi và đóng góp của bạn giúp hệ thống ngày càng hoàn thiện hơn.">Cảm ơn đóng góp</button>
+                        <button type="button" class="ad-preset-chip" data-notify-preset
+                                data-ntitle="Thông báo cập nhật từ LifeHub"
+                                data-nmsg="Hệ thống vừa cập nhật một số cải tiến mới để tối ưu trải nghiệm sử dụng. Nếu cần hỗ trợ, bạn có thể gửi yêu cầu tại mục Góp ý &amp; báo lỗi.">Thông báo hệ thống</button>
+                    </div>
+                </div>
                 <form method="post" asp-controller="AdminUsers" asp-action="Notify" asp-route-id="@Model.Id" class="ad-form">
                     <div class="ad-field">
                         <label for="nTitle">Tiêu đề <span class="ad-req">*</span></label>

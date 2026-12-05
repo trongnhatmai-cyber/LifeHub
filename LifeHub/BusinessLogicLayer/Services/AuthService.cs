@@ -54,6 +54,7 @@ public class AuthService
 
     public const string ResetOtpTokenType = "ResetOtp";
     public const string ResetVerifiedTokenType = "ResetVerified";
+    public const string EmailVerifyOtpTokenType = "verify_email";
 
     public static string GenerateOtpCode() =>
         RandomNumberGenerator.GetInt32(100000, 1_000_000).ToString("D6");
@@ -317,6 +318,34 @@ public class AuthService
         return user;
     }
 
+    public async Task<string?> GetLockedReasonIfPasswordMatchesAsync(string email, string password)
+    {
+        email = email.Trim().ToLowerInvariant();
+        var user = await _context.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Email == email && !u.Active);
+        if (user == null || !VerifyPassword(user, password))
+            return null;
+
+        var token = $"[user:{user.Id}]";
+        var details = await _context.SystemLogs.AsNoTracking()
+            .Where(l => l.Action == "admin.user.lock" && l.Details != null && l.Details.Contains(token))
+            .OrderByDescending(l => l.CreatedAt)
+            .Select(l => l.Details)
+            .FirstOrDefaultAsync();
+
+        const string marker = "Lý do:";
+        if (!string.IsNullOrWhiteSpace(details))
+        {
+            var idx = details.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0)
+            {
+                var reason = details[(idx + marker.Length)..].Trim();
+                if (!string.IsNullOrEmpty(reason)) return reason;
+            }
+        }
+        return "Tài khoản của bạn hiện đang bị tạm khóa bởi quản trị viên.";
+    }
+
     public async Task<PasswordResetOtpIssueResult> CreatePasswordResetOtpAsync(
         string email, int cooldownSeconds = 60, int expireMinutes = 10)
     {
@@ -359,6 +388,82 @@ public class AuthService
         await _context.SaveChangesAsync();
 
         return new(true, user.FullName, otp, token.Id, 0);
+    }
+
+    public async Task<PasswordResetOtpIssueResult> CreateEmailVerifyOtpAsync(
+        int userId, int cooldownSeconds = 60, int expireMinutes = 10)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == userId && u.Active);
+        if (user == null)
+            return new(false, string.Empty, null, null, 0);
+
+        var now = DateTime.Now;
+        var latestSent = await _context.UserTokens.AsNoTracking()
+            .Where(t => t.UserId == user.Id && t.TokenType == EmailVerifyOtpTokenType)
+            .OrderByDescending(t => t.CreatedAt)
+            .Select(t => (DateTime?)t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (latestSent.HasValue)
+        {
+            var elapsed = (int)(now - latestSent.Value).TotalSeconds;
+            if (elapsed >= 0 && elapsed < cooldownSeconds)
+                return new(false, user.FullName, null, null, cooldownSeconds - elapsed);
+        }
+
+        var oldTokens = await _context.UserTokens
+            .Where(t => t.UserId == user.Id && t.TokenType == EmailVerifyOtpTokenType && t.UsedAt == null)
+            .ToListAsync();
+        foreach (var old in oldTokens)
+            old.UsedAt = now;
+
+        var otp = GenerateOtpCode();
+        var token = new UserToken
+        {
+            UserId = user.Id,
+            TokenType = EmailVerifyOtpTokenType,
+            TokenHash = HashToken(otp),
+            ExpiresAt = now.AddMinutes(expireMinutes),
+            CreatedAt = now
+        };
+        _context.UserTokens.Add(token);
+        await _context.SaveChangesAsync();
+
+        return new(true, user.FullName, otp, token.Id, 0);
+    }
+
+    public async Task<(bool Succeeded, string? ErrorMessage)> VerifyEmailOtpAsync(
+        int userId, string otpCode, bool invalidateOnFailure)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId && u.Active);
+        if (user == null)
+            return (false, "Không tìm thấy tài khoản.");
+
+        var now = DateTime.Now;
+        var activeToken = await _context.UserTokens
+            .Where(t => t.UserId == user.Id && t.TokenType == EmailVerifyOtpTokenType && t.UsedAt == null)
+            .OrderByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (activeToken == null || activeToken.ExpiresAt <= now)
+            return (false, "Mã OTP đã hết hạn hoặc không còn hiệu lực. Vui lòng bấm gửi mã mới.");
+
+        if (!VerifyTokenHash(otpCode, activeToken.TokenHash))
+        {
+            if (invalidateOnFailure)
+            {
+                activeToken.UsedAt = now;
+                await _context.SaveChangesAsync();
+            }
+            return (false, "Mã OTP không chính xác.");
+        }
+
+        activeToken.UsedAt = now;
+        user.EmailVerified = true;
+        user.UpdatedAt = now;
+        await _context.SaveChangesAsync();
+        return (true, null);
     }
 
     public async Task InvalidateUserTokenAsync(int tokenId)

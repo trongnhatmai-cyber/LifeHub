@@ -6,6 +6,9 @@
     ViewData["AdminActive"] = "settings";
 
     var s = Model.S;
+    var now = DateTime.Now;
+    var maintActive = LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsSnapshot.From(s).IsMaintenanceActive(now);
+    var maintScheduled = !maintActive && s.MaintenanceStartAt.HasValue && s.MaintenanceStartAt.Value > now;
     string? Local(DateTime? d) => d?.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
 }
 
@@ -27,10 +30,10 @@
         <p class="ad-num is-text">@(s.RegistrationOpen ? "Đang mở" : "Tạm dừng")</p>
         <p class="ad-sub">Mật khẩu tối thiểu @s.MinPasswordLength ký tự</p>
     </article>
-    <article class="ad-stat @(s.MaintenanceMode ? "is-attn" : "")">
-        <div class="ad-stat-top"><span class="ad-chip-ic @(s.MaintenanceMode ? "is-red" : "is-green")"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" /></svg></span><h2>Bảo trì</h2></div>
-        <p class="ad-num is-text">@(s.MaintenanceMode ? "Đang bật" : "Tắt")</p>
-        <p class="ad-sub">@(s.MaintenanceMode ? "Người dùng thường bị chặn" : "Hệ thống hoạt động bình thường")</p>
+    <article class="ad-stat @(maintActive ? "is-attn" : "")">
+        <div class="ad-stat-top"><span class="ad-chip-ic @(maintActive ? "is-red" : maintScheduled ? "is-amber" : "is-green")"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" /></svg></span><h2>Bảo trì</h2></div>
+        <p class="ad-num is-text">@(maintActive ? "Đang bật" : maintScheduled ? "Đã lên lịch" : "Tắt")</p>
+        <p class="ad-sub">@(maintActive ? "Người dùng thường bị chặn" : maintScheduled ? $"Lúc {s.MaintenanceStartAt!.Value:HH:mm dd/MM}" : "Hệ thống hoạt động bình thường")</p>
     </article>
 </section>
 
@@ -65,7 +68,7 @@
                     <small class="ad-help" id="stPwdHelp">Từ 8 đến 64 ký tự. Áp dụng khi đăng ký và đổi mật khẩu.</small>
                 </div>
             </div>
-            <p class="ad-note">Chưa có tùy chọn bắt buộc xác minh email vì hệ thống chưa có luồng gửi và xác nhận email.</p>
+            <p class="ad-note">Người dùng đã đăng ký trước đây có thể tự xác thực địa chỉ email qua mã OTP tại mục Cài đặt → Bảo mật.</p>
             <div class="ad-form-foot"><button class="ad-btn ad-btn-primary" type="submit">Lưu cấu hình</button></div>
         </form>
     </section>
@@ -97,21 +100,32 @@
 
     <!-- 4. Bảo trì -->
     <section class="ad-card" id="maintenance" aria-labelledby="stMain">
-        <div class="ad-card-head"><div><h2 id="stMain">Bảo trì</h2><p>Bật hoặc tắt chế độ bảo trì cần xác nhận. Quản trị viên luôn truy cập được.</p></div></div>
+        <div class="ad-card-head"><div><h2 id="stMain">Bảo trì &amp; Đặt lịch bảo trì</h2><p>Bật thủ công ngay hoặc đặt khoảng thời gian để hệ thống tự động bật và kết thúc bảo trì đúng hẹn. Quản trị viên luôn truy cập được.</p></div></div>
         <form method="post" asp-action="Maintenance">
             <div class="ad-form-grid">
-                <label class="ad-check is-full @(s.MaintenanceMode ? "is-danger" : "")">
+                <label class="ad-check is-full @(maintActive ? "is-danger" : "")">
                     <input type="checkbox" name="MaintenanceMode" value="true" checked="@s.MaintenanceMode" />
                     <input type="hidden" name="MaintenanceMode" value="false" />
-                    <span><strong>Bật chế độ bảo trì</strong><small>Người dùng không phải quản trị viên sẽ thấy trang bảo trì thay cho ứng dụng. Bật và tắt thủ công, không tự chạy theo giờ.</small></span>
+                    <span><strong>Bật chế độ bảo trì ngay</strong><small>Có hiệu lực ngay lập tức khi bật (nếu đặt thêm giờ kết thúc, hệ thống sẽ tự kết thúc sau giờ đó).</small></span>
                 </label>
                 <div class="ad-field is-full">
                     <label for="stMsg">Nội dung thông báo bảo trì</label>
                     <textarea class="ad-textarea" id="stMsg" name="MaintenanceMessage" rows="3" maxlength="500" placeholder="VD: Chúng tôi đang nâng cấp hệ thống để phục vụ bạn tốt hơn.">@s.MaintenanceMessage</textarea>
                     <small class="ad-help">Hiện trên trang bảo trì. Để trống sẽ dùng nội dung mặc định.</small>
                 </div>
-                <div class="ad-field"><label for="stFrom">Dự kiến bắt đầu</label><input class="ad-input" id="stFrom" name="MaintenanceStartAt" type="datetime-local" value="@Local(s.MaintenanceStartAt)" /></div>
-                <div class="ad-field"><label for="stTo">Dự kiến kết thúc</label><input class="ad-input" id="stTo" name="MaintenanceEndAt" type="datetime-local" value="@Local(s.MaintenanceEndAt)" /></div>
+                <div class="ad-field"><label for="stFrom">Thời gian bắt đầu bảo trì</label><input class="ad-input" id="stFrom" name="MaintenanceStartAt" type="datetime-local" value="@Local(s.MaintenanceStartAt)" /></div>
+                <div class="ad-field"><label for="stTo">Thời gian kết thúc dự kiến</label><input class="ad-input" id="stTo" name="MaintenanceEndAt" type="datetime-local" value="@Local(s.MaintenanceEndAt)" /></div>
+                <div class="ad-field is-full">
+                    <label>Chọn nhanh thời lượng bảo trì (tính từ bây giờ)</label>
+                    <div class="ad-preset-grid" role="group" aria-label="Chọn nhanh thời gian bảo trì">
+                        <button type="button" class="ad-preset-chip" data-maint-preset="15">15 phút</button>
+                        <button type="button" class="ad-preset-chip" data-maint-preset="30">30 phút</button>
+                        <button type="button" class="ad-preset-chip" data-maint-preset="60">1 giờ</button>
+                        <button type="button" class="ad-preset-chip" data-maint-preset="120">2 giờ</button>
+                        <button type="button" class="ad-preset-chip" data-maint-preset="0">Xóa thời gian</button>
+                    </div>
+                    <small class="ad-help">Có thể đặt trước thời gian bắt đầu &amp; kết thúc ở tương lai để hệ thống tự động chuyển sang trang bảo trì đúng giờ hẹn.</small>
+                </div>
             </div>
             <div class="ad-form-foot"><button class="ad-btn ad-btn-primary" type="submit">Lưu cấu hình bảo trì</button></div>
         </form>

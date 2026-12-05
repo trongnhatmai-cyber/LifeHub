@@ -24,7 +24,7 @@
             adminPermCsv = adminAccess.AdminPermissions;
         }
         pendingFeedback = await Db.Feedbacks.AsNoTracking().CountAsync(f => f.Status == FeedbackStatus.Pending);
-        maintenanceOn = (await SystemSettings.GetAsync()).MaintenanceMode;
+        maintenanceOn = (await SystemSettings.GetAsync()).IsMaintenanceActive(DateTime.Now);
     }
     catch (Exception) { }
 

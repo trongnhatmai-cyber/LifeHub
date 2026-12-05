@@ -39,11 +39,52 @@
 </section>
 
 <section class="settings-card">
-    <div class="section-heading"><div><h3>Trạng thái tài khoản</h3></div></div>
+    <div class="section-heading"><div><h3>Trạng thái tài khoản &amp; Xác thực email</h3></div></div>
     <dl class="settings-facts">
-        <div><dt>Xác thực email</dt><dd>@(Model.EmailVerified ? "Đã xác thực" : "Chưa xác thực")</dd></div>
+        <div><dt>Email</dt><dd>@Model.Email</dd></div>
+        <div>
+            <dt>Xác thực email</dt>
+            <dd>
+                <span class="status @(Model.EmailVerified ? "st-success" : "st-warn")">@(Model.EmailVerified ? "Đã xác thực" : "Chưa xác thực")</span>
+            </dd>
+        </div>
         <div><dt>Đăng nhập gần nhất</dt><dd>@(Model.LastLoginAt.HasValue ? Model.LastLoginAt.Value.ToString("dd/MM/yyyy HH:mm") : "Chưa có")</dd></div>
     </dl>
+
+    @if (!Model.EmailVerified)
+    {
+        if (TempData["DevOtpBanner"] is string devOtp && !string.IsNullOrWhiteSpace(devOtp))
+        {
+            <div class="settings-dev-note" role="status" style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.25);font-size:13px;">@devOtp</div>
+        }
+
+        <div class="settings-actions start" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+            <form asp-controller="Settings" asp-action="SendEmailVerifyOtp" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="settings-btn primary" disabled="@(Model.VerifyCooldownSecondsRemaining > 0 ? "disabled" : null)">
+                    @(Model.VerifyCooldownSecondsRemaining > 0
+                        ? $"Gửi lại mã OTP ({Model.VerifyCooldownSecondsRemaining}s)"
+                        : Model.HasPendingEmailVerify ? "Gửi lại mã OTP xác thực email" : "Gửi mã OTP xác thực email")
+                </button>
+            </form>
+        </div>
+
+        @if (Model.HasPendingEmailVerify)
+        {
+            <form asp-controller="Settings" asp-action="VerifyEmailOtp" method="post" class="settings-form" style="margin-top:14px;">
+                @Html.AntiForgeryToken()
+                <div class="settings-form-grid">
+                    <div class="field">
+                        <label for="VerifyOtpCode">Nhập mã OTP 6 chữ số đã gửi tới @Model.Email <span class="required">*</span></label>
+                        <input id="VerifyOtpCode" name="otpCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required />
+                    </div>
+                </div>
+                <div class="settings-actions start">
+                    <button type="submit" class="settings-btn primary">Xác nhận mã OTP</button>
+                </div>
+            </form>
+        }
+    }
 </section>
 
 <section class="settings-card">

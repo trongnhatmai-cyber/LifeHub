@@ -306,7 +306,7 @@ html[data-theme="dark"] .study-page {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
     gap: 18px;
-    align-items: start;   /* thẻ cao thấp khác nhau thì không bị kéo giãn theo thẻ bên cạnh */
+    align-items: stretch;
     margin-bottom: 20px;
 }
 .study-page .study-card {
@@ -559,7 +559,11 @@ html[data-theme="dark"] .study-page {
     cursor: pointer;
     transition: all 0.2s ease;
 }
-.study-page a.study-chip { display: inline-flex; align-items: center; text-decoration: none; }
+.study-page a.study-chip,
+.study-page label.study-chip { position: relative; display: inline-flex; align-items: center; text-decoration: none; user-select: none; }
+.study-page label.study-chip:focus-within { outline: 2px solid var(--study-accent); outline-offset: 2px; }
+.study-page .study-chip-input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
+.study-page .study-multi-filters { width: 100%; margin: 2px 0 0; }
 .study-page .study-chip:hover { color: var(--study-text); }
 .study-page .study-chip.active {
     border-color: var(--study-accent);
@@ -955,8 +959,8 @@ body.study-modal-open { overflow: hidden; }
    ===================================================================== */
 .study-page .study-count { margin: 0 0 12px; color: var(--study-muted); font-size: 12px; }
 
-.study-page .study-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-.study-page .study-toolbar input,
+.study-page .study-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.study-page .study-toolbar input:not([type="checkbox"]):not([type="radio"]),
 .study-page .study-toolbar select {
     height: 40px;
     padding: 0 12px;
@@ -966,9 +970,9 @@ body.study-modal-open { overflow: hidden; }
     color: var(--study-text);
     font-size: 13px;
 }
-.study-page .study-toolbar input { flex: 1 1 220px; min-width: 0; }
+.study-page .study-toolbar input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 220px; min-width: 0; }
 .study-page .study-toolbar select { flex: 0 1 190px; }
-.study-page .study-toolbar input:focus,
+.study-page .study-toolbar input:not([type="checkbox"]):not([type="radio"]):focus,
 .study-page .study-toolbar select:focus { outline: 2px solid var(--study-accent); outline-offset: 1px; }
 
 .study-page .row-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

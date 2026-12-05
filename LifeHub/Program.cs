@@ -237,6 +237,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 
 app.UseAuthorization();
+app.UseMiddleware<MaintenanceMiddleware>();
 
 app.MapStaticAssets();
 

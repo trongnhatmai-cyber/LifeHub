@@ -2,7 +2,7 @@
 @{
     Layout = null;
     var msg = string.IsNullOrWhiteSpace(Model.MaintenanceMessage)
-        ? "Hệ thống đang được bảo trì để nâng cấp. Vui lòng quay lại sau ít phút."
+        ? "Hệ thống đang được bảo trì và nâng cấp để mang lại trải nghiệm ổn định hơn. Vui lòng quay lại sau ít phút."
         : Model.MaintenanceMessage;
 }
 <!DOCTYPE html>
@@ -13,37 +13,54 @@
     <meta name="robots" content="noindex" />
     <title>Đang bảo trì – @Model.AppName</title>
     <link rel="icon" type="image/png" href="~/images/lifehub-icon.png" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/system-notice.css" asp-append-version="true" />
 </head>
 <body class="maint-body">
-    <main class="maint-card" role="main">
-        <div class="maint-ic" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" /></svg>
-        </div>
-        <p class="maint-app">@Model.AppName</p>
-        <h1>Đang bảo trì</h1>
+    <main class="maint-wrap" role="main">
+        <span class="maint-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none">
+                <circle cx="32" cy="32" r="28" stroke="#E2E8F0" stroke-width="1.5" stroke-dasharray="4 4" />
+                <path d="M38.5 21.5a7.5 7.5 0 0 0-9.9 9.9L19 41l4 4 9.6-9.6a7.5 7.5 0 0 0 9.9-9.9l-4.2 4.2-3.5-.9-.9-3.5 4.6-3.8z"
+                      stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </span>
+
+        <p class="maint-eyebrow">
+            <i class="maint-pulse" aria-hidden="true"></i>
+            @Model.AppName · BẢO TRÌ HỆ THỐNG
+        </p>
+
+        <h1>Hệ thống đang được bảo trì</h1>
+
         <p class="maint-msg">@msg</p>
+
         @if (Model.MaintenanceStartAt.HasValue || Model.MaintenanceEndAt.HasValue)
         {
             <p class="maint-time">
                 @if (Model.MaintenanceStartAt.HasValue && Model.MaintenanceEndAt.HasValue)
                 {
-                    <text>Dự kiến: @Model.MaintenanceStartAt.Value.ToString("HH:mm dd/MM/yyyy") – @Model.MaintenanceEndAt.Value.ToString("HH:mm dd/MM/yyyy")</text>
+                    <text>Thời gian dự kiến: @Model.MaintenanceStartAt.Value.ToString("HH:mm dd/MM/yyyy") &ndash; @Model.MaintenanceEndAt.Value.ToString("HH:mm dd/MM/yyyy")</text>
                 }
                 else if (Model.MaintenanceEndAt.HasValue)
                 {
-                    <text>Dự kiến hoạt động lại: @Model.MaintenanceEndAt.Value.ToString("HH:mm dd/MM/yyyy")</text>
+                    <text>Dự kiến hoàn tất lúc @Model.MaintenanceEndAt.Value.ToString("HH:mm dd/MM/yyyy")</text>
                 }
                 else
                 {
-                    <text>Bắt đầu từ: @Model.MaintenanceStartAt!.Value.ToString("HH:mm dd/MM/yyyy")</text>
+                    <text>Bắt đầu từ @Model.MaintenanceStartAt!.Value.ToString("HH:mm dd/MM/yyyy")</text>
                 }
             </p>
         }
-        <div class="maint-actions">
-            <a class="maint-btn" href="/">Thử lại</a>
-            <a class="maint-link" asp-controller="Auth" asp-action="Login">Đăng nhập quản trị</a>
-        </div>
+
+        <hr class="maint-divider" aria-hidden="true" />
+
+        <nav class="maint-actions" aria-label="Điều hướng">
+            <a class="maint-btn" href="/">Tải lại trang</a>
+            <a class="maint-link" asp-controller="Auth" asp-action="Login">Đăng nhập quản trị &rarr;</a>
+        </nav>
     </main>
 </body>
 </html>

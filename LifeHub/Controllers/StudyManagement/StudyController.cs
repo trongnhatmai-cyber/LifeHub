@@ -433,16 +433,16 @@ namespace LifeHub.Controllers
             var uid=User.GetUserId();var c=await _context.Courses.FirstOrDefaultAsync(x=>x.Id==id&&x.UserId==uid);if(c==null)return NotFound();
             if(await _context.Assignments.AnyAsync(a=>a.CourseId==id)||await _context.CourseSchedules.AnyAsync(s=>s.CourseId==id)||await _context.Tasks.AnyAsync(t=>t.CourseId==id)||await _context.Documents.AnyAsync(d=>d.CourseId==id)||await _context.Notes.AnyAsync(n=>n.CourseId==id))
             {TempData["ErrorMessage"]="Môn học đang được dữ liệu khác sử dụng nên chưa thể xóa.";return RedirectToAction(nameof(Courses));}
-            _context.Courses.Remove(c);await _context.SaveChangesAsync();return RedirectToAction(nameof(Courses));
+            _context.Courses.Remove(c);await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã xóa môn học.";return RedirectToAction(nameof(Courses));
         }
 
         // Thời khóa biểu (bảng course_schedules). Back-end cần chặn buổi học trùng giờ cùng ngày.
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> CreateScheduleSlot(SaveScheduleSlotInput input)
-        {var uid=User.GetUserId();if(!ModelState.IsValid||!ValidTime(input.Start,input.End)||!await _context.Courses.AnyAsync(c=>c.Id==input.CourseId&&c.UserId==uid)||await HasScheduleConflict(input.CourseId,input.Day,input.Start,input.End,0)){TempData["ErrorMessage"]="Buổi học không hợp lệ hoặc bị trùng giờ.";return RedirectToAction(nameof(Schedule));} _context.CourseSchedules.Add(new LifeHub.Models.StudyManagement.CourseSchedule{CourseId=input.CourseId,DayOfWeek=input.Day,StartTime=TimeSpan.Parse(input.Start),EndTime=TimeSpan.Parse(input.End),RoomOrLink=input.Room?.Trim()});await _context.SaveChangesAsync();return RedirectToAction(nameof(Schedule));}
+        {var uid=User.GetUserId();if(!ModelState.IsValid||!ValidTime(input.Start,input.End)||!await _context.Courses.AnyAsync(c=>c.Id==input.CourseId&&c.UserId==uid)||await HasScheduleConflict(input.CourseId,input.Day,input.Start,input.End,0)){TempData["ErrorMessage"]="Buổi học không hợp lệ hoặc bị trùng giờ.";return RedirectToAction(nameof(Schedule));} _context.CourseSchedules.Add(new LifeHub.Models.StudyManagement.CourseSchedule{CourseId=input.CourseId,DayOfWeek=input.Day,StartTime=TimeSpan.Parse(input.Start),EndTime=TimeSpan.Parse(input.End),RoomOrLink=input.Room?.Trim()});await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã thêm buổi học vào thời khóa biểu.";return RedirectToAction(nameof(Schedule));}
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> UpdateScheduleSlot(SaveScheduleSlotInput input)
-        {var uid=User.GetUserId();var slot=await _context.CourseSchedules.FirstOrDefaultAsync(s=>s.Id==input.Id&&_context.Courses.Any(c=>c.Id==s.CourseId&&c.UserId==uid));if(slot==null)return NotFound();if(!ModelState.IsValid||!ValidTime(input.Start,input.End)||!await _context.Courses.AnyAsync(c=>c.Id==input.CourseId&&c.UserId==uid)||await HasScheduleConflict(input.CourseId,input.Day,input.Start,input.End,input.Id)){TempData["ErrorMessage"]="Buổi học không hợp lệ hoặc bị trùng giờ.";return RedirectToAction(nameof(Schedule));}slot.CourseId=input.CourseId;slot.DayOfWeek=input.Day;slot.StartTime=TimeSpan.Parse(input.Start);slot.EndTime=TimeSpan.Parse(input.End);slot.RoomOrLink=input.Room?.Trim();await _context.SaveChangesAsync();return RedirectToAction(nameof(Schedule));}
+        {var uid=User.GetUserId();var slot=await _context.CourseSchedules.FirstOrDefaultAsync(s=>s.Id==input.Id&&_context.Courses.Any(c=>c.Id==s.CourseId&&c.UserId==uid));if(slot==null)return NotFound();if(!ModelState.IsValid||!ValidTime(input.Start,input.End)||!await _context.Courses.AnyAsync(c=>c.Id==input.CourseId&&c.UserId==uid)||await HasScheduleConflict(input.CourseId,input.Day,input.Start,input.End,input.Id)){TempData["ErrorMessage"]="Buổi học không hợp lệ hoặc bị trùng giờ.";return RedirectToAction(nameof(Schedule));}slot.CourseId=input.CourseId;slot.DayOfWeek=input.Day;slot.StartTime=TimeSpan.Parse(input.Start);slot.EndTime=TimeSpan.Parse(input.End);slot.RoomOrLink=input.Room?.Trim();await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã cập nhật buổi học.";return RedirectToAction(nameof(Schedule));}
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> DeleteScheduleSlot(int id)
-        {var uid=User.GetUserId();var slot=await _context.CourseSchedules.FirstOrDefaultAsync(s=>s.Id==id&&_context.Courses.Any(c=>c.Id==s.CourseId&&c.UserId==uid));if(slot==null)return NotFound();_context.CourseSchedules.Remove(slot);await _context.SaveChangesAsync();return RedirectToAction(nameof(Schedule));}
+        {var uid=User.GetUserId();var slot=await _context.CourseSchedules.FirstOrDefaultAsync(s=>s.Id==id&&_context.Courses.Any(c=>c.Id==s.CourseId&&c.UserId==uid));if(slot==null)return NotFound();_context.CourseSchedules.Remove(slot);await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã xóa buổi học.";return RedirectToAction(nameof(Schedule));}
 
         // Bài tập và kỳ thi (bảng assignments)
         [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(MaxRequestBytes), RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes)] public async Task<IActionResult> CreateAssignment(CreateAssignmentInput input)
@@ -464,6 +464,7 @@ namespace LifeHub.Controllers
             if(uploadError!=null){TempData["ErrorMessage"]=uploadError;return RedirectToAction(nameof(Assignments));}
             a.CourseId=input.CourseId;a.Title=input.Title.Trim();a.AssignmentType=input.Kind;a.DueDate=input.DueDate;a.WeightPercent=input.WeightPercent;a.MaxScore=input.MaxScore;a.DurationMinutes=input.DurationMinutes;a.Location=input.Location?.Trim();
             await _context.SaveChangesAsync();await SaveAssignmentExtrasAsync(a,input,uid);
+            TempData["SuccessMessage"]="Đã cập nhật bài tập.";
             return RedirectToAction(nameof(Assignments));
         }
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> DeleteAssignment(int id)
@@ -472,16 +473,16 @@ namespace LifeHub.Controllers
             // Xóa luôn tệp đính kèm và nội dung soạn của bài tập này.
             var marker=AssignmentMarker+a.Id;var extras=await _context.Documents.Where(d=>d.UserId==uid&&d.Description==marker).ToListAsync();
             foreach(var d in extras)DeleteStored(d.FilePath);_context.Documents.RemoveRange(extras);
-            _context.Assignments.Remove(a);await _context.SaveChangesAsync();return RedirectToAction(nameof(Assignments));
+            _context.Assignments.Remove(a);await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã xóa bài tập.";return RedirectToAction(nameof(Assignments));
         }
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> ToggleSubmitted(int id)
-        {var uid=User.GetUserId();var a=await _context.Assignments.FirstOrDefaultAsync(x=>x.Id==id&&_context.Courses.Any(c=>c.Id==x.CourseId&&c.UserId==uid));if(a==null)return NotFound();a.IsSubmitted=!a.IsSubmitted;await _context.SaveChangesAsync();return RedirectToAction(nameof(Assignments));}
+        {var uid=User.GetUserId();var a=await _context.Assignments.FirstOrDefaultAsync(x=>x.Id==id&&_context.Courses.Any(c=>c.Id==x.CourseId&&c.UserId==uid));if(a==null)return NotFound();a.IsSubmitted=!a.IsSubmitted;await _context.SaveChangesAsync();TempData["SuccessMessage"]=a.IsSubmitted?"Đã đánh dấu đã nộp bài.":"Đã chuyển về trạng thái chưa nộp.";return RedirectToAction(nameof(Assignments));}
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> RecordScore(RecordScoreInput input)
-        {var uid=User.GetUserId();var a=await _context.Assignments.FirstOrDefaultAsync(x=>x.Id==input.Id&&_context.Courses.Any(c=>c.Id==x.CourseId&&c.UserId==uid));if(a==null)return NotFound();if(!ModelState.IsValid||input.Score>(a.MaxScore??10)){TempData["ErrorMessage"]="Điểm phải nằm trong thang điểm của bài.";return RedirectToAction(nameof(Assignments));}a.Score=input.Score;a.IsSubmitted=true;await _context.SaveChangesAsync();return RedirectToAction(nameof(Grades));}
+        {var uid=User.GetUserId();var a=await _context.Assignments.FirstOrDefaultAsync(x=>x.Id==input.Id&&_context.Courses.Any(c=>c.Id==x.CourseId&&c.UserId==uid));if(a==null)return NotFound();if(!ModelState.IsValid||input.Score>(a.MaxScore??10)){TempData["ErrorMessage"]="Điểm phải nằm trong thang điểm của bài.";return RedirectToAction(nameof(Assignments));}a.Score=input.Score;a.IsSubmitted=true;await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã lưu điểm bài tập.";return RedirectToAction(nameof(Grades));}
 
         // Điểm số
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> SetTargetScore(SetTargetScoreInput input)
-        {var uid=User.GetUserId();if(!ModelState.IsValid)return RedirectToAction(nameof(Grades));var c=await _context.Courses.FirstOrDefaultAsync(x=>x.Id==input.CourseId&&x.UserId==uid);if(c==null)return NotFound();c.TargetScore=input.TargetScore;await _context.SaveChangesAsync();return RedirectToAction(nameof(Grades));}
+        {var uid=User.GetUserId();if(!ModelState.IsValid){TempData["ErrorMessage"]="Điểm mục tiêu không hợp lệ.";return RedirectToAction(nameof(Grades));}var c=await _context.Courses.FirstOrDefaultAsync(x=>x.Id==input.CourseId&&x.UserId==uid);if(c==null)return NotFound();c.TargetScore=input.TargetScore;await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã cập nhật điểm mục tiêu.";return RedirectToAction(nameof(Grades));}
 
         // Tài liệu học tập
         [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(MaxRequestBytes), RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes)] public async Task<IActionResult> CreateDocument(CreateDocumentInput input)
@@ -542,7 +543,7 @@ namespace LifeHub.Controllers
             return RedirectToAction(nameof(Documents));
         }
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> DeleteDocument(int id)
-        {var uid=User.GetUserId();var d=await _context.Documents.FirstOrDefaultAsync(x=>x.Id==id&&x.UserId==uid);if(d==null)return NotFound();DeleteStored(d.FilePath);_context.Documents.Remove(d);await _context.SaveChangesAsync();return RedirectToAction(nameof(Documents));}
+        {var uid=User.GetUserId();var d=await _context.Documents.FirstOrDefaultAsync(x=>x.Id==id&&x.UserId==uid);if(d==null)return NotFound();DeleteStored(d.FilePath);_context.Documents.Remove(d);await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã xóa tài liệu.";return RedirectToAction(nameof(Documents));}
 
         private async Task<bool> HasScheduleConflict(int courseId,int day,string start,string end,int excludeId)
         {var startTime=TimeSpan.Parse(start);var endTime=TimeSpan.Parse(end);var uid=User.GetUserId();return await _context.CourseSchedules.AnyAsync(s=>s.Id!=excludeId&&s.DayOfWeek==day&&s.StartTime<endTime&&startTime<s.EndTime&&_context.Courses.Any(c=>c.Id==s.CourseId&&c.UserId==uid));}

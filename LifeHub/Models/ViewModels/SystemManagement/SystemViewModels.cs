@@ -109,6 +109,10 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public int BestStreakDays { get; set; }
         public int TotalPoints { get; set; }
 
+        public bool EmailSmtpConfigured { get; set; }
+        public bool HasPendingEmailVerify { get; set; }
+        public int VerifyCooldownSecondsRemaining { get; set; }
+
         public List<SecurityTokenItem> SecurityTokens { get; set; } = new();
     }
 
@@ -119,7 +123,7 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public DateTime ExpiresAt { get; set; }
         public DateTime? UsedAt { get; set; }
 
-        public string TypeLabel => TokenType == "reset_password" ? "Đặt lại mật khẩu" : "Xác thực email";
+        public string TypeLabel => TokenType is "reset_password" or "ResetOtp" or "ResetVerified" ? "Đặt lại mật khẩu" : "Xác thực email";
         public string StatusKey(DateTime now) => UsedAt.HasValue ? "used" : ExpiresAt < now ? "expired" : "active";
         public string StatusLabel(DateTime now) => StatusKey(now) switch { "used" => "Đã sử dụng", "expired" => "Hết hạn", _ => "Còn hiệu lực" };
     }
@@ -132,6 +136,8 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public string Timezone { get; set; } = "Asia/Ho_Chi_Minh";
         public bool NotifyEmail { get; set; } = true;
         public bool NotifyPush { get; set; } = true;
+        public string UserEmail { get; set; } = string.Empty;
+        public bool EmailSmtpConfigured { get; set; }
         public int PomodoroWorkMin { get; set; } = 25;
         public int PomodoroBreakMin { get; set; } = 5;
         public int PomodoroLongBreakMin { get; set; } = 15;
@@ -159,12 +165,27 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public int TotalCheckinDays { get; set; }
         public int RankLevel { get; set; } = 1;
         public string RankTitle { get; set; } = "Tân binh LifeHub";
+        public string RankIcon { get; set; } = "🌱";
         public string RankBenefit { get; set; } = "";
         public string? NextRankTitle { get; set; }
         public int? NextRankPoints { get; set; }
         public int RankProgressPercent { get; set; }
+        public List<RankTierItem> RankTiers { get; set; } = new();
         public AchievementItem? Latest => Items.Where(a => a.IsEarned).OrderByDescending(a => a.EarnedAt).FirstOrDefault();
         public List<AchievementItem> Items { get; set; } = new();
+    }
+
+    public class RankTierItem
+    {
+        public int Level { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Icon { get; set; } = "🌱";
+        public int MinPoints { get; set; }
+        public int? MaxPoints { get; set; }
+        public string Benefit { get; set; } = string.Empty;
+        public bool IsCurrent { get; set; }
+        public bool IsUnlocked { get; set; }
+        public string RangeLabel => MaxPoints.HasValue ? $"{MinPoints} – {MaxPoints} điểm" : $"Từ {MinPoints}+ điểm";
     }
 
     public class AchievementItem

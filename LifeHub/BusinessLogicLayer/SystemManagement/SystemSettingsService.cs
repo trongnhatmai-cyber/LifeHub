@@ -19,6 +19,19 @@ public sealed record SystemSettingsSnapshot(
         s.AppName, s.Description, s.RegistrationOpen, s.MinPasswordLength,
         s.SystemNotificationsEnabled, s.AnnouncementText, s.MaintenanceNoticeEnabled,
         s.MaintenanceMode, s.MaintenanceMessage, s.MaintenanceStartAt, s.MaintenanceEndAt);
+
+    public bool IsMaintenanceActive(DateTime now)
+    {
+        if (MaintenanceMode)
+        {
+            if (MaintenanceEndAt.HasValue && now >= MaintenanceEndAt.Value)
+                return false;
+            return true;
+        }
+        return MaintenanceStartAt.HasValue
+            && now >= MaintenanceStartAt.Value
+            && (!MaintenanceEndAt.HasValue || now < MaintenanceEndAt.Value);
+    }
 }
 
 /// <summary>
@@ -99,12 +112,13 @@ public class MaintenanceMiddleware
         }
 
         var s = await settings.GetAsync();
-        if (s.MaintenanceMode && ctx.User.Identity?.IsAuthenticated == true && ctx.User.IsInRole("Admin"))
+        var active = s.IsMaintenanceActive(DateTime.Now);
+        if (active && ctx.User.Identity?.IsAuthenticated == true && ctx.User.IsInRole("Admin"))
         {
             await _next(ctx);
             return;
         }
-        if (s.MaintenanceMode)
+        if (active)
         {
             ctx.Response.Redirect("/Home/Maintenance");
             return;
