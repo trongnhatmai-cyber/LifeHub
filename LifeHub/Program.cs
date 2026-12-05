@@ -28,7 +28,9 @@ builder.Services.AddSession(options =>
     options.Cookie.Name = "LifeHub.PendingGoogleSignup";
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
 });
 builder.Services.AddRateLimiter(options =>
@@ -197,6 +199,8 @@ builder.Services.AddSingleton<ILoggerProvider, DbLoggerProvider>();
 builder.Services.AddHostedService<AppLogWriter>();
 
 // Dịch vụ nghiệp vụ
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ActivityLogger>();      // <- thiếu cái này nên lỗi đăng nhập
 builder.Services.AddScoped<SystemSettingsService>();

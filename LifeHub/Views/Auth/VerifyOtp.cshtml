@@ -1,0 +1,148 @@
+@model LifeHub.Models.ViewModels.VerifyOtpViewModel
+@{
+    Layout = null;
+    var isRegister = string.Equals(Model.Purpose, "register", StringComparison.OrdinalIgnoreCase);
+    var verifyAction = isRegister ? "VerifyRegisterOtp" : "VerifyResetOtp";
+    var resendAction = isRegister ? "ResendRegisterOtp" : "ResendResetOtp";
+    var backAction = isRegister ? "Register" : "ForgotPassword";
+    var backLabel = isRegister ? "Quay lại đăng ký" : "Dùng Gmail khác";
+    var pageTitle = isRegister ? "Xác minh OTP đăng ký" : "Xác minh OTP quên mật khẩu";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@pageTitle | LifeHub</title>
+
+    <link rel="icon" type="image/png" href="~/images/lifehub-icon.png" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+</head>
+<body>
+
+    <div class="auth-bg" aria-hidden="true">
+        <div class="bg-circle circle-one"></div>
+        <div class="bg-circle circle-two"></div>
+        <div class="bg-circle circle-three"></div>
+    </div>
+
+    <header class="auth-header">
+        <a asp-controller="Home" asp-action="Index" class="logo" aria-label="Trang chủ LifeHub">
+            <img src="~/images/lifehub-logo.png" alt="LifeHub – Plan • Focus • Achieve" class="auth-logo-img" asp-append-version="true" />
+        </a>
+
+        <a asp-controller="Auth" asp-action="@backAction" class="back-home">
+            <span>←</span> @backLabel
+        </a>
+    </header>
+
+    <main class="auth-container">
+        <div class="auth-card">
+            <div class="auth-top">
+                <div class="auth-symbol" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+                        <path d="M9 12l2 2 4-4" />
+                    </svg>
+                </div>
+
+                <span class="auth-label">@(isRegister ? "XÁC MINH GMAIL ĐĂNG KÝ" : "XÁC MINH KHÔI PHỤC MẬT KHẨU")</span>
+                <h1>Nhập mã OTP</h1>
+                <p>Mã xác thực gồm 6 chữ số có hiệu lực trong 10 phút đã được gửi tới:</p>
+                <span class="auth-email-pill">@Model.Email</span>
+                <p style="margin-top:8px;font-size:12px;">Nếu chưa thấy trong Hộp thư đến, hãy kiểm tra thêm mục Thư rác (Spam) hoặc Quảng cáo.</p>
+
+                @if (TempData["SuccessMessage"] is string ok && !string.IsNullOrWhiteSpace(ok))
+                {
+                    <div class="auth-flash success" role="status">@ok</div>
+                }
+                @if (TempData["ErrorMessage"] is string err && !string.IsNullOrWhiteSpace(err))
+                {
+                    <div class="auth-flash error" role="alert">@err</div>
+                }
+            </div>
+
+            <form class="auth-form" asp-controller="Auth" asp-action="@verifyAction" method="post" novalidate>
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+                <div class="form-group">
+                    <label asp-for="OtpCode">Mã OTP (6 chữ số)</label>
+                    <div class="input-wrap">
+                        <input asp-for="OtpCode"
+                               class="otp-input"
+                               type="text"
+                               inputmode="numeric"
+                               pattern="[0-9]{6}"
+                               maxlength="6"
+                               autocomplete="one-time-code"
+                               placeholder="000000"
+                               autofocus
+                               required />
+                    </div>
+                    <span asp-validation-for="OtpCode" class="field-error"></span>
+                </div>
+
+                <button type="submit" class="auth-submit">
+                    @(isRegister ? "Xác nhận & Tạo tài khoản" : "Xác minh mã OTP")
+                    <span>→</span>
+                </button>
+            </form>
+
+            <form class="resend-row" asp-controller="Auth" asp-action="@resendAction" method="post">
+                @Html.AntiForgeryToken()
+                <span>Chưa nhận được mã?</span>
+                <button type="submit"
+                        id="resendOtpBtn"
+                        class="resend-btn"
+                        data-cooldown="@Model.CooldownSecondsRemaining"
+                        disabled="@(Model.CooldownSecondsRemaining > 0 ? "disabled" : null)">
+                    @(Model.CooldownSecondsRemaining > 0 ? $"Gửi lại ({Model.CooldownSecondsRemaining}s)" : "Gửi lại mã OTP")
+                </button>
+            </form>
+
+            <div class="auth-switch">
+                <a asp-controller="Auth" asp-action="@backAction">@backLabel</a>
+            </div>
+        </div>
+
+        <div class="auth-footer">
+            <span>© 2026 LifeHub</span>
+            <span>Quản lý trọn vẹn cuộc sống trong một không gian.</span>
+        </div>
+    </main>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const otp = document.querySelector('.otp-input');
+            if (otp) {
+                otp.addEventListener('input', function () {
+                    this.value = this.value.replace(/\D/g, '').slice(0, 6);
+                });
+            }
+
+            const btn = document.getElementById('resendOtpBtn');
+            if (!btn) return;
+            let remaining = parseInt(btn.dataset.cooldown || '0', 10);
+            if (remaining <= 0) return;
+
+            const timer = setInterval(function () {
+                remaining -= 1;
+                if (remaining <= 0) {
+                    clearInterval(timer);
+                    btn.disabled = false;
+                    btn.textContent = 'Gửi lại mã OTP';
+                } else {
+                    btn.textContent = 'Gửi lại (' + remaining + 's)';
+                }
+            }, 1000);
+        })();
+    </script>
+</body>
+</html>

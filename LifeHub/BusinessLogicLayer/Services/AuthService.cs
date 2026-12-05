@@ -1,15 +1,23 @@
 
+using System.Security.Cryptography;
+using System.Text;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models;
 using LifeHub.Models.SystemManagement;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
-using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
 
 namespace LifeHub.BusinessLogicLayer.Services;
 
 public sealed record GoogleAccountResult(User? User, string? ErrorMessage);
+public sealed record PasswordResetOtpIssueResult(
+    bool ShouldSendEmail,
+    string FullName,
+    string? OtpCode,
+    int? TokenId,
+    int CooldownRemainingSeconds);
+public sealed record PasswordResetOtpVerifyResult(bool Succeeded, string? VerifiedResetToken, string? ErrorMessage);
 
 public class AuthService
 {
@@ -44,13 +52,71 @@ public class AuthService
     public bool VerifyPassword(User user, string password) =>
         _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
 
-    public async Task<GoogleAccountResult> CreateGoogleVerifiedAccountAsync(
+    public const string ResetOtpTokenType = "ResetOtp";
+    public const string ResetVerifiedTokenType = "ResetVerified";
+
+    public static string GenerateOtpCode() =>
+        RandomNumberGenerator.GetInt32(100000, 1_000_000).ToString("D6");
+
+    public static string HashToken(string rawValue)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawValue.Trim()));
+        return Convert.ToHexString(bytes);
+    }
+
+    public static bool VerifyTokenHash(string rawValue, string expectedHexHash)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue) || string.IsNullOrWhiteSpace(expectedHexHash))
+            return false;
+        try
+        {
+            var actualBytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawValue.Trim()));
+            var expectedBytes = Convert.FromHexString(expectedHexHash);
+            return actualBytes.Length == expectedBytes.Length &&
+                   CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    public Task<GoogleAccountResult> CreateEmailVerifiedAccountAsync(
+        string email, string fullName, string passwordHash) =>
+        CreateVerifiedAccountInternalAsync(
+            email,
+            fullName,
+            passwordHash,
+            googleSubject: null,
+            avatarUrl: null,
+            duplicateError: "Gmail này vừa được đăng ký. Hãy đăng nhập.");
+
+    public Task<GoogleAccountResult> CreateGoogleVerifiedAccountAsync(
         string email, string fullName, string passwordHash, string googleSubject, string? avatarUrl)
+    {
+        if (string.IsNullOrWhiteSpace(googleSubject))
+            return Task.FromResult(new GoogleAccountResult(null, "Google không trả về mã tài khoản hợp lệ."));
+
+        return CreateVerifiedAccountInternalAsync(
+            email,
+            fullName,
+            passwordHash,
+            googleSubject,
+            avatarUrl,
+            duplicateError: "Gmail này vừa được đăng ký. Hãy đăng nhập bằng Google.");
+    }
+
+    private async Task<GoogleAccountResult> CreateVerifiedAccountInternalAsync(
+        string email,
+        string fullName,
+        string passwordHash,
+        string? googleSubject,
+        string? avatarUrl,
+        string duplicateError)
     {
         email = email.Trim().ToLowerInvariant();
         fullName = NormalizeName(fullName, email);
         if (!IsGmailAddress(email)) return new(null, "Chỉ chấp nhận tài khoản Gmail (@gmail.com).");
-        if (string.IsNullOrWhiteSpace(googleSubject)) return new(null, "Google không trả về mã tài khoản hợp lệ.");
         if (await _context.Users.AnyAsync(u => u.Email == email))
             return new(null, "Gmail này đã được dùng cho một tài khoản LifeHub.");
 
@@ -75,7 +141,7 @@ public class AuthService
         }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            return new(null, "Gmail này vừa được đăng ký. Hãy đăng nhập bằng Google.");
+            return new(null, duplicateError);
         }
 
         await AttachPendingInvitationsAsync(user);
@@ -249,5 +315,161 @@ public class AuthService
         await _context.SaveChangesAsync();
 
         return user;
+    }
+
+    public async Task<PasswordResetOtpIssueResult> CreatePasswordResetOtpAsync(
+        string email, int cooldownSeconds = 60, int expireMinutes = 10)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Email == normalizedEmail && u.Active);
+        if (user == null)
+            return new(false, string.Empty, null, null, 0);
+
+        var now = DateTime.Now;
+        var latestSent = await _context.UserTokens.AsNoTracking()
+            .Where(t => t.UserId == user.Id && t.TokenType == ResetOtpTokenType)
+            .OrderByDescending(t => t.CreatedAt)
+            .Select(t => (DateTime?)t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (latestSent.HasValue)
+        {
+            var elapsed = (int)(now - latestSent.Value).TotalSeconds;
+            if (elapsed >= 0 && elapsed < cooldownSeconds)
+                return new(false, user.FullName, null, null, cooldownSeconds - elapsed);
+        }
+
+        var oldTokens = await _context.UserTokens
+            .Where(t => t.UserId == user.Id && t.TokenType == ResetOtpTokenType && t.UsedAt == null)
+            .ToListAsync();
+        foreach (var old in oldTokens)
+            old.UsedAt = now;
+
+        var otp = GenerateOtpCode();
+        var token = new UserToken
+        {
+            UserId = user.Id,
+            TokenType = ResetOtpTokenType,
+            TokenHash = HashToken(otp),
+            ExpiresAt = now.AddMinutes(expireMinutes),
+            CreatedAt = now
+        };
+        _context.UserTokens.Add(token);
+        await _context.SaveChangesAsync();
+
+        return new(true, user.FullName, otp, token.Id, 0);
+    }
+
+    public async Task InvalidateUserTokenAsync(int tokenId)
+    {
+        var token = await _context.UserTokens.FirstOrDefaultAsync(t => t.Id == tokenId && t.UsedAt == null);
+        if (token == null) return;
+        token.UsedAt = DateTime.Now;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<PasswordResetOtpVerifyResult> VerifyPasswordResetOtpAsync(
+        string email, string otpCode, bool invalidateOnFailure)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Email == normalizedEmail && u.Active);
+        if (user == null)
+            return new(false, null, "Mã OTP không đúng hoặc đã hết hạn.");
+
+        var now = DateTime.Now;
+        var activeToken = await _context.UserTokens
+            .Where(t => t.UserId == user.Id && t.TokenType == ResetOtpTokenType && t.UsedAt == null)
+            .OrderByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (activeToken == null || activeToken.ExpiresAt <= now)
+            return new(false, null, "Mã OTP đã hết hạn hoặc không còn hiệu lực. Vui lòng yêu cầu mã mới.");
+
+        if (!VerifyTokenHash(otpCode, activeToken.TokenHash))
+        {
+            if (invalidateOnFailure)
+            {
+                activeToken.UsedAt = now;
+                await _context.SaveChangesAsync();
+            }
+            return new(false, null, "Mã OTP không chính xác.");
+        }
+
+        activeToken.UsedAt = now;
+
+        var oldVerified = await _context.UserTokens
+            .Where(t => t.UserId == user.Id && t.TokenType == ResetVerifiedTokenType && t.UsedAt == null)
+            .ToListAsync();
+        foreach (var old in oldVerified)
+            old.UsedAt = now;
+
+        var rawResetToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        _context.UserTokens.Add(new UserToken
+        {
+            UserId = user.Id,
+            TokenType = ResetVerifiedTokenType,
+            TokenHash = HashToken(rawResetToken),
+            ExpiresAt = now.AddMinutes(10),
+            CreatedAt = now
+        });
+        await _context.SaveChangesAsync();
+
+        return new(true, rawResetToken, null);
+    }
+
+    public async Task<bool> HasValidResetTokenAsync(string email, string rawResetToken)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var userId = await _context.Users.AsNoTracking()
+            .Where(u => u.Email == normalizedEmail && u.Active)
+            .Select(u => (int?)u.Id)
+            .FirstOrDefaultAsync();
+        if (!userId.HasValue) return false;
+
+        var now = DateTime.Now;
+        var token = await _context.UserTokens.AsNoTracking()
+            .Where(t => t.UserId == userId.Value && t.TokenType == ResetVerifiedTokenType && t.UsedAt == null && t.ExpiresAt > now)
+            .OrderByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        return token != null && VerifyTokenHash(rawResetToken, token.TokenHash);
+    }
+
+    public async Task<(bool Succeeded, string? ErrorMessage)> ResetPasswordWithTokenAsync(
+        string email, string rawResetToken, string newPassword, string? ipAddress)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Email == normalizedEmail && u.Active);
+        if (user == null)
+            return (false, "Phiên đặt lại mật khẩu không hợp lệ hoặc tài khoản không tồn tại.");
+
+        var now = DateTime.Now;
+        var token = await _context.UserTokens
+            .Where(t => t.UserId == user.Id && t.TokenType == ResetVerifiedTokenType && t.UsedAt == null && t.ExpiresAt > now)
+            .OrderByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (token == null || !VerifyTokenHash(rawResetToken, token.TokenHash))
+            return (false, "Phiên đặt lại mật khẩu đã hết hạn. Vui lòng thực hiện lại.");
+
+        user.PasswordHash = _passwordHasher.HashPassword(user, newPassword);
+        user.EmailVerified = true;
+        user.UpdatedAt = now;
+        token.UsedAt = now;
+
+        _context.SystemLogs.Add(new SystemLog
+        {
+            UserId = user.Id,
+            Action = "security",
+            Details = "Đặt lại mật khẩu qua mã OTP Gmail",
+            IpAddress = ipAddress,
+            CreatedAt = now
+        });
+
+        await _context.SaveChangesAsync();
+        return (true, null);
     }
 }
