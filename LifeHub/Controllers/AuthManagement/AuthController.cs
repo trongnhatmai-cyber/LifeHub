@@ -20,16 +20,38 @@ public class AuthController : Controller
     private const string GoogleExternalCookieScheme = "GoogleExternal";
     private const string PendingGoogleRegistrationKey = "PendingGoogleRegistration";
     private const string PendingGoogleLinkUserKey = "PendingGoogleLinkUserId";
+    private const string PendingOtpRegistrationKey = "PendingOtpRegistration";
+    private const string PendingResetOtpKey = "PendingResetOtp";
+    private const string PendingPasswordResetKey = "PendingPasswordReset";
+    private const int OtpExpiryMinutes = 10;
+    private const int OtpCooldownSeconds = 60;
+    private const int OtpMaxAttempts = 5;
 
     private sealed record PendingGoogleRegistration(string Email, string FullName, string PasswordHash);
+    private sealed record PendingOtpRegistration(
+        string Email,
+        string FullName,
+        string PasswordHash,
+        string OtpHash,
+        DateTime ExpiresAt,
+        DateTime LastSentAt,
+        int FailedAttempts);
+    private sealed record PendingResetOtpState(string Email, DateTime LastSentAt, int FailedAttempts);
+    private sealed record PendingPasswordResetState(string Email, string VerifiedResetToken);
 
     private readonly AuthService _authService;
+    private readonly IEmailService _emailService;
     private readonly ActivityLogger _activity;
     private readonly SystemSettingsService _settings;
 
-    public AuthController(AuthService authService, ActivityLogger activity, SystemSettingsService settings)
+    public AuthController(
+        AuthService authService,
+        IEmailService emailService,
+        ActivityLogger activity,
+        SystemSettingsService settings)
     {
         _authService = authService;
+        _emailService = emailService;
         _activity = activity;
         _settings = settings;
     }
@@ -78,16 +100,169 @@ public class AuthController : Controller
 
         if (await _authService.EmailExistsAsync(model.Email))
         {
-            TempData["ErrorMessage"] = "Gmail này đã có tài khoản LifeHub. Hãy đăng nhập; nếu muốn dùng Google cho tài khoản mật khẩu, hãy xác nhận mật khẩu hiện tại trong Cài đặt > Bảo mật trước khi liên kết.";
-            return RedirectToAction(nameof(Login));
+            ModelState.AddModelError(nameof(model.Email), "Gmail này đã có tài khoản LifeHub. Hãy đăng nhập hoặc dùng Quên mật khẩu nếu cần.");
+            return View(model);
         }
 
-        var pending = new PendingGoogleRegistration(
-            model.Email.Trim().ToLowerInvariant(),
-            model.FullName.Trim(),
-            _authService.HashPasswordForPendingRegistration(model.Email, model.FullName, model.Password));
-        HttpContext.Session.SetString(PendingGoogleRegistrationKey, JsonSerializer.Serialize(pending));
-        return await ChallengeGoogleAsync();
+        var email = model.Email.Trim().ToLowerInvariant();
+        var fullName = model.FullName.Trim();
+        var passwordHash = _authService.HashPasswordForPendingRegistration(email, fullName, model.Password);
+        var otp = AuthService.GenerateOtpCode();
+
+        var (sent, sendError) = await _emailService.SendOtpEmailAsync(email, fullName, otp, "register", OtpExpiryMinutes);
+        if (!sent)
+        {
+            ModelState.AddModelError(string.Empty, sendError ?? "Không thể gửi mã OTP tới Gmail của bạn.");
+            return View(model);
+        }
+
+        var now = DateTime.UtcNow;
+        var pending = new PendingOtpRegistration(
+            email,
+            fullName,
+            passwordHash,
+            AuthService.HashToken(otp),
+            now.AddMinutes(OtpExpiryMinutes),
+            now,
+            0);
+        SetSessionJson(PendingOtpRegistrationKey, pending);
+
+        TempData["SuccessMessage"] = $"Mã OTP 6 chữ số đã được gửi tới {email}. Vui lòng kiểm tra hộp thư (kể cả mục Spam).";
+        return RedirectToAction(nameof(VerifyRegisterOtp));
+    }
+
+    // GET: /Auth/VerifyRegisterOtp
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<IActionResult> VerifyRegisterOtp()
+    {
+        if (!(await _settings.GetAsync()).RegistrationOpen)
+            return RegistrationPaused();
+
+        var pending = GetSessionJson<PendingOtpRegistration>(PendingOtpRegistrationKey);
+        if (pending == null)
+        {
+            TempData["ErrorMessage"] = "Phiên đăng ký đã hết hạn. Vui lòng nhập lại thông tin.";
+            return RedirectToAction(nameof(Register));
+        }
+
+        return View("VerifyOtp", new VerifyOtpViewModel
+        {
+            Email = pending.Email,
+            Purpose = "register",
+            CooldownSecondsRemaining = RemainingCooldown(pending.LastSentAt)
+        });
+    }
+
+    // POST: /Auth/VerifyRegisterOtp
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyRegisterOtp(VerifyOtpViewModel model)
+    {
+        if (!(await _settings.GetAsync()).RegistrationOpen)
+            return RegistrationPaused();
+
+        var pending = GetSessionJson<PendingOtpRegistration>(PendingOtpRegistrationKey);
+        if (pending == null)
+        {
+            TempData["ErrorMessage"] = "Phiên đăng ký đã hết hạn. Vui lòng nhập lại thông tin.";
+            return RedirectToAction(nameof(Register));
+        }
+
+        model.Email = pending.Email;
+        model.Purpose = "register";
+        model.CooldownSecondsRemaining = RemainingCooldown(pending.LastSentAt);
+
+        if (!ModelState.IsValid)
+            return View("VerifyOtp", model);
+
+        if (pending.FailedAttempts >= OtpMaxAttempts || string.IsNullOrEmpty(pending.OtpHash))
+        {
+            ModelState.AddModelError(nameof(model.OtpCode), "Bạn đã nhập sai quá nhiều lần. Vui lòng bấm gửi lại mã OTP mới.");
+            return View("VerifyOtp", model);
+        }
+
+        if (DateTime.UtcNow > pending.ExpiresAt)
+        {
+            ModelState.AddModelError(nameof(model.OtpCode), "Mã OTP đã hết hạn. Vui lòng bấm gửi lại mã OTP mới.");
+            return View("VerifyOtp", model);
+        }
+
+        if (!AuthService.VerifyTokenHash(model.OtpCode, pending.OtpHash))
+        {
+            var nextAttempts = pending.FailedAttempts + 1;
+            var invalidated = nextAttempts >= OtpMaxAttempts;
+            SetSessionJson(PendingOtpRegistrationKey, pending with
+            {
+                FailedAttempts = nextAttempts,
+                OtpHash = invalidated ? string.Empty : pending.OtpHash
+            });
+
+            var msg = invalidated
+                ? "Bạn đã nhập sai quá 5 lần. Vui lòng bấm gửi lại mã OTP mới."
+                : $"Mã OTP không chính xác. Bạn còn {OtpMaxAttempts - nextAttempts} lần thử.";
+            ModelState.AddModelError(nameof(model.OtpCode), msg);
+            return View("VerifyOtp", model);
+        }
+
+        var result = await _authService.CreateEmailVerifiedAccountAsync(pending.Email, pending.FullName, pending.PasswordHash);
+        HttpContext.Session.Remove(PendingOtpRegistrationKey);
+
+        if (result.User == null)
+        {
+            TempData["ErrorMessage"] = result.ErrorMessage ?? "Không thể hoàn tất đăng ký tài khoản.";
+            return RedirectToAction(nameof(Register));
+        }
+
+        await SignInUserAsync(result.User, persistent: false);
+        TempData["SuccessMessage"] = "Đăng ký và xác minh Gmail thành công.";
+        return RedirectToAction("Index", "Dashboard");
+    }
+
+    // POST: /Auth/ResendRegisterOtp
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendRegisterOtp()
+    {
+        if (!(await _settings.GetAsync()).RegistrationOpen)
+            return RegistrationPaused();
+
+        var pending = GetSessionJson<PendingOtpRegistration>(PendingOtpRegistrationKey);
+        if (pending == null)
+        {
+            TempData["ErrorMessage"] = "Phiên đăng ký đã hết hạn. Vui lòng nhập lại thông tin.";
+            return RedirectToAction(nameof(Register));
+        }
+
+        var remaining = RemainingCooldown(pending.LastSentAt);
+        if (remaining > 0)
+        {
+            TempData["ErrorMessage"] = $"Vui lòng chờ {remaining} giây trước khi gửi lại mã OTP.";
+            return RedirectToAction(nameof(VerifyRegisterOtp));
+        }
+
+        var otp = AuthService.GenerateOtpCode();
+        var (sent, sendError) = await _emailService.SendOtpEmailAsync(
+            pending.Email, pending.FullName, otp, "register", OtpExpiryMinutes);
+        if (!sent)
+        {
+            TempData["ErrorMessage"] = sendError ?? "Không thể gửi lại mã OTP.";
+            return RedirectToAction(nameof(VerifyRegisterOtp));
+        }
+
+        var now = DateTime.UtcNow;
+        SetSessionJson(PendingOtpRegistrationKey, pending with
+        {
+            OtpHash = AuthService.HashToken(otp),
+            ExpiresAt = now.AddMinutes(OtpExpiryMinutes),
+            LastSentAt = now,
+            FailedAttempts = 0
+        });
+
+        TempData["SuccessMessage"] = $"Đã gửi lại mã OTP mới tới {pending.Email}.";
+        return RedirectToAction(nameof(VerifyRegisterOtp));
     }
 
     [AllowAnonymous]
@@ -326,6 +501,235 @@ public class AuthController : Controller
         return RedirectToAction(nameof(Login));
     }
 
+    // GET: /Auth/ForgotPassword
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ForgotPassword()
+    {
+        return View(new ForgotPasswordViewModel());
+    }
+
+    // POST: /Auth/ForgotPassword
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!string.IsNullOrWhiteSpace(model.Email) && !AuthService.IsGmailAddress(model.Email))
+            ModelState.AddModelError(nameof(model.Email), "Vui lòng nhập địa chỉ Gmail kết thúc bằng @gmail.com.");
+
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var issue = await _authService.CreatePasswordResetOtpAsync(email, OtpCooldownSeconds, OtpExpiryMinutes);
+
+        if (issue.CooldownRemainingSeconds > 0)
+        {
+            SetSessionJson(PendingResetOtpKey, new PendingResetOtpState(
+                email,
+                DateTime.UtcNow.AddSeconds(-(OtpCooldownSeconds - issue.CooldownRemainingSeconds)),
+                0));
+            TempData["ErrorMessage"] = $"Vui lòng chờ {issue.CooldownRemainingSeconds} giây trước khi yêu cầu lại mã OTP.";
+            return RedirectToAction(nameof(VerifyResetOtp));
+        }
+
+        if (issue.ShouldSendEmail && issue.OtpCode != null)
+        {
+            var (sent, sendError) = await _emailService.SendOtpEmailAsync(
+                email, issue.FullName, issue.OtpCode, "reset", OtpExpiryMinutes);
+            if (!sent)
+            {
+                if (issue.TokenId.HasValue)
+                    await _authService.InvalidateUserTokenAsync(issue.TokenId.Value);
+                ModelState.AddModelError(string.Empty, sendError ?? "Không thể gửi mã OTP tới Gmail.");
+                return View(model);
+            }
+        }
+
+        HttpContext.Session.Remove(PendingPasswordResetKey);
+        SetSessionJson(PendingResetOtpKey, new PendingResetOtpState(email, DateTime.UtcNow, 0));
+        TempData["SuccessMessage"] = $"Nếu tài khoản {email} tồn tại và đang hoạt động, mã OTP 6 chữ số đã được gửi tới Gmail của bạn.";
+        return RedirectToAction(nameof(VerifyResetOtp));
+    }
+
+    // GET: /Auth/VerifyResetOtp
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult VerifyResetOtp()
+    {
+        var pending = GetSessionJson<PendingResetOtpState>(PendingResetOtpKey);
+        if (pending == null)
+        {
+            TempData["ErrorMessage"] = "Phiên đặt lại mật khẩu đã hết hạn. Vui lòng nhập lại Gmail.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        return View("VerifyOtp", new VerifyOtpViewModel
+        {
+            Email = pending.Email,
+            Purpose = "reset",
+            CooldownSecondsRemaining = RemainingCooldown(pending.LastSentAt)
+        });
+    }
+
+    // POST: /Auth/VerifyResetOtp
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyResetOtp(VerifyOtpViewModel model)
+    {
+        var pending = GetSessionJson<PendingResetOtpState>(PendingResetOtpKey);
+        if (pending == null)
+        {
+            TempData["ErrorMessage"] = "Phiên đặt lại mật khẩu đã hết hạn. Vui lòng nhập lại Gmail.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        model.Email = pending.Email;
+        model.Purpose = "reset";
+        model.CooldownSecondsRemaining = RemainingCooldown(pending.LastSentAt);
+
+        if (!ModelState.IsValid)
+            return View("VerifyOtp", model);
+
+        if (pending.FailedAttempts >= OtpMaxAttempts)
+        {
+            ModelState.AddModelError(nameof(model.OtpCode), "Bạn đã nhập sai quá 5 lần. Vui lòng bấm gửi lại mã OTP mới.");
+            return View("VerifyOtp", model);
+        }
+
+        var nextAttempts = pending.FailedAttempts + 1;
+        var verify = await _authService.VerifyPasswordResetOtpAsync(
+            pending.Email,
+            model.OtpCode,
+            invalidateOnFailure: nextAttempts >= OtpMaxAttempts);
+
+        if (!verify.Succeeded || string.IsNullOrEmpty(verify.VerifiedResetToken))
+        {
+            SetSessionJson(PendingResetOtpKey, pending with { FailedAttempts = nextAttempts });
+            var errorMsg = nextAttempts >= OtpMaxAttempts
+                ? "Bạn đã nhập sai quá 5 lần. Vui lòng bấm gửi lại mã OTP mới."
+                : $"{verify.ErrorMessage ?? "Mã OTP không chính xác."} Bạn còn {OtpMaxAttempts - nextAttempts} lần thử.";
+            ModelState.AddModelError(nameof(model.OtpCode), errorMsg);
+            return View("VerifyOtp", model);
+        }
+
+        HttpContext.Session.Remove(PendingResetOtpKey);
+        SetSessionJson(PendingPasswordResetKey, new PendingPasswordResetState(pending.Email, verify.VerifiedResetToken));
+        TempData["SuccessMessage"] = "Xác minh OTP thành công. Hãy nhập mật khẩu mới của bạn.";
+        return RedirectToAction(nameof(ResetPassword));
+    }
+
+    // POST: /Auth/ResendResetOtp
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> ResendResetOtp()
+    {
+        var pending = GetSessionJson<PendingResetOtpState>(PendingResetOtpKey);
+        if (pending == null)
+        {
+            TempData["ErrorMessage"] = "Phiên đặt lại mật khẩu đã hết hạn. Vui lòng nhập lại Gmail.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        var remaining = RemainingCooldown(pending.LastSentAt);
+        if (remaining > 0)
+        {
+            TempData["ErrorMessage"] = $"Vui lòng chờ {remaining} giây trước khi gửi lại mã OTP.";
+            return RedirectToAction(nameof(VerifyResetOtp));
+        }
+
+        var issue = await _authService.CreatePasswordResetOtpAsync(pending.Email, OtpCooldownSeconds, OtpExpiryMinutes);
+        if (issue.CooldownRemainingSeconds > 0)
+        {
+            TempData["ErrorMessage"] = $"Vui lòng chờ {issue.CooldownRemainingSeconds} giây trước khi gửi lại mã OTP.";
+            return RedirectToAction(nameof(VerifyResetOtp));
+        }
+
+        if (issue.ShouldSendEmail && issue.OtpCode != null)
+        {
+            var (sent, sendError) = await _emailService.SendOtpEmailAsync(
+                pending.Email, issue.FullName, issue.OtpCode, "reset", OtpExpiryMinutes);
+            if (!sent)
+            {
+                if (issue.TokenId.HasValue)
+                    await _authService.InvalidateUserTokenAsync(issue.TokenId.Value);
+                TempData["ErrorMessage"] = sendError ?? "Không thể gửi lại mã OTP.";
+                return RedirectToAction(nameof(VerifyResetOtp));
+            }
+        }
+
+        SetSessionJson(PendingResetOtpKey, new PendingResetOtpState(pending.Email, DateTime.UtcNow, 0));
+        TempData["SuccessMessage"] = $"Nếu tài khoản {pending.Email} tồn tại và đang hoạt động, mã OTP mới đã được gửi tới Gmail.";
+        return RedirectToAction(nameof(VerifyResetOtp));
+    }
+
+    // GET: /Auth/ResetPassword
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<IActionResult> ResetPassword()
+    {
+        var state = GetSessionJson<PendingPasswordResetState>(PendingPasswordResetKey);
+        if (state == null || !await _authService.HasValidResetTokenAsync(state.Email, state.VerifiedResetToken))
+        {
+            HttpContext.Session.Remove(PendingPasswordResetKey);
+            TempData["ErrorMessage"] = "Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng thực hiện lại.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        var policy = await _settings.GetAsync();
+        return View(new ResetPasswordViewModel
+        {
+            Email = state.Email,
+            MinPasswordLength = policy.MinPasswordLength
+        });
+    }
+
+    // POST: /Auth/ResetPassword
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        var state = GetSessionJson<PendingPasswordResetState>(PendingPasswordResetKey);
+        if (state == null)
+        {
+            TempData["ErrorMessage"] = "Phiên đặt lại mật khẩu đã hết hạn. Vui lòng thực hiện lại.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        var policy = await _settings.GetAsync();
+        model.Email = state.Email;
+        model.MinPasswordLength = policy.MinPasswordLength;
+
+        if (!ModelState.IsValid)
+            return View(model);
+
+        if (model.NewPassword.Length < policy.MinPasswordLength)
+        {
+            ModelState.AddModelError(nameof(model.NewPassword), $"Mật khẩu mới phải có ít nhất {policy.MinPasswordLength} ký tự.");
+            return View(model);
+        }
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var (succeeded, error) = await _authService.ResetPasswordWithTokenAsync(
+            state.Email, state.VerifiedResetToken, model.NewPassword, ip);
+        HttpContext.Session.Remove(PendingPasswordResetKey);
+
+        if (!succeeded)
+        {
+            TempData["ErrorMessage"] = error ?? "Không thể đặt lại mật khẩu. Vui lòng thực hiện lại.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        TempData["SuccessMessage"] = "Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.";
+        return RedirectToAction(nameof(Login));
+    }
+
     // GET: /Auth/AccessDenied
     [AllowAnonymous]
     [HttpGet]
@@ -367,6 +771,23 @@ public class AuthController : Controller
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = persistent });
+    }
+
+    private T? GetSessionJson<T>(string key)
+    {
+        var json = HttpContext.Session.GetString(key);
+        if (string.IsNullOrWhiteSpace(json)) return default;
+        try { return JsonSerializer.Deserialize<T>(json); }
+        catch (JsonException) { return default; }
+    }
+
+    private void SetSessionJson<T>(string key, T value) =>
+        HttpContext.Session.SetString(key, JsonSerializer.Serialize(value));
+
+    private static int RemainingCooldown(DateTime lastSentUtc)
+    {
+        var elapsed = (int)(DateTime.UtcNow - lastSentUtc).TotalSeconds;
+        return elapsed >= 0 && elapsed < OtpCooldownSeconds ? OtpCooldownSeconds - elapsed : 0;
     }
 }
 
