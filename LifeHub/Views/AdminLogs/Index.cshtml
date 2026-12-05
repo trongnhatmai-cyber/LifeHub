@@ -142,7 +142,7 @@
                 <tbody>
                     @foreach (var r in Model.Rows)
                     {
-                        <tr class="is-@AppLogLabels.Key(r.Level)">
+                        <tr class="is-@AppLogLabels.Key(r.Level)" data-href="@Url.Action("Details", "AdminLogs", new { id = r.Id })">
                             <td class="ad-nowrap"><time datetime="@r.CreatedAt.ToString("s")">@r.CreatedAt.ToString("HH:mm:ss")<span class="ad-t-sub">@r.CreatedAt.ToString("dd/MM/yyyy")</span></time></td>
                             <td><span class="ad-pill ad-pill-@AppLogLabels.Tone(r.Level)">@AppLogLabels.Label(r.Level)</span></td>
                             <td><span class="ad-t-title" style="font-weight:600">@r.Module</span><span class="ad-t-sub" title="@r.Source">@r.Source</span></td>

@@ -62,7 +62,7 @@ public sealed class WalletService
     {
         input.Name = input.Name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(input.Name) || !AllowedKind(input.Kind) ||
-            input.OpeningBalance < 0)
+            (input.OpeningBalance ?? 0m) < 0)
             return false;
 
         _context.Wallets.Add(new Wallet
@@ -72,7 +72,7 @@ public sealed class WalletService
             WalletType = input.Kind,
             Currency = "VND",
             Color = ValidColor(input.Color) ? input.Color : "#e11d48",
-            InitialBalance = input.OpeningBalance,
+            InitialBalance = input.OpeningBalance ?? 0m,
             IsActive = true,
             CreatedAt = DateTime.Now
         });

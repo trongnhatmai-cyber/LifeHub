@@ -50,4 +50,13 @@
             if (!window.confirm(form.getAttribute('data-confirm'))) e.preventDefault();
         });
     });
+
+    /* Bảng danh sách admin: nhấp vào dòng để mở trang chi tiết */
+    document.addEventListener('click', function (e) {
+        var row = e.target && e.target.closest ? e.target.closest('tr[data-href]') : null;
+        if (!row) return;
+        if (e.target.closest('a, button, form, input, select, textarea, label')) return;
+        var href = row.getAttribute('data-href');
+        if (href) window.location.href = href;
+    });
 })();

@@ -64,6 +64,7 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
         public string SizeLabel { get; set; } = "—";
         public DateTime UploadedAt { get; set; }
         public string? LinkedTo { get; set; }                // VD "Môn học: Lập trình Web"
+        public string ModuleKey { get; set; } = "general";   // study | project | task | general
         public bool IsShared { get; set; }
         public bool CanDelete { get; set; } = true;
         public string? SharedByName { get; set; }
@@ -136,13 +137,15 @@ namespace LifeHub.Models.ViewModels.KnowledgeManagement
     {
         public string? Q { get; set; }
         public string Kind { get; set; } = "all";
+        public string Module { get; set; } = "all";
         public List<KnowledgeDocCard> Items { get; set; } = new();
         public List<KnowledgeDocCard> SharedItems { get; set; } = new();
         public int TotalCount { get; set; }
         public Dictionary<string, int> KindCounts { get; set; } = new();
+        public Dictionary<string, int> ModuleCounts { get; set; } = new();
         public string StorageUsedText { get; set; } = "0 MB";
         public bool GoogleDriveConnected { get; set; }
-        public bool HasFilter => !string.IsNullOrWhiteSpace(Q) || Kind != "all";
+        public bool HasFilter => !string.IsNullOrWhiteSpace(Q) || Kind != "all" || Module != "all";
     }
 
     // Dữ liệu cho partial _KnowledgeHeader (tiêu đề + menu con + thông báo + nút hành động)

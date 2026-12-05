@@ -39,7 +39,7 @@ namespace LifeHub.Models.ViewModels.TimeManagement
 
 
         /// <summary>
-        /// Chuỗi thuộc tính data-* để gắn lên nút mở modal (chi tiết / sửa / nhân bản / xóa). Mọi giá trị đã được HTML-encode.
+        /// Chuỗi thuộc tính data-* để gắn lên dòng/nút mở modal (chi tiết / sửa / xóa). Mọi giá trị đã được HTML-encode.
         /// time.js đọc các data-* này để điền modal; View in bằng @Html.Raw(e.Attrs(...)).
         /// </summary>
         public string Attrs(string modalId, string mode, string title = "")
@@ -47,7 +47,7 @@ namespace LifeHub.Models.ViewModels.TimeManagement
             static string A(string key, string? value) => $" data-{key}=\"{System.Net.WebUtility.HtmlEncode(value ?? "")}\"";
             return A("open", modalId) + A("mode", mode) + A("title", title) + A("id", Id.ToString())
                  + A("evtitle", Title) + A("sourcelabel", SourceLabel) + A("origin", OriginLabel) + A("originurl", OriginUrl)
-                 + A("editable", Editable ? "true" : "false") + A("datelabel", DateLabel) + A("timerange", TimeRange)
+                 + A("editable", Editable ? "true" : "false") + A("status", Status) + A("datelabel", DateLabel) + A("timerange", TimeRange)
                  + A("location", Location) + A("description", Description) + A("reminder", Reminder)
                  + A("recurrencelabel", Recurrence) + A("recurrence", RecurrenceKey) + A("statuslabel", StatusLabel)
                  + A("eventtype", TypeLabel) + A("color", Color)
@@ -156,9 +156,38 @@ namespace LifeHub.Models.ViewModels.TimeManagement
         public int Minutes { get; set; }
         public int Percent { get; set; }
     }
+    public class PomodoroOptionItem
+    {
+        public int Id { get; set; }
+        public string Label { get; set; } = "";
+    }
+
+    public class PomodoroGoalRow
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = "";
+        public int? TaskId { get; set; }
+        public string TaskName { get; set; } = "";
+        public int? GoalId { get; set; }
+        public string GoalName { get; set; } = "";
+        public int? CourseId { get; set; }
+        public string CourseName { get; set; } = "";
+        public int TargetMinutes { get; set; }
+        public int TargetSessions { get; set; }
+        public int CompletedSessions { get; set; }
+        public string Notes { get; set; } = "";
+        public bool IsCompleted { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public int ProgressPercent => TargetSessions <= 0 ? 0 : Math.Min(100, (int)Math.Round(CompletedSessions * 100.0 / TargetSessions));
+    }
+
     public class TimePomodoroViewModel
     {
         public List<PomodoroTarget> Targets { get; set; } = new();
+        public List<PomodoroGoalRow> PomodoroGoals { get; set; } = new();
+        public List<PomodoroOptionItem> TaskOptions { get; set; } = new();
+        public List<PomodoroOptionItem> GoalOptions { get; set; } = new();
+        public List<PomodoroOptionItem> CourseOptions { get; set; } = new();
         public List<PomodoroSessionHistory> History { get; set; } = new();
         public List<PomodoroDayStat> DailyStats { get; set; } = new();
         public List<PomodoroTargetStat> TopTargets { get; set; } = new();

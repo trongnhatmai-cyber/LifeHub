@@ -199,7 +199,21 @@
                             {
                                 var rowClass = "ms-row" + (ms.IsCompleted ? " is-done" : "") + (ms.IsOverdue ? " is-overdue" : "");
                                 var toggleLabel = ms.IsCompleted ? "Mở lại cột mốc" : "Đánh dấu hoàn thành";
-                                <div class="@rowClass">
+                                <div class="@rowClass is-clickable"
+                                     tabindex="0"
+                                     role="button"
+                                     data-ms-detail-open
+                                     data-id="@ms.Id"
+                                     data-projectid="@d.Id"
+                                     data-projectname="@d.Name"
+                                     data-projecturl="@Url.Action("Details", "Project", new { id = d.Id })"
+                                     data-title="@ms.Title"
+                                     data-duedate="@ms.DueDate.ToString("yyyy-MM-dd")"
+                                     data-duelabel="@ms.DueDate.ToString("dd/MM/yyyy")"
+                                     data-duetext="@ms.DueText"
+                                     data-completed="@(ms.IsCompleted ? "true" : "false")"
+                                     data-cantoggle="@(ms.CanToggle ? "true" : "false")"
+                                     data-returnto="details">
                                     <div class="ms-main">
                                         @if (ms.CanToggle)
                                         {
@@ -449,7 +463,20 @@
                     var pastDue = ms.DueDate.Date < DateTime.Today ? "true" : "false";
                     var toggleLabel = ms.IsCompleted ? "Mở lại cột mốc" : "Đánh dấu hoàn thành";
 
-                    <li class="@nodeClass" data-ms-item data-past-due="@pastDue" data-open-text="@ms.OpenDueText">
+                    <li class="@nodeClass is-clickable" tabindex="0" role="button"
+                        data-ms-item data-past-due="@pastDue" data-open-text="@ms.OpenDueText"
+                        data-ms-detail-open
+                        data-id="@ms.Id"
+                        data-projectid="@d.Id"
+                        data-projectname="@d.Name"
+                        data-projecturl="@Url.Action("Details", "Project", new { id = d.Id })"
+                        data-title="@ms.Title"
+                        data-duedate="@ms.DueDate.ToString("yyyy-MM-dd")"
+                        data-duelabel="@ms.DueDate.ToString("dd/MM/yyyy")"
+                        data-duetext="@ms.DueText"
+                        data-completed="@(ms.IsCompleted ? "true" : "false")"
+                        data-cantoggle="@(ms.CanToggle ? "true" : "false")"
+                        data-returnto="details">
                         @if (ms.CanToggle)
                         {
                                 <form method="post" asp-action="ToggleMilestone">
@@ -784,12 +811,12 @@
     {
         <partial name="_ProjectModal" />
         <partial name="_InviteMemberModal" model="Model" />
-        @await Html.PartialAsync("_MilestoneModal", new ViewDataDictionary(ViewData)
-        {
-            ["MilestoneProjectId"] = d.Id,
-            ["MilestoneReturnTo"] = "details"
-        })
     }
+    @await Html.PartialAsync("_MilestoneModal", new ViewDataDictionary(ViewData)
+    {
+        ["MilestoneProjectId"] = d.Id,
+        ["MilestoneReturnTo"] = "details"
+    })
 </div>
 
 @section Scripts {

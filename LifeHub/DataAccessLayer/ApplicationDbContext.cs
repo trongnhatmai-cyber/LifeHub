@@ -59,6 +59,7 @@ public class ApplicationDbContext :DbContext
     // 6. Time Management
     public DbSet<Event> Events => Set<Event>();
     public DbSet<PomodoroSession> PomodoroSessions => Set<PomodoroSession>();
+    public DbSet<PomodoroGoal> PomodoroGoals => Set<PomodoroGoal>();
 
     // 7. Goal Management
     public DbSet<Goal> Goals => Set<Goal>();
@@ -91,6 +92,7 @@ public class ApplicationDbContext :DbContext
     public DbSet<ProductivityScore> ProductivityScores => Set<ProductivityScore>();
     public DbSet<Achievement> Achievements => Set<Achievement>();
     public DbSet<UserAchievement> UserAchievements => Set<UserAchievement>();
+    public DbSet<DailyCheckin> DailyCheckins => Set<DailyCheckin>();
 
     // 12. AI Management
     public DbSet<AiConversation> AiConversations => Set<AiConversation>();
@@ -867,6 +869,7 @@ public class ApplicationDbContext :DbContext
         // 5. Time Management
         modelBuilder.Entity<Event>().ToTable("events");
         modelBuilder.Entity<PomodoroSession>().ToTable("pomodoro_sessions");
+        modelBuilder.Entity<PomodoroGoal>().ToTable("pomodoro_goals");
 
         // 6. Goal Management
         modelBuilder.Entity<Goal>().ToTable("goals");
@@ -910,6 +913,15 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<ProductivityScore>().ToTable("productivity_scores");
         modelBuilder.Entity<Achievement>().ToTable("achievements");
         modelBuilder.Entity<UserAchievement>().ToTable("user_achievements");
+        modelBuilder.Entity<DailyCheckin>(entity =>
+        {
+            entity.ToTable("user_checkins");
+            entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.CheckDate).HasColumnName("check_date");
+            entity.Property(x => x.PointsEarned).HasColumnName("points_earned");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(x => new { x.UserId, x.CheckDate }).IsUnique();
+        });
 
         // 11. AI Management
         modelBuilder.Entity<AiConversation>().ToTable("ai_conversations");
@@ -1307,8 +1319,8 @@ public class ApplicationDbContext :DbContext
             entity.Property(x => x.Title).HasMaxLength(200);
 
             entity.Property(x => x.EventType)
-                .HasMaxLength(30)
-                .IsUnicode(false);
+                .HasMaxLength(50)
+                .IsUnicode(true);
 
             entity.Property(x => x.Location).HasMaxLength(150);
 
@@ -1334,6 +1346,26 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<PomodoroSession>(entity =>
         {
             entity.Property(x => x.IsCompleted).HasDefaultValue(false);
+        });
+
+        modelBuilder.Entity<PomodoroGoal>(entity =>
+        {
+            entity.ToTable("pomodoro_goals");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.Title).HasColumnName("title").HasMaxLength(150);
+            entity.Property(x => x.TaskId).HasColumnName("task_id");
+            entity.Property(x => x.GoalId).HasColumnName("goal_id");
+            entity.Property(x => x.CourseId).HasColumnName("course_id");
+            entity.Property(x => x.TargetMinutes).HasColumnName("target_minutes").HasDefaultValue(25);
+            entity.Property(x => x.TargetSessions).HasColumnName("target_sessions").HasDefaultValue(4);
+            entity.Property(x => x.CompletedSessions).HasColumnName("completed_sessions").HasDefaultValue(0);
+            entity.Property(x => x.Notes).HasColumnName("notes").HasMaxLength(500);
+            entity.Property(x => x.IsCompleted).HasColumnName("is_completed").HasDefaultValue(false);
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("GETDATE()");
+            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.UserId, x.IsCompleted });
         });
         // ==========================================
         // 30. GOAL MANAGEMENT CONFIGURATION
@@ -1409,6 +1441,7 @@ public class ApplicationDbContext :DbContext
             entity.Property(x => x.IsCompleted).HasDefaultValue(true);
             entity.Property(x => x.CountValue).HasDefaultValue(1);
             entity.Property(x => x.Note).HasMaxLength(200);
+            entity.Property(x => x.CheckedAt).HasColumnName("checked_at");
         });
         // ==========================================
         // 32. FINANCE MANAGEMENT CONFIGURATION

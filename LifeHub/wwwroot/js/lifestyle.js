@@ -152,11 +152,18 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("click", e => {
         const opener = e.target.closest("[data-open]");
         if (opener) {
+            if (opener.tagName === "TR" || opener.classList.contains("is-clickable-card")) {
+                const inner = e.target.closest("a, button, form, input, select");
+                if (inner && inner !== opener && !inner.hasAttribute("data-open")) return;
+            }
             const mode = opener.dataset.mode || (opener.dataset.open === "applyModal" ? "apply" : "create");
             const { modal, section } = resolveTarget(opener.dataset.open, mode);
             if (modal) {
                 if (section === "detail") fillDetail(modal, opener);
                 else prepareForm(modal, opener, section, mode);
+                if (modal.id === "planModal" && section === "form" && typeof modal.__syncPlanRows === "function") {
+                    modal.__syncPlanRows(opener, mode);
+                }
                 openModal(modal);
             }
             return;
@@ -309,6 +316,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const first = row.querySelector('input:not([type="hidden"])');
                 if (first) first.focus();
             }
+            if (window.LifeHub && typeof window.LifeHub.markRequiredLabels === "function" && row) {
+                window.LifeHub.markRequiredLabels(row);
+            }
         }
         function resetRows(items) {
             if (!list) return;
@@ -320,24 +330,20 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        planModal.addEventListener("click", e => {
-            if (e.target.closest("[data-add-row]")) { addRow(); return; }
-            const rm = e.target.closest("[data-remove-row]");
-            if (rm && list && list.children.length > 1) { rm.closest("[data-row]").remove(); renumber(); }
-        });
-        document.addEventListener("click", e => {
-            const opener = e.target.closest("[data-open]");
-            if (!opener || opener.dataset.open !== "planModal") return;
-            if (opener.dataset.mode === "apply" || opener.dataset.mode === "delete") return;
-            if (opener.dataset.mode === "edit" && opener.dataset.activities) {
+        planModal.__syncPlanRows = (opener, mode) => {
+            if (mode === "edit" && opener && opener.dataset.activities) {
                 try {
-                    const parsed = JSON.parse(opener.dataset.activities);
-                    resetRows(parsed);
+                    resetRows(JSON.parse(opener.dataset.activities));
                     return;
                 } catch { /* fallback to default row */ }
             }
             resetRows();
-        });
+        };
+
+        planModal.addEventListener("click", e => {
+            if (e.target.closest("[data-add-row]")) { addRow(); return; }
+            const rm = e.target.closest("[data-remove-row]");
+            if (rm && list && list.children.length > 1) { rm.closest("[data-row]").remove(); renumber(); }
         });
     }
 

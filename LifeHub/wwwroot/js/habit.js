@@ -271,4 +271,87 @@ document.addEventListener("DOMContentLoaded", () => {
             try { localStorage.setItem(key, btn.dataset.view); } catch { /* bỏ qua */ }
         });
     });
+
+    // 6. HEATMAP THEO THÁNG (chuyển tháng trước / tháng này & nhấp ô ngày xem chi tiết)
+    document.querySelectorAll("[data-heat-month]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const targetKey = btn.dataset.heatMonth;
+            document.querySelectorAll("[data-heat-month]").forEach(b => {
+                const on = b.dataset.heatMonth === targetKey;
+                b.classList.toggle("active", on);
+                b.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+            document.querySelectorAll("[data-month-panel]").forEach(p => {
+                p.hidden = p.dataset.monthPanel !== targetKey;
+            });
+        });
+    });
+
+    const dayModal = document.getElementById("habitDayModal");
+    if (dayModal) {
+        const dateEl = document.getElementById("hdDateLabel");
+        const sumEl = document.getElementById("hdSummary");
+        const listEl = document.getElementById("hdEntriesList");
+        const trackLink = document.getElementById("hdTrackingLink");
+        const baseTrackHref = trackLink ? (trackLink.getAttribute("href") || "/Habit/HabitTracking") : "/Habit/HabitTracking";
+
+        document.addEventListener("click", e => {
+            const cell = e.target.closest("[data-heat-detail]");
+            if (!cell || cell.disabled) return;
+            if (dateEl) dateEl.textContent = cell.dataset.dateLabel || "—";
+            if (sumEl) sumEl.textContent = cell.dataset.summary || "—";
+            if (trackLink && cell.dataset.dateIso) {
+                trackLink.href = baseTrackHref.split("?")[0] + "?date=" + encodeURIComponent(cell.dataset.dateIso);
+            }
+            if (listEl) {
+                listEl.innerHTML = "";
+                let entries = [];
+                try { entries = JSON.parse(cell.dataset.entries || "[]"); } catch { entries = []; }
+                if (!entries.length) {
+                    const empty = document.createElement("div");
+                    empty.className = "habit-empty";
+                    empty.textContent = "Không có thói quen nào được check-in trong ngày này.";
+                    listEl.appendChild(empty);
+                } else {
+                    entries.forEach(item => {
+                        const row = document.createElement("div");
+                        row.className = "habit-row";
+                        row.style.setProperty("--habit-color", item.Color || "#4f46e5");
+                        const info = document.createElement("div");
+                        info.className = "habit-row-info";
+                        const title = document.createElement("span");
+                        title.className = "habit-row-title";
+                        const dot = document.createElement("i");
+                        dot.className = "habit-dot";
+                        title.appendChild(dot);
+                        title.appendChild(document.createTextNode(item.Title || ""));
+                        const meta = document.createElement("div");
+                        meta.className = "habit-meta";
+                        meta.textContent = item.TimeText ? ("Check-in lúc " + item.TimeText) : "Đã check-in";
+                        info.appendChild(title);
+                        info.appendChild(meta);
+                        const badge = document.createElement("span");
+                        badge.className = "status st-graded";
+                        badge.textContent = (item.Count || 1) + " lần";
+                        row.appendChild(info);
+                        row.appendChild(badge);
+                        listEl.appendChild(row);
+                    });
+                }
+            }
+            openModal(dayModal);
+        });
+    }
+
+    // 7. XEM THÊM / THU GỌN NGÀY CHƯA CHECK-IN (6 mục gần nhất -> mở rộng 30 ngày)
+    const toggleMissedBtn = document.getElementById("toggleMissedBtn");
+    if (toggleMissedBtn) {
+        let expanded = false;
+        const extraCount = toggleMissedBtn.dataset.extraCount || "";
+        toggleMissedBtn.addEventListener("click", () => {
+            expanded = !expanded;
+            document.querySelectorAll(".habit-missed-extra").forEach(el => { el.hidden = !expanded; });
+            toggleMissedBtn.textContent = expanded ? "Thu gọn" : `Xem thêm (${extraCount})`;
+        });
+    }
 });

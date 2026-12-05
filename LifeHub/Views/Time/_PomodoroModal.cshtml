@@ -1,6 +1,8 @@
+@model LifeHub.Models.ViewModels.TimeManagement.TimePomodoroViewModel
 @* =====================================================================
-   MODAL CHI TIẾT PHIÊN POMODORO (Time/Pomodoro.cshtml)
-   Phiên Pomodoro do hệ thống tự ghi nhận khi hoàn tất bộ đếm nên chỉ xem chi tiết.
+   MODAL POMODORO (Time/Pomodoro.cshtml)
+   1. #pomoDetailModal: xem chi tiết phiên tập trung trong lịch sử.
+   2. #pomoGoalModal: xem chi tiết / tạo / sửa / xóa mục tiêu Pomodoro.
    ===================================================================== *@
 <div class="time-modal" id="pomoDetailModal" role="dialog" aria-modal="true" aria-labelledby="pomoDetailTitle" hidden>
     <div class="time-modal-backdrop" data-close></div>
@@ -34,6 +36,111 @@
             <footer class="time-modal-foot">
                 <button type="button" class="time-btn primary" data-close>Đóng</button>
             </footer>
+        </section>
+    </div>
+</div>
+
+<div class="time-modal" id="pomoGoalModal" role="dialog" aria-modal="true" aria-labelledby="pomoGoalModalTitle" hidden>
+    <div class="time-modal-backdrop" data-close></div>
+
+    <div class="time-modal-box">
+        <header class="time-modal-head">
+            <div>
+                <span class="time-label">DANH SÁCH POMODORO</span>
+                <h2 id="pomoGoalModalTitle" data-modal-title>Chi tiết Pomodoro</h2>
+            </div>
+            <button type="button" class="time-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        @* ── 1. XEM CHI TIẾT ── *@
+        <section data-time-section="detail">
+            <div class="detail-banner"><strong data-text="goaltitle">—</strong></div>
+            <div class="time-detail-information">
+                <div class="time-detail-field"><span>Tiến độ &amp; thời lượng</span><strong data-text="sessionlabel">—</strong></div>
+                <div class="time-detail-field"><span>Trạng thái</span><strong data-text="statuslabel">—</strong></div>
+                <div class="time-detail-field"><span>Công việc liên kết</span><strong data-text="taskname">—</strong></div>
+                <div class="time-detail-field"><span>Mục tiêu liên kết</span><strong data-text="goalname">—</strong></div>
+                <div class="time-detail-field full"><span>Môn học liên kết</span><strong data-text="coursename">—</strong></div>
+                <div class="time-detail-field full"><span>Ghi chú</span><strong data-text="notes">—</strong></div>
+            </div>
+
+            <footer class="time-modal-foot">
+                <button type="button" class="time-btn danger-outline" data-delete-detail>Xóa</button>
+                <form asp-controller="Time" asp-action="TogglePomodoroGoal" method="post" class="inline-form">
+                    <input type="hidden" name="id" value="" data-time-id-input />
+                    <button type="submit" class="time-btn" data-pomo-toggle-btn>Hoàn thành</button>
+                </form>
+                <button type="button" class="time-btn" data-pomo-start-from-modal>Tập trung ngay</button>
+                <button type="button" class="time-btn" data-close>Đóng</button>
+                <button type="button" class="time-btn primary" data-edit-detail>Chỉnh sửa</button>
+            </footer>
+        </section>
+
+        @* ── 2. TẠO MỚI / CHỈNH SỬA ── *@
+        <section data-time-section="form" hidden>
+            <form id="pomoGoalForm" asp-controller="Time" asp-action="SavePomodoroGoal" method="post" novalidate>
+                <input type="hidden" name="Id" value="" disabled />
+                <div class="time-form-grid">
+                    <div class="field full">
+                        <label for="pgTitle">Tên Pomodoro <span class="required">*</span></label>
+                        <input id="pgTitle" name="Title" type="text" maxlength="160" required placeholder="VD: Ôn tập chương 3, Hoàn thiện UI..." />
+                    </div>
+                    <div class="field">
+                        <label for="pgMinutes">Thời lượng / phiên (phút) <span class="required">*</span></label>
+                        <input id="pgMinutes" name="TargetMinutes" type="number" min="1" max="180" value="25" required />
+                    </div>
+                    <div class="field">
+                        <label for="pgSessions">Số phiên mục tiêu <span class="required">*</span></label>
+                        <input id="pgSessions" name="TargetSessions" type="number" min="1" max="50" value="4" required />
+                    </div>
+                    <div class="field">
+                        <label for="pgTask">Công việc liên kết (tùy chọn)</label>
+                        <select id="pgTask" name="TaskId">
+                            <option value="">-- Không gắn công việc --</option>
+                            @foreach (var t in Model.TaskOptions) { <option value="@t.Id">@t.Label</option> }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="pgGoal">Mục tiêu liên kết (tùy chọn)</label>
+                        <select id="pgGoal" name="GoalId">
+                            <option value="">-- Không gắn mục tiêu --</option>
+                            @foreach (var g in Model.GoalOptions) { <option value="@g.Id">@g.Label</option> }
+                        </select>
+                    </div>
+                    <div class="field full">
+                        <label for="pgCourse">Môn học liên kết (tùy chọn)</label>
+                        <select id="pgCourse" name="CourseId">
+                            <option value="">-- Không gắn môn học --</option>
+                            @foreach (var c in Model.CourseOptions) { <option value="@c.Id">@c.Label</option> }
+                        </select>
+                    </div>
+                    <div class="field full">
+                        <label for="pgNotes">Ghi chú</label>
+                        <textarea id="pgNotes" name="Notes" rows="3" placeholder="Các ý cần tập trung hoặc tiêu chí xong việc..."></textarea>
+                    </div>
+                </div>
+                <p class="form-error" hidden></p>
+                <footer class="time-modal-foot">
+                    <button type="button" class="time-btn" data-close>Hủy</button>
+                    <button type="submit" class="time-btn primary">Lưu Pomodoro</button>
+                </footer>
+            </form>
+        </section>
+
+        @* ── 3. XÁC NHẬN XÓA ── *@
+        <section data-time-section="delete" hidden>
+            <div class="time-delete-content">
+                <div class="time-delete-icon" aria-hidden="true">!</div>
+                <h3 data-text="goaltitle">Mục tiêu Pomodoro</h3>
+                <p>Bạn có chắc muốn xóa Pomodoro này khỏi danh sách không?</p>
+            </div>
+            <form id="pomoGoalDeleteForm" asp-controller="Time" asp-action="DeletePomodoroGoal" method="post">
+                <input type="hidden" name="Id" value="" />
+                <footer class="time-modal-foot">
+                    <button type="button" class="time-btn" data-back-detail>Quay lại</button>
+                    <button type="submit" class="time-btn danger">Xác nhận xóa</button>
+                </footer>
+            </form>
         </section>
     </div>
 </div>

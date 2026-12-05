@@ -166,7 +166,7 @@
                 </div>
             </div>
 
-            <form id="taskForm" asp-action="SaveTask" method="post">
+            <form id="taskForm" asp-action="SaveTask" method="post" novalidate>
 
                 <input type="hidden"
                        asp-for="Id"
@@ -244,12 +244,11 @@
                                placeholder="Ví dụ: 60" />
                     </div>
 
-                    <!-- PERSONAL FIELDS -->
-                    <div class="field full"
-                         data-personal-fields>
+                    <!-- DANH MỤC (Dùng chung cho cả công việc cá nhân và dự án) -->
+                    <div class="field full">
 
                         <label asp-for="CategoryId">
-                            Danh mục cá nhân
+                            Danh mục
                         </label>
 
                         <select asp-for="CategoryId"
@@ -270,7 +269,7 @@
                          data-project-fields
                          hidden>
 
-                        <label asp-for="ProjectId">Dự án</label>
+                        <label asp-for="ProjectId">Dự án <span class="required">*</span></label>
 
                         <select asp-for="ProjectId"
                                 data-task-field="project">

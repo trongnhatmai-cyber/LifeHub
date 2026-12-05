@@ -57,10 +57,15 @@ namespace LifeHub.Controllers
 
         private readonly ApplicationDbContext _context;
         private readonly LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService _systemSettings;
-        public SettingsController(ApplicationDbContext context, LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService systemSettings)
+        private readonly LifeHub.BusinessLogicLayer.SystemManagement.AchievementService _achievements;
+        public SettingsController(
+            ApplicationDbContext context,
+            LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService systemSettings,
+            LifeHub.BusinessLogicLayer.SystemManagement.AchievementService achievements)
         {
             _context = context;
             _systemSettings = systemSettings;
+            _achievements = achievements;
         }
 
         // ---------------------------------------------------------------- helpers
@@ -444,22 +449,19 @@ namespace LifeHub.Controllers
             return View(new SystemLogPageViewModel { IsAdminView = false, Logs = logs });
         }
 
-        // ---------------------------------------------------------------- 8. Thành tựu của tôi (mục trong menu Avatar)
+        // ---------------------------------------------------------------- 8. Thành tựu & Điểm danh (mục trong menu Avatar)
         [HttpGet]
         public async Task<IActionResult> Achievements()
         {
             Page("Thành tựu của tôi");
-            var userId = User.GetUserId();
-            var earned = await _context.UserAchievements.AsNoTracking()
-                .Where(u => u.UserId == userId).ToDictionaryAsync(u => u.AchievementId, u => u.EarnedAt);
-            var items = (await _context.Achievements.AsNoTracking().OrderBy(a => a.PointsReward).ToListAsync())
-                .Select(a => new AchievementItem
-                {
-                    Id = a.Id, BadgeCode = a.BadgeCode, Title = a.Title, Description = a.Description ?? string.Empty,
-                    Icon = string.IsNullOrWhiteSpace(a.BadgeIcon) ? "★" : a.BadgeIcon!, PointsReward = a.PointsReward,
-                    EarnedAt = earned.TryGetValue(a.Id, out var at) ? at : null
-                }).ToList();
-            return View(new AchievementPageViewModel { Items = items });
+            return View(await _achievements.BuildPageViewModelAsync(User.GetUserId()));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DailyCheckin()
+        {
+            var (ok, _, _, message) = await _achievements.DailyCheckinAsync(User.GetUserId());
+            return ok ? Back(nameof(Achievements), ok: message) : Back(nameof(Achievements), error: message);
         }
 
         // ---------------------------------------------------------------- 9. Trợ giúp & hỗ trợ

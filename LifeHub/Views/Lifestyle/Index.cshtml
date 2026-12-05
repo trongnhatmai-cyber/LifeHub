@@ -72,15 +72,21 @@
                 <ul class="step-list">
                     @foreach (var a in plan.Activities)
                     {
+                        var isDone = a.State == "done";
                         <li class="step-row is-@a.State">
+                            <form asp-controller="Lifestyle" asp-action="TogglePlanActivity" method="post" class="inline-form step-circle-form">
+                                <input type="hidden" name="planActivityId" value="@a.Id" />
+                                <input type="hidden" name="date" value="@Model.DateKey" />
+                                <button type="submit"
+                                        class="step-circle @(isDone ? "is-done" : "")"
+                                        title="@(isDone ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu đã xong")"
+                                        aria-label="@(isDone ? "Bỏ đánh dấu hoàn thành " + a.Name : "Đánh dấu hoàn thành " + a.Name)">
+                                    <span aria-hidden="true">@(isDone ? "✓" : "")</span>
+                                </button>
+                            </form>
                             <time class="step-time">@a.TimeLabel</time>
                             <span class="step-name">@a.Name</span>
                             <span class="status @a.StateClass">@a.StateLabel</span>
-                            <form asp-controller="Lifestyle" asp-action="TogglePlanActivity" method="post" class="inline-form">
-                                <input type="hidden" name="planActivityId" value="@a.Id" />
-                                <input type="hidden" name="date" value="@Model.DateKey" />
-                                <button type="submit" class="row-btn">@(a.State == "done" ? "Hoàn tác" : "✓ Xong")</button>
-                            </form>
                         </li>
                     }
                 </ul>
@@ -207,10 +213,15 @@
                  role="button"
                  tabindex="0"
                  aria-label="Xem chi tiết hoạt động @a.Name"
-                 data-open="activityModal" data-mode="detail" data-editable="false"
-                 data-name="@a.Name" data-categorylabel="@a.CategoryLabel"
-                 data-datelabel="@a.DateLabel" data-durationlabel="@a.DurationLabel"
-                 data-notes="Xem chi tiết hoặc chỉnh sửa tại trang Hoạt động.">
+                 data-open="activityModal" data-mode="detail" data-editable="true"
+                 data-id="@a.Id" data-name="@a.Name" data-category="@a.CategoryKey"
+                 data-categorylabel="@a.CategoryLabel"
+                 data-activitydate="@a.DateKey" data-datelabel="@a.DateLabel"
+                 data-starttime="@(a.StartTime?.ToString("HH:mm"))"
+                 data-location="@a.Location"
+                 data-planactivityid="@a.PlanActivityId"
+                 data-durationmin="@a.Minutes" data-durationlabel="@a.DurationLabel"
+                 data-notes="@(string.IsNullOrWhiteSpace(a.Notes) ? "Không có ghi chú" : a.Notes)">
                 <div class="life-row-info"><span class="life-row-title">@a.Name</span><div class="life-meta">@a.DateLabel · @a.CategoryLabel</div></div>
                 <span class="life-tag">@a.DurationLabel</span>
             </div>

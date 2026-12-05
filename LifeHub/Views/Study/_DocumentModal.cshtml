@@ -15,9 +15,10 @@
             <button type="button" class="study-modal-close" data-close aria-label="Đóng">&times;</button>
         </header>
 
-        @* Chế độ Form: Thêm mới tài liệu gắn với môn học *@
+        @* Chế độ Form: Thêm mới / Chỉnh sửa tài liệu gắn với môn học *@
         <section data-study-section="form">
             <form asp-controller="Study" asp-action="CreateDocument" method="post" enctype="multipart/form-data" novalidate>
+                <input type="hidden" name="Id" disabled />
                 <div class="study-form-grid">
                     <div class="field full">
                         <label for="dTitle">Tên tài liệu <span class="required">*</span></label>
@@ -57,7 +58,7 @@
                     <div class="field full">
                         <label for="dUrl">Hoặc đường dẫn trực tuyến</label>
                         <input id="dUrl" name="Url" maxlength="500" placeholder="https://..." />
-                        <small>Cần ít nhất một trong ba: tệp, nội dung hoặc đường dẫn.</small>
+                        <small data-doc-source-hint>Khi thêm mới cần ít nhất một trong ba: tệp, nội dung hoặc đường dẫn. Khi sửa, bỏ trống để giữ nguồn hiện tại.</small>
                     </div>
                     <div class="field full">
                         <label for="dNote">Ghi chú ngắn</label>
@@ -69,7 +70,7 @@
 
                 <footer class="study-modal-foot">
                     <button type="button" class="study-btn" data-close>Hủy</button>
-                    <button type="submit" class="study-btn primary">Thêm tài liệu</button>
+                    <button type="submit" class="study-btn primary" data-create-label="Thêm tài liệu" data-edit-label="Lưu thay đổi">Thêm tài liệu</button>
                 </footer>
             </form>
         </section>

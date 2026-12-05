@@ -6,15 +6,57 @@
 
 <header class="settings-head">
     <div>
-        <h1>Thành tựu của tôi</h1>
-        <p>Các huy hiệu bạn đã đạt được trong LifeHub.</p>
+        <h1>Thành tựu &amp; Điểm danh</h1>
+        <p>Hoàn thành mục tiêu và điểm danh mỗi ngày để tích lũy điểm nâng cấp danh hiệu LifeHub.</p>
     </div>
 </header>
 
 <div class="settings-stats">
     <div class="settings-stat"><strong>@Model.EarnedCount/@Model.TotalCount</strong><span>Huy hiệu đã đạt</span></div>
-    <div class="settings-stat"><strong>@Model.TotalPoints</strong><span>Tổng điểm</span></div>
+    <div class="settings-stat"><strong>@Model.TotalPoints</strong><span>Tổng điểm (@Model.AchievementPoints huy hiệu + @Model.CheckinPoints điểm danh)</span></div>
 </div>
+
+<section class="settings-rank-checkin">
+    <article class="settings-card ach-rank-card">
+        <div class="ach-rank-head">
+            <div>
+                <span class="status st-info">CẤP BẬC LV.@Model.RankLevel</span>
+                <h2>@Model.RankTitle</h2>
+            </div>
+            <strong class="ach-rank-pts">@Model.TotalPoints điểm</strong>
+        </div>
+        <p class="ach-rank-desc">@Model.RankBenefit</p>
+        <div class="ach-progress-track" role="progressbar" aria-valuenow="@Model.RankProgressPercent" aria-valuemin="0" aria-valuemax="100">
+            <i style="width:@(Model.RankProgressPercent)%"></i>
+        </div>
+        <small class="ach-rank-meta">
+            @if (Model.NextRankPoints.HasValue)
+            {
+                <span>Còn <strong>@(Model.NextRankPoints.Value - Model.TotalPoints) điểm</strong> để lên cấp <strong>@Model.NextRankTitle</strong> (@Model.NextRankPoints.Value điểm)</span>
+            }
+            else
+            {
+                <span>Bạn đã đạt cấp bậc danh hiệu cao nhất trong hệ thống!</span>
+            }
+        </small>
+    </article>
+
+    <article class="settings-card ach-checkin-card">
+        <div class="ach-rank-head">
+            <div>
+                <span class="status @(Model.CheckedInToday ? "st-success" : "st-warn")">@(Model.CheckedInToday ? "ĐÃ ĐIỂM DANH HÔM NAY" : "CHƯA ĐIỂM DANH")</span>
+                <h2>Điểm danh hằng ngày</h2>
+            </div>
+            <strong class="ach-checkin-streak">🔥 @Model.CheckinStreak ngày</strong>
+        </div>
+        <p class="ach-rank-desc">Mỗi ngày điểm danh nhận <strong>+10 điểm</strong> (thưởng <strong>+15 điểm</strong> ở các mốc chuỗi 7 ngày). Tổng đã điểm danh: <strong>@Model.TotalCheckinDays ngày</strong>.</p>
+        <form asp-controller="Settings" asp-action="DailyCheckin" method="post">
+            <button type="submit" class="settings-btn primary" disabled="@(Model.CheckedInToday ? "disabled" : null)">
+                @(Model.CheckedInToday ? "✓ Đã nhận điểm hôm nay" : "📅 Điểm danh nhận +10 điểm")
+            </button>
+        </form>
+    </article>
+</section>
 
 @if (Model.Items.Count == 0)
 {
@@ -25,17 +67,52 @@ else
     <div class="settings-badges-grid">
         @foreach (var a in Model.Items)
         {
-            <article class="settings-achievement @(a.IsEarned ? "earned" : "locked")">
+            var statusText = a.IsEarned
+                ? "Đạt ngày " + a.EarnedAt!.Value.ToString("dd/MM/yyyy")
+                : $"Chưa đạt · {a.ProgressLabel} ({a.ProgressPercent}%)";
+            <button type="button"
+                    class="settings-achievement is-clickable @(a.IsEarned ? "earned" : "locked")"
+                    data-ach-detail
+                    data-title="@a.Title"
+                    data-desc="@a.Description"
+                    data-icon="@a.Icon"
+                    data-points="+@a.PointsReward điểm"
+                    data-earned="@(a.IsEarned ? "true" : "false")"
+                    data-status="@statusText"
+                    data-progress="@a.ProgressPercent"
+                    data-progresslabel="@a.ProgressLabel">
                 <span class="settings-achievement-icon" aria-hidden="true">@a.Icon</span>
-                <div>
+                <div class="settings-achievement-body">
                     <strong>@a.Title</strong>
                     <small>@a.Description</small>
                     <span class="status @(a.IsEarned ? "st-warn" : "st-neutral")">
-                        @(a.IsEarned ? "Đạt ngày " + a.EarnedAt!.Value.ToString("dd/MM/yyyy") : "Chưa đạt")
+                        @(a.IsEarned ? "Đạt ngày " + a.EarnedAt!.Value.ToString("dd/MM/yyyy") : a.ProgressLabel)
                         · +@a.PointsReward điểm
                     </span>
                 </div>
-            </article>
+            </button>
         }
     </div>
 }
+
+<div class="settings-modal" id="achievementDetailModal" role="dialog" aria-modal="true" aria-labelledby="achModalTitle" hidden>
+    <div class="settings-modal-backdrop" data-ach-close></div>
+    <div class="settings-modal-box">
+        <header class="settings-modal-head">
+            <div class="ach-modal-hero">
+                <span class="settings-achievement-icon big" id="achModalIcon" aria-hidden="true">★</span>
+                <div>
+                    <span class="status st-info" id="achModalPoints">+10 điểm</span>
+                    <h2 id="achModalTitle">—</h2>
+                </div>
+            </div>
+            <button type="button" class="settings-modal-close" data-ach-close aria-label="Đóng">&times;</button>
+        </header>
+        <p id="achModalDesc" class="ach-modal-desc">—</p>
+        <div class="ach-progress-track"><i id="achModalBar" style="width:0%"></i></div>
+        <p id="achModalStatus" class="ach-modal-status">—</p>
+        <footer class="settings-modal-foot">
+            <button type="button" class="settings-btn primary" data-ach-close>Đóng</button>
+        </footer>
+    </div>
+</div>

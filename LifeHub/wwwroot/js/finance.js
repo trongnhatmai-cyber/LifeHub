@@ -212,6 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
         modal.querySelectorAll("[data-if-transfer]").forEach(el => { el.hidden = !isTransfer; });
         modal.querySelectorAll("[data-if-default]").forEach(el => { el.hidden = !isDefault; });
         modal.querySelectorAll("[data-if-expense]").forEach(el => { el.hidden = !isExpense; });
+        modal.querySelectorAll("[data-if-income]").forEach(el => { el.hidden = isExpense; });
         modal.querySelectorAll("[data-if-not-achieved]").forEach(el => { el.hidden = !notAchieved; });
     }
 
@@ -754,4 +755,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
         filterRows();
     }
+
+    // ================================================================
+    // 8. NÚT NHẬP NHANH SỐ TIỀN (0 / 00 / 000) CHO MỌI Ô TIỀN TRONG FINANCE
+    // ================================================================
+    document.querySelectorAll('.finance-page input[type="number"][inputmode="numeric"]').forEach(input => {
+        const wrap = input.closest(".field") || input.parentElement;
+        if (!wrap || wrap.querySelector(".money-quick-zeros")) return;
+        const bar = document.createElement("div");
+        bar.className = "money-quick-zeros";
+        bar.setAttribute("role", "group");
+        bar.setAttribute("aria-label", "Thêm nhanh số 0");
+        ["0", "00", "000"].forEach(zeros => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "money-zero-btn";
+            btn.textContent = zeros;
+            btn.title = "Thêm " + zeros + " vào số tiền";
+            btn.addEventListener("click", () => {
+                const raw = (input.value || "").replace(/\D/g, "");
+                if (!raw || Number(raw) === 0) {
+                    input.value = zeros === "0" ? "10" : zeros === "00" ? "100" : "1000";
+                } else {
+                    const next = raw + zeros;
+                    if (next.length <= 13) input.value = next;
+                }
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+                input.focus();
+            });
+            bar.appendChild(btn);
+        });
+        input.insertAdjacentElement("afterend", bar);
+    });
 });

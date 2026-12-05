@@ -74,7 +74,7 @@
                 <tbody>
                     @foreach (var e in Model.Items)
                     {
-                        <tr style="--ev-color:@e.Color">
+                        <tr class="is-clickable" style="--ev-color:@e.Color" tabindex="0" role="button" @Html.Raw(e.Attrs("eventDetailModal", "detail"))>
                             <td data-label="Sự kiện"><strong>@e.Title</strong>@if (e.Location != "") { <small class="row-sub">@e.Location</small> }</td>
                             <td data-label="Thời gian" class="muted">@e.Start.ToString("dd/MM") – @(e.IsAllDay ? "Cả ngày" : e.Start.ToString("HH:mm"))</td>
                             <td data-label="Loại">@e.TypeLabel</td>
@@ -82,18 +82,16 @@
                             <td data-label="Trạng thái"><span class="status @e.StatusClass">@e.StatusIcon @e.StatusLabel</span></td>
                             <td data-label="Thao tác" class="right">
                                 <div class="row-actions">
-                                    <button type="button" class="row-btn" @Html.Raw(e.Attrs("eventDetailModal", "detail"))>Xem</button>
                                     @if (e.Editable)
                                     {
                                         <button type="button" class="row-btn" @Html.Raw(e.Attrs("eventFormModal", "edit", "Chỉnh sửa sự kiện"))>Sửa</button>
-                                        <form asp-controller="Time" asp-action="CompleteEvent" method="post" class="inline-form">
-                                            <input type="hidden" name="id" value="@e.Id" />
-                                            <button type="submit" class="row-btn">Hoàn thành</button>
-                                        </form>
-                                    }
-                                    <button type="button" class="row-btn" @Html.Raw(e.Attrs("eventFormModal", "duplicate", "Nhân bản sự kiện"))>Nhân bản</button>
-                                    @if (e.Editable)
-                                    {
+                                        @if (e.Status != "done")
+                                        {
+                                            <form asp-controller="Time" asp-action="CompleteEvent" method="post" class="inline-form">
+                                                <input type="hidden" name="id" value="@e.Id" />
+                                                <button type="submit" class="row-btn">Hoàn thành</button>
+                                            </form>
+                                        }
                                         <button type="button" class="row-btn" @Html.Raw(e.Attrs("eventDeleteModal", "delete"))>Xóa</button>
                                     }
                                 </div>
@@ -107,7 +105,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="time-note">Deadline của Công việc và lịch học của Học tập hiển thị tại đây để tiện theo dõi, nhưng được chỉnh sửa ở phân hệ gốc.</p>
+        <p class="time-note">Nhấp vào một dòng để xem chi tiết. Bạn có thể chỉnh sửa, đánh dấu hoàn thành hoặc xóa trực tiếp các sự kiện, kể cả sự kiện đồng bộ từ phân hệ khác.</p>
     </section>
 
     @* Modal sự kiện thống nhất (Xem chi tiết / Thêm-Sửa / Xóa) *@

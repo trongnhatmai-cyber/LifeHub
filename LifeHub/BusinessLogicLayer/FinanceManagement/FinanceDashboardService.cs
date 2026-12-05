@@ -139,7 +139,7 @@ public sealed class FinanceDashboardService
             .ToList();
 
         var transactionItems = recentTransactions
-            .Take(200)
+            .Take(5)
             .Select(transaction =>
             {
                 categoryLookup.TryGetValue(transaction.CategoryId ?? 0, out var cat);

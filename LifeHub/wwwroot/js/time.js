@@ -84,9 +84,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (f) f.classList.remove("invalid");
     });
 
-    const RESERVED = new Set(["open", "mode", "action", "title", "editable", "originurl", "text"]);
-    const ALIAS = { evtitle: "title", evcolor: "color" };
-    let lastTrigger = null;   // nút đã mở modal chi tiết, dùng khi bấm Sửa / Nhân bản / Xóa trong modal
+    const RESERVED = new Set(["open", "mode", "action", "title", "detailtitle", "editable", "originurl", "text", "status"]);
+    const ALIAS = { evtitle: "title", evcolor: "color", goaltitle: "title" };
+    let lastTrigger = null;   // nút/dòng đã mở modal chi tiết, dùng khi bấm Sửa / Xóa trong modal
 
     function fillText(modal, data) {
         modal.querySelectorAll("[data-text]").forEach(el => {
@@ -108,10 +108,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const form = section.querySelector("form");
         const titleEl = modal.querySelector("[data-modal-title]");
         if (titleEl) {
+            const isGoal = modal.id === "pomoGoalModal";
             titleEl.textContent = trigger.dataset.title || (
-                mode === "edit" ? "Chỉnh sửa sự kiện" :
-                mode === "duplicate" ? "Nhân bản sự kiện" :
-                mode === "delete" ? "Xác nhận xóa sự kiện" : "Thêm sự kiện mới"
+                mode === "edit" ? (isGoal ? "Chỉnh sửa Pomodoro" : "Chỉnh sửa sự kiện") :
+                mode === "delete" ? (isGoal ? "Xác nhận xóa Pomodoro" : "Xác nhận xóa sự kiện") :
+                (isGoal ? "Thêm Pomodoro" : "Thêm sự kiện mới")
             );
         }
         fillText(modal, trigger.dataset);
@@ -121,8 +122,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.LifeHub && typeof window.LifeHub.clearFormErrors === "function") {
             window.LifeHub.clearFormErrors(form);
         }
-        const idInput = form.querySelector('[name="Id"]');
-        if (idInput) idInput.disabled = !(mode === "edit" || mode === "delete");
+        const idInput = form.querySelector('[name="Id"]') || form.querySelector('[name="id"]');
+        if (idInput) {
+            idInput.disabled = !(mode === "edit" || mode === "delete");
+            if (mode === "create") idInput.value = "";
+        }
 
         const fields = Array.from(form.elements);
         Object.entries(trigger.dataset).forEach(([raw, value]) => {
@@ -131,12 +135,6 @@ document.addEventListener("DOMContentLoaded", () => {
             const field = fields.find(f => f.name && f.name.toLowerCase() === key);
             if (field) field.value = value;
         });
-        if (mode === "duplicate") {
-            const t = form.querySelector('[name="Title"]');
-            if (t && t.value) t.value = t.value + " (bản sao)";
-            const idEl = form.querySelector('[name="Id"]');
-            if (idEl) { idEl.value = ""; idEl.disabled = true; }
-        }
         form.querySelectorAll(".field.invalid").forEach(f => f.classList.remove("invalid"));
         const err = form.querySelector(".form-error");
         if (err) err.hidden = true;
@@ -147,14 +145,22 @@ document.addEventListener("DOMContentLoaded", () => {
         lastTrigger = trigger;
         switchSection(modal, "detail");
         const titleEl = modal.querySelector("[data-modal-title]");
-        if (titleEl) titleEl.textContent = "Chi tiết sự kiện";
         const d = trigger.dataset;
+        if (titleEl) {
+            titleEl.textContent = d.detailtitle || (modal.id === "pomoGoalModal" ? "Chi tiết Pomodoro" : "Chi tiết sự kiện");
+        }
         fillText(modal, d);
         const editable = d.editable === "true";
+        const isDone = d.status === "done";
         modal.querySelectorAll("[data-if-editable]").forEach(el => { el.hidden = !editable; });
         modal.querySelectorAll("[data-if-readonly]").forEach(el => { el.hidden = editable; });
+        modal.querySelectorAll("[data-status-complete-form]").forEach(el => { el.hidden = !editable || isDone; });
+        modal.querySelectorAll("[data-status-uncomplete-form]").forEach(el => { el.hidden = !editable || !isDone; });
+        modal.querySelectorAll("[data-pomo-toggle-btn]").forEach(btn => {
+            btn.textContent = isDone ? "Chưa hoàn thành" : "Hoàn thành";
+        });
         modal.querySelectorAll("[data-origin-link]").forEach(a => {
-            a.hidden = editable || !d.originurl;
+            a.hidden = !d.originurl;
             if (d.originurl) a.href = d.originurl;
         });
         modal.querySelectorAll("[data-banner]").forEach(el => el.style.setProperty("--ev-color", d.color || ""));
@@ -164,6 +170,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("click", event => {
         const opener = event.target.closest("[data-open]");
         if (opener) {
+            const isRowOrCard = opener.tagName === "TR" || opener.classList.contains("pomo-goal-item");
+            if (isRowOrCard && event.target.closest("button, a, form, input, select, label")) {
+                return;
+            }
             const modal = resolveModal(opener.dataset.open);
             if (modal) {
                 const mode = opener.dataset.mode || "create";
@@ -174,26 +184,14 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        // Chỉnh sửa từ modal chi tiết: chuyển trực tiếp sang chế độ form ngay trong #eventModal
+        // Chỉnh sửa từ modal chi tiết
         const edit = event.target.closest("[data-edit-detail]");
         if (edit && lastTrigger) {
             const modal = edit.closest(".time-modal");
             const fake = document.createElement("i");
             Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
-            fake.dataset.title = "Chỉnh sửa sự kiện";
+            fake.dataset.title = modal.id === "pomoGoalModal" ? "Chỉnh sửa Pomodoro" : "Chỉnh sửa sự kiện";
             prepareForm(modal, fake, "edit");
-            openModal(modal);
-            return;
-        }
-
-        // Nhân bản từ modal chi tiết
-        const dup = event.target.closest("[data-duplicate-detail]");
-        if (dup && lastTrigger) {
-            const modal = dup.closest(".time-modal");
-            const fake = document.createElement("i");
-            Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
-            fake.dataset.title = "Nhân bản sự kiện";
-            prepareForm(modal, fake, "duplicate");
             openModal(modal);
             return;
         }
@@ -204,7 +202,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const modal = del.closest(".time-modal");
             const fake = document.createElement("i");
             Object.entries(lastTrigger.dataset).forEach(([k, v]) => { fake.dataset[k] = v; });
-            fake.dataset.title = "Xác nhận xóa sự kiện";
+            fake.dataset.title = modal.id === "pomoGoalModal" ? "Xác nhận xóa Pomodoro" : "Xác nhận xóa sự kiện";
             prepareForm(modal, fake, "delete");
             openModal(modal);
             return;
@@ -234,7 +232,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.addEventListener("keydown", e => {
-        if (e.key === "Escape") document.querySelectorAll(".time-modal:not([hidden])").forEach(closeModal);
+        if (e.key === "Escape") {
+            document.querySelectorAll(".time-modal:not([hidden])").forEach(closeModal);
+            return;
+        }
+        if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("is-clickable") && e.target.hasAttribute("data-open")) {
+            e.preventDefault();
+            e.target.click();
+        }
     });
 
     // ================================================================ 4. KIỂM TRA DỮ LIỆU & GỬI FORM SỰ KIỆN
@@ -442,5 +447,71 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll("[data-pomo-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.pomoMode)));
         Object.entries(cfg).forEach(([m, input]) => input.addEventListener("change", () => { if (!running && mode === m) setMode(m); }));
         setMode("focus");
+
+        // Chọn Pomodoro từ Danh sách Pomodoro để tập trung
+        function selectPomodoroPreset(targetValue, minutesVal, label, autoStart) {
+            const targetEl = document.getElementById("pomoTarget");
+            if (targetEl && targetValue) targetEl.value = targetValue;
+            if (cfg.focus && minutesVal) {
+                const m = Math.max(1, Math.min(180, parseInt(minutesVal, 10) || 25));
+                cfg.focus.value = String(m);
+            }
+            setMode("focus");
+            const timerCard = document.querySelector(".pomo-timer-card");
+            if (timerCard) timerCard.scrollIntoView({ behavior: "smooth", block: "center" });
+            toast("Đã chọn mục tiêu: " + (label || "Pomodoro"), "info");
+            if (autoStart && !running) toggle();
+        }
+
+        document.addEventListener("click", ev => {
+            const pickBtn = ev.target.closest("[data-pomo-pick]");
+            if (pickBtn) {
+                ev.stopPropagation();
+                selectPomodoroPreset(pickBtn.dataset.pomoPick, pickBtn.dataset.pomoMinutes, pickBtn.dataset.pomoTitle, false);
+                return;
+            }
+            const modalPick = ev.target.closest("[data-pomo-start-from-modal]");
+            if (modalPick && lastTrigger) {
+                const m = modalPick.closest(".time-modal");
+                if (m) closeModal(m);
+                selectPomodoroPreset("pomogoal:" + (lastTrigger.dataset.id || ""), lastTrigger.dataset.targetminutes, lastTrigger.dataset.goaltitle, true);
+            }
+        });
+
+        // Lọc & sắp xếp Danh sách Pomodoro
+        const goalList = document.getElementById("pomoGoalList");
+        const goalSearch = document.getElementById("pomoGoalSearch");
+        const goalStatus = document.getElementById("pomoGoalStatus");
+        const goalSort = document.getElementById("pomoGoalSort");
+        const goalEmpty = document.getElementById("pomoGoalEmpty");
+        function filterAndSortPomodoroGoals() {
+            if (!goalList) return;
+            const q = (goalSearch ? goalSearch.value : "").trim().toLowerCase();
+            const st = goalStatus ? goalStatus.value : "all";
+            const sort = goalSort ? goalSort.value : "top";
+            const items = Array.from(goalList.querySelectorAll(".pomo-goal-item"));
+
+            items.sort((a, b) => {
+                if (sort === "name") return (a.dataset.name || "").localeCompare(b.dataset.name || "", "vi");
+                if (sort === "progress") return Number(b.dataset.progress || 0) - Number(a.dataset.progress || 0);
+                if (sort === "newest") return Number(b.dataset.created || 0) - Number(a.dataset.created || 0);
+                const sDiff = Number(b.dataset.sessions || 0) - Number(a.dataset.sessions || 0);
+                return sDiff !== 0 ? sDiff : Number(b.dataset.progress || 0) - Number(a.dataset.progress || 0);
+            });
+
+            let visible = 0;
+            items.forEach(item => {
+                const okQ = !q || (item.dataset.search || "").includes(q);
+                const okSt = st === "all" || item.dataset.status === st;
+                const show = okQ && okSt;
+                item.hidden = !show;
+                if (show) visible += 1;
+                goalList.appendChild(item);
+            });
+            if (goalEmpty) goalEmpty.hidden = visible > 0;
+        }
+        if (goalSearch) goalSearch.addEventListener("input", filterAndSortPomodoroGoals);
+        if (goalStatus) goalStatus.addEventListener("change", filterAndSortPomodoroGoals);
+        if (goalSort) goalSort.addEventListener("change", filterAndSortPomodoroGoals);
     }
 });

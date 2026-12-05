@@ -159,4 +159,35 @@
         var el = m && document.getElementById("feedback-" + m[1]);
         if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView({ block: "center" }); }
     })();
+
+    /* ---------- Thành tựu: nhấp vào thẻ huy hiệu hiện modal chi tiết & hiệu ứng ---------- */
+    var achModal = document.getElementById("achievementDetailModal");
+    if (achModal) {
+        var mTitle = document.getElementById("achModalTitle");
+        var mDesc = document.getElementById("achModalDesc");
+        var mIcon = document.getElementById("achModalIcon");
+        var mPoints = document.getElementById("achModalPoints");
+        var mStatus = document.getElementById("achModalStatus");
+        var mBar = document.getElementById("achModalBar");
+
+        document.addEventListener("click", function (e) {
+            var card = e.target.closest("[data-ach-detail]");
+            if (card) {
+                if (mTitle) mTitle.textContent = card.dataset.title || "—";
+                if (mDesc) mDesc.textContent = card.dataset.desc || "—";
+                if (mIcon) mIcon.textContent = card.dataset.icon || "★";
+                if (mPoints) mPoints.textContent = card.dataset.points || "+0 điểm";
+                if (mStatus) mStatus.textContent = card.dataset.status || "—";
+                if (mBar) mBar.style.width = (card.dataset.progress || "0") + "%";
+                achModal.hidden = false;
+                return;
+            }
+            if (e.target.closest("[data-ach-close]")) {
+                achModal.hidden = true;
+            }
+        });
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && !achModal.hidden) achModal.hidden = true;
+        });
+    }
 })();

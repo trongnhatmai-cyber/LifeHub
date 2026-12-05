@@ -4,7 +4,20 @@
 <section class="report-summary">
     @foreach (var k in Model)
     {
-        <div class="summary-card">
+        var linkUrl = k.LinkAction != null
+            ? Url.Action(k.LinkAction, "Report", new
+            {
+                range = r.Key,
+                from = r.Key == "custom" ? r.FromIso : null,
+                to = r.Key == "custom" ? r.ToIso : null,
+                compare = r.Compare
+            })
+            : null;
+        <div class="summary-card @(linkUrl != null ? "is-clickable" : "")"
+             data-href="@linkUrl"
+             tabindex="@(linkUrl != null ? "0" : null)"
+             role="@(linkUrl != null ? "link" : null)"
+             aria-label="@(linkUrl != null ? "Xem báo cáo chi tiết " + k.Title : null)">
             <div class="summary-top">
                 <span>@k.Title<span class="kpi-tip" tabindex="0" role="note" data-tip="Cách tính: @k.Tooltip" aria-label="Cách tính: @k.Tooltip">?</span></span>
                 <span class="summary-badge">@k.Badge</span>
@@ -14,10 +27,6 @@
             @if (k.Delta != null)
             {
                 <p class="kpi-delta @k.DeltaDir">@(k.DeltaDir == "up" ? "▲" : k.DeltaDir == "down" ? "▼" : "▬") @k.Delta</p>
-            }
-            @if (k.LinkAction != null)
-            {
-                <a class="kpi-link" asp-controller="Report" asp-action="@k.LinkAction" asp-route-range="@r.Key" asp-route-from="@(r.Key == "custom" ? r.FromIso : null)" asp-route-to="@(r.Key == "custom" ? r.ToIso : null)" asp-route-compare="@r.Compare">Xem chi tiết &rarr;</a>
             }
         </div>
     }

@@ -43,13 +43,13 @@ public sealed class SmartReminderService
 
         var added = false;
 
-        // 1. Công việc đến hạn hôm nay hoặc quá hạn (trong 7 ngày)
+        // 1. Công việc đến hạn hôm nay, sắp đến hạn trong 48h hoặc quá hạn (trong 7 ngày)
         var dueTasks = await _context.Tasks.AsNoTracking()
             .Where(t => (t.UserId == userId || t.AssignedTo == userId)
                         && t.Status != "done" && t.Status != "cancelled"
-                        && t.Deadline.HasValue && t.Deadline.Value >= weekAgo && t.Deadline.Value < todayStart.AddDays(1))
+                        && t.Deadline.HasValue && t.Deadline.Value >= weekAgo && t.Deadline.Value <= tomorrowEnd)
             .OrderBy(t => t.Deadline)
-            .Take(5)
+            .Take(8)
             .Select(t => new { t.Id, t.Title, Deadline = t.Deadline!.Value })
             .ToListAsync();
 
@@ -57,13 +57,16 @@ public sealed class SmartReminderService
         {
             if (AlreadySent("task_deadline", "task", t.Id)) continue;
             var overdue = t.Deadline < now;
+            var isToday = t.Deadline.Date == todayStart;
             _context.Notifications.Add(new Notification
             {
                 UserId = userId,
-                Title = overdue ? "Công việc đã quá hạn" : "Công việc đến hạn hôm nay",
+                Title = overdue ? "Công việc đã quá hạn" : isToday ? "Công việc đến hạn hôm nay" : "Công việc sắp đến hạn",
                 Message = overdue
                     ? $"“{t.Title}” đã quá hạn từ {t.Deadline:dd/MM HH:mm}."
-                    : $"“{t.Title}” cần hoàn thành trước {t.Deadline:HH:mm} hôm nay.",
+                    : isToday
+                        ? $"“{t.Title}” cần hoàn thành trước {t.Deadline:HH:mm} hôm nay."
+                        : $"“{t.Title}” đến hạn vào {t.Deadline:dd/MM HH:mm}.",
                 LinkUrl = "/Task",
                 NotificationType = "task_deadline",
                 RefType = "task",
@@ -74,11 +77,45 @@ public sealed class SmartReminderService
             added = true;
         }
 
+        // 1b. Mục tiêu sắp đến hạn cuối (trong 3 ngày tới) hoặc đã qua hạn mà chưa hoàn thành
+        var todayDate = DateOnly.FromDateTime(todayStart);
+        var goalThresholdDate = todayDate.AddDays(3);
+        var dueGoals = await _context.Goals.AsNoTracking()
+            .Where(g => g.UserId == userId
+                        && !g.IsCompleted
+                        && g.Status != "completed" && g.Status != "cancelled" && g.Status != "archived"
+                        && g.TargetDate.HasValue && g.TargetDate.Value <= goalThresholdDate)
+            .OrderBy(g => g.TargetDate)
+            .Take(5)
+            .Select(g => new { g.Id, g.Title, TargetDate = g.TargetDate!.Value, g.ProgressPercent })
+            .ToListAsync();
+
+        foreach (var g in dueGoals)
+        {
+            if (AlreadySent("goal_deadline", "goal", g.Id)) continue;
+            var overdue = g.TargetDate < todayDate;
+            _context.Notifications.Add(new Notification
+            {
+                UserId = userId,
+                Title = overdue ? "Mục tiêu chưa xong đã quá hạn" : "Mục tiêu sắp đến hạn cuối",
+                Message = overdue
+                    ? $"Mục tiêu “{g.Title}” ({g.ProgressPercent}%) đã qua hạn {g.TargetDate:dd/MM/yyyy} nhưng chưa hoàn thành."
+                    : $"Mục tiêu “{g.Title}” ({g.ProgressPercent}%) sắp đến hạn {g.TargetDate:dd/MM/yyyy}.",
+                LinkUrl = "/Goal/GoalList",
+                NotificationType = "goal_deadline",
+                RefType = "goal",
+                RefId = g.Id,
+                IsRead = false,
+                CreatedAt = now
+            });
+            added = true;
+        }
+
         // 2. Bài tập sắp đến hạn trong 48 giờ tới
         var dueAssignments = await (
             from a in _context.Assignments.AsNoTracking()
             join c in _context.Courses.AsNoTracking() on a.CourseId equals c.Id
-            where c.UserId == userId && !a.IsSubmitted && a.DueDate >= now && a.DueDate <= tomorrowEnd
+            where c.UserId == userId && !a.IsSubmitted && a.DueDate >= weekAgo && a.DueDate <= tomorrowEnd
             orderby a.DueDate
             select new { a.Id, a.Title, c.CourseCode, a.DueDate })
             .Take(5)
@@ -87,11 +124,14 @@ public sealed class SmartReminderService
         foreach (var a in dueAssignments)
         {
             if (AlreadySent("study_assignment", "assignment", a.Id)) continue;
+            var overdue = a.DueDate < now;
             _context.Notifications.Add(new Notification
             {
                 UserId = userId,
-                Title = "Bài tập sắp đến hạn nộp",
-                Message = $"“{a.Title}” ({a.CourseCode}) hạn nộp lúc {a.DueDate:dd/MM HH:mm}.",
+                Title = overdue ? "Bài tập đã quá hạn nộp" : "Bài tập sắp đến hạn nộp",
+                Message = overdue
+                    ? $"“{a.Title}” ({a.CourseCode}) đã qua hạn nộp {a.DueDate:dd/MM HH:mm}."
+                    : $"“{a.Title}” ({a.CourseCode}) hạn nộp lúc {a.DueDate:dd/MM HH:mm}.",
                 LinkUrl = "/Study/Assignments",
                 NotificationType = "study_assignment",
                 RefType = "assignment",

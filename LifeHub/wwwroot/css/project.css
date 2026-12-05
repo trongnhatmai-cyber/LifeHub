@@ -1055,3 +1055,6 @@ html[data-theme="dark"] .project-page .task-prio-urgent { color: var(--project-d
 @media (max-width: 560px) {
 .project-page .summary-card h2 { font-size: var(--fs-stat-value-mobile); }
 }
+.project-page .is-clickable { cursor: pointer; }
+.project-page .ms-table-row:hover td { background: color-mix(in srgb, var(--project-accent) 6%, transparent); }
+.project-page .ms-table-row.is-done td { opacity: .75; }

@@ -195,7 +195,7 @@ namespace LifeHub.Controllers
                 StartDate = input.StartDate,
                 TargetDate = input.TargetDate,
                 Status = input.Status,
-                ProgressPercent = input.Status == GoalStatusKeys.Completed ? 100 : input.ProgressPercent,
+                ProgressPercent = input.Status == GoalStatusKeys.Completed ? 100 : (input.ProgressPercent ?? 0),
                 IsCompleted = input.Status == GoalStatusKeys.Completed,
                 CreatedAt = DateTime.Now
             };
@@ -228,7 +228,7 @@ namespace LifeHub.Controllers
             goal.Status = input.Status;
             goal.IsCompleted = input.Status == GoalStatusKeys.Completed;
             var hasKeyResults = await _context.KeyResults.AnyAsync(k => k.GoalId == goal.Id);
-            goal.ProgressPercent = goal.IsCompleted ? 100 : hasKeyResults ? await CalculateProgressAsync(goal.Id) : input.ProgressPercent;
+            goal.ProgressPercent = goal.IsCompleted ? 100 : hasKeyResults ? await CalculateProgressAsync(goal.Id) : (input.ProgressPercent ?? 0);
             await _context.SaveChangesAsync();
             if (goal.IsCompleted) await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = "Đã cập nhật mục tiêu.";
@@ -259,7 +259,8 @@ namespace LifeHub.Controllers
             var userId = User.GetUserId();
             input.Title = input.Title?.Trim() ?? string.Empty;
             var goal = await _context.Goals.FirstOrDefaultAsync(g => g.Id == input.GoalId && g.UserId == userId);
-            if (!ModelState.IsValid || goal == null || string.IsNullOrWhiteSpace(input.Title) || input.CurrentValue > input.TargetValue)
+            var currentValue = input.CurrentValue ?? 0m;
+            if (!ModelState.IsValid || goal == null || string.IsNullOrWhiteSpace(input.Title) || currentValue > input.TargetValue)
             {
                 TempData["ErrorMessage"] = "Thông tin Key Result không hợp lệ.";
                 return RedirectToAction(nameof(KeyResult), new { goalId = input.GoalId });
@@ -268,7 +269,7 @@ namespace LifeHub.Controllers
             _context.KeyResults.Add(new KeyResultEntity
             {
                 GoalId = goal.Id, Title = input.Title, TargetValue = input.TargetValue,
-                CurrentValue = input.CurrentValue, Unit = input.Unit?.Trim(), IsCompleted = input.CurrentValue >= input.TargetValue
+                CurrentValue = currentValue, Unit = input.Unit?.Trim(), IsCompleted = currentValue >= input.TargetValue
             });
             await _context.SaveChangesAsync();
             await RefreshGoalProgressAsync(goal);
@@ -285,7 +286,8 @@ namespace LifeHub.Controllers
             if (item == null) return NotFound();
             var oldGoalId = item.GoalId;
             var newGoal = await _context.Goals.FirstOrDefaultAsync(g => g.Id == input.GoalId && g.UserId == userId);
-            if (!ModelState.IsValid || newGoal == null || string.IsNullOrWhiteSpace(input.Title) || input.CurrentValue > input.TargetValue)
+            var currentValue = input.CurrentValue ?? 0m;
+            if (!ModelState.IsValid || newGoal == null || string.IsNullOrWhiteSpace(input.Title) || currentValue > input.TargetValue)
             {
                 TempData["ErrorMessage"] = "Thông tin Key Result không hợp lệ.";
                 return RedirectToAction(nameof(KeyResult), new { goalId = oldGoalId });
@@ -294,9 +296,9 @@ namespace LifeHub.Controllers
             item.GoalId = newGoal.Id;
             item.Title = input.Title;
             item.TargetValue = input.TargetValue;
-            item.CurrentValue = input.CurrentValue;
+            item.CurrentValue = currentValue;
             item.Unit = input.Unit?.Trim();
-            item.IsCompleted = input.CurrentValue >= input.TargetValue;
+            item.IsCompleted = currentValue >= input.TargetValue;
             await _context.SaveChangesAsync();
             var oldGoal = oldGoalId == newGoal.Id ? newGoal : await _context.Goals.FirstAsync(g => g.Id == oldGoalId && g.UserId == userId);
             await RefreshGoalProgressAsync(oldGoal);

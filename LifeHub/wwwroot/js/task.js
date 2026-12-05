@@ -455,8 +455,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         resetForm(taskForm);
 
-        setTaskField("id", "");
+        setTaskField("id", "0");
         setTaskField("type", "personal");
+        setTaskField("priority", "medium");
+        setTaskField("status", "todo");
 
         // Mặc định chọn loại cá nhân.
         setTaskType("personal");
@@ -625,19 +627,18 @@ document.addEventListener("DOMContentLoaded", function () {
             button.setAttribute("aria-pressed", String(active));
         });
 
-        // Ẩn / hiện nhóm field tương ứng.
-        $$("[data-personal-fields]", taskModal).forEach(field => {
-            field.hidden = isProject;
-        });
-
+        // Ẩn / hiện nhóm field chỉ dùng cho dự án (Danh mục dùng chung cho cả hai).
         $$("[data-project-fields]", taskModal).forEach(field => {
             field.hidden = !isProject;
         });
 
-        // Khi chuyển loại, xóa giá trị không thuộc loại đang chọn.
-        if (isProject) {
-            setTaskField("category", "");
-        } else {
+        const projectInput = getTaskField("project");
+        if (projectInput) {
+            projectInput.required = isProject;
+        }
+
+        // Khi chuyển về cá nhân, xóa giá trị dự án / người được giao.
+        if (!isProject) {
             setTaskField("project", "");
             setTaskField("assignee", "");
         }
@@ -747,18 +748,41 @@ document.addEventListener("DOMContentLoaded", function () {
        ===================================================== */
 
     const taskSearch = $("#taskSearch");
-    const taskStatusFilter = $("#taskStatusFilter");
+    const taskDeadlineFilter = $("#taskDeadlineFilter");
     const taskPriorityFilter = $("#taskPriorityFilter");
     const taskProjectFilter = $("#taskProjectFilter");
     const taskCategoryFilter = $("#taskCategoryFilter");
 
     const kanbanCards = $$(".task-item[data-status]");
 
+    function matchesDeadline(card, range) {
+        if (!range) return true;
+        const raw = card.dataset.deadline || "";
+        const status = card.dataset.status || "";
+        if (range === "none") return raw === "";
+        if (!raw) return false;
+
+        const parts = raw.split("-").map(Number);
+        if (parts.length !== 3) return false;
+        const deadlineDate = new Date(parts[0], parts[1] - 1, parts[2]);
+        const now = new Date();
+        const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diffDays = Math.round((deadlineDate - todayDate) / 86400000);
+
+        switch (range) {
+            case "overdue": return status !== "done" && diffDays < 0;
+            case "soon7": return status !== "done" && diffDays >= 0 && diffDays <= 7;
+            case "month1": return diffDays >= 0 && diffDays <= 30;
+            case "over1month": return diffDays > 30;
+            default: return true;
+        }
+    }
+
     function filterTasks() {
         if (kanbanCards.length === 0) return;
 
         const keyword = taskSearch?.value.trim().toLowerCase() || "";
-        const status = taskStatusFilter?.value || "";
+        const deadlineRange = taskDeadlineFilter?.value || "";
         const priority = taskPriorityFilter?.value || "";
         const project = taskProjectFilter?.value || "";
         const category = taskCategoryFilter?.value || "";
@@ -768,14 +792,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 .toLowerCase();
 
             const matchKeyword = !keyword || cardSearch.includes(keyword);
-            const matchStatus = !status || card.dataset.status === status;
+            const matchDeadline = matchesDeadline(card, deadlineRange);
             const matchPriority = !priority || card.dataset.priority === priority;
             const matchProject = !project || card.dataset.projectId === project;
             const matchCategory = !category || card.dataset.categoryId === category;
 
             const visible =
                 matchKeyword &&
-                matchStatus &&
+                matchDeadline &&
                 matchPriority &&
                 matchProject &&
                 matchCategory;
@@ -789,7 +813,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Gắn sự kiện tìm kiếm.
     [
         taskSearch,
-        taskStatusFilter,
+        taskDeadlineFilter,
         taskPriorityFilter,
         taskProjectFilter,
         taskCategoryFilter
@@ -917,10 +941,21 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     $$("[data-open-category-modal]").forEach(trigger => {
-        trigger.addEventListener("click", function () {
+        trigger.addEventListener("click", function (event) {
+            const inner = event.target.closest("button, a, input, [data-open-category-modal]");
+            if (inner && inner !== this && this.contains(inner)) return;
             const mode = this.dataset.modalMode || "detail";
             openCategoryModal(this, mode);
         });
+
+        if (trigger.tagName.toLowerCase() !== "button") {
+            trigger.addEventListener("keydown", function (event) {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                if (event.target !== this) return;
+                event.preventDefault();
+                openCategoryModal(this, this.dataset.modalMode || "detail");
+            });
+        }
     });
 
     if (categoryModal) {

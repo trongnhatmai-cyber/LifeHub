@@ -61,7 +61,7 @@ public sealed class SavingGoalService
     public async Task<SavingGoalOperationResult> CreateAsync(int userId, SaveSavingGoalInput input)
     {
         input.Title = input.Title?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(input.Title) || input.TargetAmount <= 0 || input.CurrentAmount < 0 || !ValidColor(input.Color))
+        if (string.IsNullOrWhiteSpace(input.Title) || input.TargetAmount <= 0 || (input.CurrentAmount ?? 0m) < 0 || !ValidColor(input.Color))
             return SavingGoalOperationResult.Invalid;
 
         _context.SavingsGoals.Add(new SavingsGoal

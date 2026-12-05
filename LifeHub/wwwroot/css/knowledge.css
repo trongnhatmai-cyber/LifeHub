@@ -228,7 +228,7 @@ html[data-theme="dark"] .knowledge-page .know-btn.primary,
    ===================================================================== */
 .knowledge-page .know-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 18px;
     margin-bottom: 20px;
     align-items: start;
@@ -678,33 +678,44 @@ html[data-theme="dark"] .knowledge-page .know-flash.error { color: #f87171; }
    Phần con thu gọn bằng thuộc tính hidden (JS bật tắt qua .cat-toggle).
    ===================================================================== */
 /* Cây danh mục hỗ trợ cả chế độ Lưới (.cat-tree mặc định) và Danh sách (.cat-tree.is-list) */
-.knowledge-page .cat-node { margin-bottom: 6px; }
-.knowledge-page .cat-tree { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.knowledge-page .cat-node { display: flex; flex-direction: column; margin-bottom: 0; }
+.knowledge-page .cat-tree { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: stretch; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .knowledge-page .cat-tree.is-list { grid-template-columns: 1fr; gap: 8px; }
 .knowledge-page .cat-tree .cat-children { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 8px 0 0 18px; padding-left: 14px; border-left: 2px solid var(--know-soft); list-style: none; }
 .knowledge-page .cat-row {
     display: flex; align-items: center; gap: 10px;
+    min-height: 76px; height: 76px; box-sizing: border-box;
     padding: 12px 14px; border: 1px solid var(--know-border); border-radius: 12px;
     background: var(--know-card);
 }
 .knowledge-page .cat-row:hover { border-color: var(--know-accent); box-shadow: 0 8px 20px -6px rgba(0, 0, 0, .07); }
 .knowledge-page .cat-toggle {
-    display: grid; place-items: center; flex-shrink: 0;
-    width: 26px; height: 26px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--know-muted); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0;
+    min-width: 44px; height: 34px; padding: 0 9px;
+    border: 1px solid var(--know-border); border-radius: 10px;
+    background: var(--know-bg); color: var(--know-accent);
+    font-size: var(--fs-xs); font-weight: 800; cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, transform .15s ease;
 }
-.knowledge-page .cat-toggle .lh-ico { width: 14px; height: 14px; transition: transform .2s ease; }
+.knowledge-page .cat-toggle:hover { border-color: var(--know-accent); background: var(--know-card-strong); }
+.knowledge-page .cat-toggle .lh-ico { width: 15px; height: 15px; transition: transform .2s ease; }
 .knowledge-page .cat-toggle[aria-expanded="true"] .lh-ico { transform: rotate(90deg); }
-.knowledge-page .cat-toggle.is-leaf { visibility: hidden; }
+.knowledge-page .cat-toggle.is-leaf { display: none; }
 .knowledge-page .cat-icon {
     display: grid; place-items: center; flex-shrink: 0;
     width: 32px; height: 32px; border-radius: 10px; background: var(--know-card-strong); color: var(--know-accent);
 }
 .knowledge-page .cat-icon .lh-ico { width: 16px; height: 16px; }
-.knowledge-page .cat-main { flex: 1; min-width: 0; }
-.knowledge-page .cat-main a { color: var(--know-text); font-size: var(--fs-card-title); font-weight: 750; text-decoration: none; }
+.knowledge-page .cat-main { flex: 1; min-width: 0; overflow: hidden; }
+.knowledge-page .cat-main a {
+    display: block; color: var(--know-text); font-size: var(--fs-card-title); font-weight: 750;
+    text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .knowledge-page .cat-main a:hover { color: var(--know-accent); }
-.knowledge-page .cat-main small { display: block; margin-top: 2px; color: var(--know-muted); font-size: var(--fs-meta); }
+.knowledge-page .cat-main small {
+    display: block; margin-top: 2px; color: var(--know-muted); font-size: var(--fs-meta);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .knowledge-page .cat-count { padding: 3px 10px; border-radius: 999px; background: var(--know-bg); color: var(--know-muted); font-size: var(--fs-meta); font-weight: 700; white-space: nowrap; }
 
 
@@ -731,7 +742,8 @@ html[data-theme="dark"] .knowledge-page .know-flash.error { color: #f87171; }
     border: 1px solid var(--know-border); border-radius: 16px; background: var(--know-bg); box-shadow: var(--know-shadow);
 }
 .knowledge-page .doc-card:hover { border-color: var(--know-accent); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, .08); }
-.knowledge-page .doc-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.knowledge-page .doc-row { min-width: 0; }
+.knowledge-page .doc-head { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
 .knowledge-page .file-badge {
     display: grid; place-items: center; flex-shrink: 0;
     width: 44px; height: 44px; border-radius: 12px;
@@ -748,7 +760,7 @@ html[data-theme="dark"] .knowledge-page .ft-word  { color: #93c5fd; }
 html[data-theme="dark"] .knowledge-page .ft-excel { color: #4ade80; }
 html[data-theme="dark"] .knowledge-page .ft-ppt   { color: #fbbf24; }
 html[data-theme="dark"] .knowledge-page .ft-image { color: #5eead4; }
-.knowledge-page .doc-title { min-width: 0; }
+.knowledge-page .doc-title { flex: 1; min-width: 0; overflow: hidden; }
 .knowledge-page .doc-title h3 {
     margin: 0; font-size: var(--fs-card-title); font-weight: 750; color: var(--know-text);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

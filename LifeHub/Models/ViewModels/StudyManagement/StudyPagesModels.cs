@@ -138,6 +138,8 @@ namespace LifeHub.Models.ViewModels.StudyManagement
     {
         public string Status { get; set; } = "all";   // all / upcoming / overdue / done
         public string Kind { get; set; } = "all";     // all / assignment / quiz / project / midterm / final
+        public HashSet<string> SelectedStatuses { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> SelectedKinds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public int? CourseId { get; set; }
         public string? Q { get; set; }
         public DateTime Today { get; set; } = DateTime.Today;
@@ -150,7 +152,7 @@ namespace LifeHub.Models.ViewModels.StudyManagement
         public int OverdueCount { get; set; }
         public int DoneCount { get; set; }
 
-        public bool HasFilter => Status != "all" || Kind != "all" || CourseId.HasValue || !string.IsNullOrWhiteSpace(Q);
+        public bool HasFilter => SelectedStatuses.Count > 0 || SelectedKinds.Count > 0 || Status != "all" || Kind != "all" || CourseId.HasValue || !string.IsNullOrWhiteSpace(Q);
 
         public string DueHint(StudyAssignmentItem a)
         {
@@ -300,6 +302,7 @@ namespace LifeHub.Models.ViewModels.StudyManagement
         [Required] public int CourseId { get; set; }
         [Required] public string Kind { get; set; } = "pdf";
         public IFormFile? File { get; set; }
+        [StringLength(60000)] public string? Content { get; set; }
         [StringLength(500)] public string? Url { get; set; }
         [StringLength(500)] public string? Note { get; set; }
     }

@@ -115,18 +115,70 @@
         </div>
     </div>
 
+@using System.Text.Json
     <section class="habit-card" style="margin-bottom:20px">
         <div class="section-heading">
-            <div><h3>Heatmap 30 ngày</h3><p>Màu đậm hơn = nhiều thói quen có check-in hơn. Ô viền đứt = chưa có thói quen ở ngày đó.</p></div>
-            <a class="habit-btn small" asp-action="HabitStatistics">Thống kê đầy đủ →</a>
+            <div><h3>Heatmap theo tháng</h3><p>Nhấp vào từng ô ngày để xem chi tiết thói quen đã check-in và số lần thực hiện.</p></div>
+            <div class="heading-actions">
+                <div class="habit-chips" style="margin:0" role="group" aria-label="Chọn tháng xem heatmap">
+                    <button type="button" class="habit-chip active" data-heat-month="current" aria-pressed="true">@Model.CurrentMonthHeatmap.MonthLabel</button>
+                    <button type="button" class="habit-chip" data-heat-month="prev" aria-pressed="false">@Model.PrevMonthHeatmap.MonthLabel</button>
+                </div>
+                <a class="habit-btn small" asp-action="HabitStatistics">Thống kê đầy đủ →</a>
+            </div>
         </div>
-        <div class="heat-grid" role="img" aria-label="Heatmap hoàn thành 30 ngày gần nhất">
-            @foreach (var c in Model.Heatmap) { <div class="heat-cell l@(c.Level) @(c.Total == 0 ? "none" : "") @(c.IsToday ? "today" : "")" title="@c.Tip"></div> }
+
+        @{
+            var heatPanels = new[] {
+                (Key: "current", Cal: Model.CurrentMonthHeatmap, Hidden: false),
+                (Key: "prev", Cal: Model.PrevMonthHeatmap, Hidden: true)
+            };
+        }
+        @foreach (var panel in heatPanels)
+        {
+            <div class="heat-month-panel" data-month-panel="@panel.Key" @(panel.Hidden ? "hidden" : null)>
+                <div class="heat-cal-weekdays" aria-hidden="true">
+                    <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+                </div>
+                <div class="heat-cal-grid" role="group" aria-label="Lịch heatmap @panel.Cal.MonthLabel">
+                    @for (var i = 0; i < panel.Cal.LeadingEmptyDays; i++)
+                    {
+                        <span class="heat-cal-spacer" aria-hidden="true"></span>
+                    }
+                    @foreach (var c in panel.Cal.Cells)
+                    {
+                        var entriesJson = JsonSerializer.Serialize(c.Entries);
+                        var isMissed = !c.IsFuture && c.Total > 0 && c.Done == 0;
+                        <button type="button"
+                                class="heat-cal-cell l@(c.Level) @(c.Total == 0 ? "none" : "") @(isMissed ? "missed" : "") @(c.IsToday ? "today" : "") @(c.IsFuture ? "future" : "")"
+                                title="@c.Tip"
+                                disabled="@(c.IsFuture ? "disabled" : null)"
+                                data-heat-detail
+                                data-date-iso="@c.Date.ToString("yyyy-MM-dd")"
+                                data-date-label="@c.Date.ToString("dd/MM/yyyy")"
+                                data-summary="@(c.Total <= 0 ? "Chưa có thói quen nào đang bật trong ngày này" : $"{c.Done}/{c.Total} thói quen đã check-in")"
+                                data-entries="@entriesJson">
+                            <span>@c.Date.Day</span>
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+        <div class="heat-legend">
+            <span>Ít</span>
+            <i style="background:var(--habit-l0)"></i>
+            <i style="background:var(--habit-l1)"></i>
+            <i style="background:var(--habit-l2)"></i>
+            <i style="background:var(--habit-l3)"></i>
+            <i style="background:var(--habit-l4)"></i>
+            <span>Nhiều</span>
+            <span class="heat-legend-sep">·</span>
+            <i class="missed-swatch"></i><span>Chưa check-in</span>
         </div>
-        <div class="heat-legend"><span>Ít</span><i style="background:var(--habit-l0)"></i><i style="background:var(--habit-l1)"></i><i style="background:var(--habit-l2)"></i><i style="background:var(--habit-l3)"></i><i style="background:var(--habit-l4)"></i><span>Nhiều</span></div>
     </section>
 
     <partial name="_HabitModal" model="Model.Goals" />
+    <partial name="_HabitDayDetailModal" />
 </div>
 
 @section Scripts {

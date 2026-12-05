@@ -96,7 +96,7 @@
 
     <section class="life-card" aria-labelledby="sleepHistTitle">
         <div class="section-heading">
-            <div><h3 id="sleepHistTitle">Lịch sử giấc ngủ</h3><p>Bấm "Xem" để xem chi tiết, "Sửa" để chỉnh</p></div>
+            <div><h3 id="sleepHistTitle">Lịch sử giấc ngủ</h3><p>Nhấp vào dòng để xem chi tiết, hoặc bấm Sửa / Xóa.</p></div>
         </div>
         <nav class="life-chips" aria-label="Lọc theo thời gian">
             <a class="life-chip @(Model.Range == "7" ? "active" : "")" asp-action="Sleep" asp-route-range="7">7 ngày</a>
@@ -112,7 +112,18 @@
                     <tbody>
                         @foreach (var i in Model.Items)
                         {
-                            <tr>
+                            <tr class="is-clickable-card"
+                                tabindex="0"
+                                role="button"
+                                aria-label="Xem chi tiết giấc ngủ ngày @i.DateLabel"
+                                data-open="sleepModal" data-mode="detail" data-editable="true"
+                                data-id="@i.Id" data-name="giấc ngủ ngày @i.DateLabel"
+                                data-datelabel="@i.Date.ToString("dd/MM/yyyy")" data-bed="@i.BedLabel"
+                                data-wake="@i.WakeLabel" data-duration="@i.DurationLabel"
+                                data-quality="@i.QualityLabel"
+                                data-notes="@(string.IsNullOrWhiteSpace(i.Notes) ? "Không có ghi chú" : i.Notes)"
+                                data-sleepdate="@i.DateKey" data-bedtime="@(i.Bed?.ToString("HH:mm"))"
+                                data-waketime="@(i.Wake?.ToString("HH:mm"))" data-sleepquality="@i.Quality">
                                 <td><strong>@i.DateLabel</strong></td>
                                 <td>@i.BedLabel</td>
                                 <td>@i.WakeLabel</td>
@@ -120,14 +131,12 @@
                                 <td>@i.QualityLabel</td>
                                 <td class="right">
                                     <span class="row-actions">
-                                        <button type="button" class="row-btn" data-open="sleepModal" data-mode="detail"
-                                                data-id="@i.Id" data-name="giấc ngủ ngày @i.DateLabel"
-                                                data-datelabel="@i.Date.ToString("dd/MM/yyyy")" data-bed="@i.BedLabel"
-                                                data-wake="@i.WakeLabel" data-duration="@i.DurationLabel"
-                                                data-quality="@i.QualityLabel"
-                                                data-notes="@(string.IsNullOrWhiteSpace(i.Notes) ? "Không có ghi chú" : i.Notes)"
-                                                data-sleepdate="@i.DateKey" data-bedtime="@(i.Bed?.ToString("HH:mm"))"
-                                                data-waketime="@(i.Wake?.ToString("HH:mm"))" data-sleepquality="@i.Quality">Chi tiết</button>
+                                        <button type="button" class="row-btn" data-open="sleepModal" data-mode="edit" data-title="Chỉnh sửa giấc ngủ"
+                                                data-id="@i.Id" data-sleepdate="@i.DateKey" data-bedtime="@(i.Bed?.ToString("HH:mm"))"
+                                                data-waketime="@(i.Wake?.ToString("HH:mm"))" data-sleepquality="@i.Quality"
+                                                data-notes="@i.Notes">Sửa</button>
+                                        <button type="button" class="row-btn danger" data-open="sleepModal" data-mode="delete"
+                                                data-title="Xác nhận xóa giấc ngủ" data-id="@i.Id" data-name="giấc ngủ ngày @i.DateLabel">Xóa</button>
                                     </span>
                                 </td>
                             </tr>

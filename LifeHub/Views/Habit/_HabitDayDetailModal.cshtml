@@ -1,0 +1,25 @@
+@* Modal xem chi tiết các thói quen đã check-in trong một ngày trên Heatmap / Lịch hoạt động *@
+<div class="habit-modal" id="habitDayModal" role="dialog" aria-modal="true" aria-labelledby="habitDayModalTitle" hidden>
+    <div class="habit-modal-backdrop" data-close></div>
+
+    <div class="habit-modal-box">
+        <header class="habit-modal-head">
+            <div>
+                <span class="habit-label">CHI TIẾT CHECK-IN THEO NGÀY</span>
+                <h2 id="habitDayModalTitle">Ngày <span id="hdDateLabel">—</span></h2>
+            </div>
+            <button type="button" class="habit-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <div class="detail-banner" style="--ev-color:#4f46e5">
+            <strong id="hdSummary">—</strong>
+        </div>
+
+        <div class="habit-day-detail-list" id="hdEntriesList"></div>
+
+        <footer class="habit-modal-foot">
+            <a class="habit-btn" id="hdTrackingLink" href="@Url.Action("HabitTracking", "Habit")">Mở trang Theo dõi ngày này</a>
+            <button type="button" class="habit-btn primary" data-close>Đóng</button>
+        </footer>
+    </div>
+</div>

@@ -35,10 +35,18 @@
         </div>
     </div>
 
+    @{
+        var modules = new (string Key, string Label)[]
+        {
+            ("general", "Kiến thức"), ("study", "Học tập"), ("project", "Dự án"), ("task", "Công việc")
+        };
+    }
+
     <section class="know-card">
         <form method="get" asp-action="Documents" class="know-toolbar" role="search">
             <input type="search" name="q" value="@Model.Q" placeholder="Tìm theo tên tệp..." aria-label="Tìm tài liệu" />
             @if (Model.Kind != "all") { <input type="hidden" name="kind" value="@Model.Kind" /> }
+            @if (Model.Module != "all") { <input type="hidden" name="module" value="@Model.Module" /> }
             <button type="submit" class="know-btn">Tìm</button>
             @if (Model.HasFilter) { <a asp-action="Documents" class="know-btn ghost">Xóa lọc</a> }
             <div class="view-toggle" data-target="#docGrid" role="group" aria-label="Kiểu hiển thị">
@@ -47,12 +55,21 @@
             </div>
         </form>
 
+        <div class="know-chips" aria-label="Lọc theo phân hệ" style="margin-bottom:8px">
+            <a class="know-chip @(Model.Module == "all" ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q" asp-route-kind="@Model.Kind">Tất cả phân hệ <small>@Model.TotalCount</small></a>
+            @foreach (var m in modules)
+            {
+                var count = Model.ModuleCounts.TryGetValue(m.Key, out var mc) ? mc : 0;
+                <a class="know-chip @(Model.Module == m.Key ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q" asp-route-kind="@Model.Kind" asp-route-module="@m.Key">@m.Label <small>@count</small></a>
+            }
+        </div>
+
         <div class="know-chips" aria-label="Lọc theo loại tệp">
-            <a class="know-chip @(Model.Kind == "all" ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q">Tất cả <small>@Model.TotalCount</small></a>
+            <a class="know-chip @(Model.Kind == "all" ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q" asp-route-module="@Model.Module">Tất cả định dạng <small>@Model.TotalCount</small></a>
             @foreach (var k in kinds)
             {
                 var count = Model.KindCounts.TryGetValue(k.Key, out var c) ? c : 0;
-                <a class="know-chip @(Model.Kind == k.Key ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q" asp-route-kind="@k.Key">@k.Label <small>@count</small></a>
+                <a class="know-chip @(Model.Kind == k.Key ? "active" : "")" asp-action="Documents" asp-route-q="@Model.Q" asp-route-kind="@k.Key" asp-route-module="@Model.Module">@k.Label <small>@count</small></a>
             }
         </div>
 

@@ -32,7 +32,7 @@ namespace LifeHub.Controllers
                 .Where(t => t.UserId == userId || t.AssignedTo == userId)
                 .OrderBy(t => t.Deadline).ThenByDescending(t => t.CreatedAt)
                 .Select(t => new TaskItemViewModel { Id=t.Id, Title=t.Title, Description=t.Description ?? "", Status=t.Status,
-                    Priority=t.Priority, Deadline=t.Deadline, ProjectId=t.ProjectId, EstimatedMinutes=t.EstimatedMinutes,
+                    Priority=t.Priority, Deadline=t.Deadline, CreatedAt=t.CreatedAt, CompletedAt=t.CompletedAt, ProjectId=t.ProjectId, EstimatedMinutes=t.EstimatedMinutes,
                     CategoryId=t.CategoryId, CategoryName=t.CategoryId.HasValue ? _context.TaskCategories.Where(c => c.Id == t.CategoryId && c.UserId == userId).Select(c => c.Name).FirstOrDefault() ?? "" : "",
                     ProjectName=_context.Projects.Where(p => p.Id == t.ProjectId).Select(p => p.Name).FirstOrDefault() ?? "",
                     CourseCode=_context.Courses.Where(c => c.Id == t.CourseId && c.UserId == userId).Select(c => c.CourseCode).FirstOrDefault() ?? "",
@@ -198,7 +198,7 @@ namespace LifeHub.Controllers
                 return RedirectToAction(nameof(Task));
             }
 
-            if (input.CategoryId.HasValue && (isProject || !await _context.TaskCategories.AnyAsync(c => c.Id == input.CategoryId && c.UserId == userId)))
+            if (input.CategoryId.HasValue && !await _context.TaskCategories.AnyAsync(c => c.Id == input.CategoryId && c.UserId == userId))
             {TempData["ErrorMessage"] = "Danh mục công việc không hợp lệ.";return RedirectToAction(nameof(Task));}
 
             LifeHub.Models.TaskManagement.Task? task = null;
@@ -228,7 +228,7 @@ namespace LifeHub.Controllers
             task ??= new LifeHub.Models.TaskManagement.Task { UserId = userId, CreatedAt = DateTime.Now };
             task.ProjectId = isProject ? input.ProjectId : null;
             task.AssignedTo = isProject ? assignedTo : null;
-            task.CategoryId = isProject ? null : input.CategoryId;
+            task.CategoryId = input.CategoryId;
             task.Title = input.Title;
             task.Description = input.Description?.Trim();
             task.Status = input.Status;

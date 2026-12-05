@@ -101,7 +101,7 @@
     </section>
 
     <section class="life-card" aria-labelledby="actListTitle">
-        <div class="section-heading"><div><h3 id="actListTitle">Hoạt động đã ghi nhận</h3><p>Bản ghi thực tế, không gồm hoạt động chỉ nằm trong kế hoạch</p></div></div>
+        <div class="section-heading"><div><h3 id="actListTitle">Hoạt động đã ghi nhận</h3><p>Nhấp vào từng dòng để xem chi tiết, hoặc bấm Sửa / Xóa.</p></div></div>
         <nav class="life-chips" aria-label="Lọc theo thời gian và danh mục">
             <a class="life-chip @(Model.Range == "7" ? "active" : "")" asp-action="Activity" asp-route-range="7" asp-route-category="@Model.Category">7 ngày</a>
             <a class="life-chip @(Model.Range == "30" ? "active" : "")" asp-action="Activity" asp-route-range="30" asp-route-category="@Model.Category">30 ngày</a>
@@ -117,22 +117,32 @@
                     <tbody>
                         @foreach (var i in Model.Items)
                         {
-                            <tr>
+                            <tr class="is-clickable-card"
+                                tabindex="0"
+                                role="button"
+                                aria-label="Xem chi tiết hoạt động @i.Name"
+                                data-open="activityModal" data-mode="detail" data-editable="true"
+                                data-id="@i.Id" data-name="@i.Name" data-category="@i.CategoryKey"
+                                data-categorylabel="@i.CategoryLabel"
+                                data-activitydate="@i.DateKey" data-datelabel="@i.DateLabel"
+                                data-starttime="@(i.StartTime?.ToString("HH:mm"))"
+                                data-location="@i.Location"
+                                data-planactivityid="@i.PlanActivityId"
+                                data-durationmin="@i.Minutes" data-durationlabel="@i.DurationLabel"
+                                data-notes="@(string.IsNullOrWhiteSpace(i.Notes) ? "Không có ghi chú" : i.Notes)">
                                 <td class="muted">@i.DateLabel</td>
                                 <td><strong>@i.Name</strong>@if (!string.IsNullOrWhiteSpace(i.Notes)) { <span class="row-sub">@i.Notes</span> }</td>
                                 <td><span class="life-tag">@i.CategoryLabel</span></td>
                                 <td>@i.DurationLabel</td>
                                 <td class="right">
                                     <span class="row-actions">
-                                        <button type="button" class="row-btn" data-open="activityModal" data-mode="detail" data-editable="true"
+                                        <button type="button" class="row-btn" data-open="activityModal" data-mode="edit" data-title="Chỉnh sửa hoạt động"
                                                 data-id="@i.Id" data-name="@i.Name" data-category="@i.CategoryKey"
-                                                data-categorylabel="@i.CategoryLabel"
-                                                data-activitydate="@i.DateKey" data-datelabel="@i.DateLabel"
-                                                data-starttime="@(i.StartTime?.ToString("HH:mm"))"
-                                                data-location="@i.Location"
-                                                data-planactivityid="@i.PlanActivityId"
-                                                data-durationmin="@i.Minutes" data-durationlabel="@i.DurationLabel"
-                                                data-notes="@(string.IsNullOrWhiteSpace(i.Notes) ? "Không có ghi chú" : i.Notes)">Chi tiết</button>
+                                                data-activitydate="@i.DateKey" data-starttime="@(i.StartTime?.ToString("HH:mm"))"
+                                                data-location="@i.Location" data-planactivityid="@i.PlanActivityId"
+                                                data-durationmin="@i.Minutes" data-notes="@i.Notes">Sửa</button>
+                                        <button type="button" class="row-btn danger" data-open="activityModal" data-mode="delete"
+                                                data-title="Xác nhận xóa hoạt động" data-id="@i.Id" data-name="@i.Name">Xóa</button>
                                     </span>
                                 </td>
                             </tr>

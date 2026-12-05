@@ -124,6 +124,7 @@ public sealed class KnowledgeService
         Document d,
         IReadOnlyDictionary<int, string> courseNames,
         IReadOnlyDictionary<int, string> projectNames,
+        IReadOnlyDictionary<int, string>? taskNames = null,
         bool isShared = false,
         string? sharedByName = null)
     {
@@ -146,11 +147,23 @@ public sealed class KnowledgeService
                 : d.FileSizeKb.Value + " KB";
         }
 
+        string moduleKey = "general";
         string? linkedTo = null;
         if (d.CourseId.HasValue)
-            linkedTo = courseNames.TryGetValue(d.CourseId.Value, out var cn) ? "Môn học: " + cn : "Môn học";
+        {
+            moduleKey = "study";
+            linkedTo = courseNames.TryGetValue(d.CourseId.Value, out var cn) ? "Học tập: " + cn : "Học tập";
+        }
         else if (d.ProjectId.HasValue)
+        {
+            moduleKey = "project";
             linkedTo = projectNames.TryGetValue(d.ProjectId.Value, out var pn) ? "Dự án: " + pn : "Dự án";
+        }
+        else if (d.TaskId.HasValue)
+        {
+            moduleKey = "task";
+            linkedTo = taskNames != null && taskNames.TryGetValue(d.TaskId.Value, out var tn) ? "Công việc: " + tn : "Công việc";
+        }
 
         return new KnowledgeDocCard
         {
@@ -162,6 +175,7 @@ public sealed class KnowledgeService
             SizeLabel = sizeLabel,
             UploadedAt = d.UploadedAt,
             LinkedTo = linkedTo,
+            ModuleKey = moduleKey,
             IsShared = isShared,
             CanDelete = !isShared,
             SharedByName = sharedByName
@@ -253,8 +267,11 @@ public sealed class KnowledgeService
         var projectNames = await _context.Projects.AsNoTracking()
             .Where(p => p.CreatedBy == userId)
             .ToDictionaryAsync(p => p.Id, p => p.Name);
+        var taskNames = await _context.Tasks.AsNoTracking()
+            .Where(t => t.UserId == userId)
+            .ToDictionaryAsync(t => t.Id, t => t.Title);
 
-        return docs.Select(d => MapDocCard(d, courseNames, projectNames)).ToList();
+        return docs.Select(d => MapDocCard(d, courseNames, projectNames, taskNames)).ToList();
     }
 
     private async System.Threading.Tasks.Task SyncNoteTagsAsync(int userId, int noteId, string? tagsRaw)
@@ -457,14 +474,18 @@ public sealed class KnowledgeService
         };
     }
 
-    public async Task<KnowledgeDocumentsPageViewModel> GetDocumentsPageAsync(int userId, string? q, string? kind)
+    public async Task<KnowledgeDocumentsPageViewModel> GetDocumentsPageAsync(int userId, string? q, string? kind, string? module = null)
     {
         var all = await MapDocumentCardsAsync(userId);
         var key = string.IsNullOrWhiteSpace(kind) ? "all" : kind.Trim().ToLowerInvariant();
         if (key is not ("all" or "pdf" or "word" or "excel" or "ppt" or "image" or "other")) key = "all";
 
+        var mod = string.IsNullOrWhiteSpace(module) ? "all" : module.Trim().ToLowerInvariant();
+        if (mod is not ("all" or "general" or "study" or "project" or "task")) mod = "all";
+
         IEnumerable<KnowledgeDocCard> filtered = all;
         if (key != "all") filtered = filtered.Where(d => d.Kind == key);
+        if (mod != "all") filtered = filtered.Where(d => d.ModuleKey == mod);
         if (!string.IsNullOrWhiteSpace(q))
             filtered = filtered.Where(d => d.FileName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase));
 
@@ -475,6 +496,7 @@ public sealed class KnowledgeService
         var sharedAll = await MapSharedDocCardsAsync(userId);
         IEnumerable<KnowledgeDocCard> sharedFiltered = sharedAll;
         if (key != "all") sharedFiltered = sharedFiltered.Where(d => d.Kind == key);
+        if (mod != "all") sharedFiltered = sharedFiltered.Where(d => d.ModuleKey == mod);
         if (!string.IsNullOrWhiteSpace(q))
             sharedFiltered = sharedFiltered.Where(d => d.FileName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase));
 
@@ -482,10 +504,12 @@ public sealed class KnowledgeService
         {
             Q = q,
             Kind = key,
+            Module = mod,
             TotalCount = all.Count,
             Items = filtered.OrderByDescending(d => d.UploadedAt).ToList(),
             SharedItems = sharedFiltered.OrderByDescending(d => d.UploadedAt).ToList(),
             KindCounts = all.GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Count()),
+            ModuleCounts = all.GroupBy(d => d.ModuleKey).ToDictionary(g => g.Key, g => g.Count()),
             StorageUsedText = (totalKb / 1024m).ToString("0.0", Vi) + " MB",
             GoogleDriveConnected = await _drive.IsConnectedAsync(userId)
         };

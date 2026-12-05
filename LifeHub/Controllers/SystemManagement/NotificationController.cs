@@ -142,6 +142,7 @@ public class NotificationController : Controller
     public async Task<IActionResult> Recent()
     {
         var userId = User.GetUserId();
+        await _smartReminders.SyncForUserAsync(userId);
 
         var unread = await _context.Notifications
             .AsNoTracking()

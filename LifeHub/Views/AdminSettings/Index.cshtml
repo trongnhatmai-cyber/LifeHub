@@ -41,7 +41,7 @@
         <div class="ad-card-head"><div><h2 id="stInfo">Thông tin hệ thống</h2><p>Tên và mô tả hiển thị cho người dùng (trang bảo trì và thông báo).</p></div></div>
         <form method="post" asp-action="Info">
             <div class="ad-form-grid">
-                <div class="ad-field"><label for="stName">Tên ứng dụng</label><input class="ad-input" id="stName" name="AppName" value="@s.AppName" maxlength="60" required /></div>
+                <div class="ad-field"><label for="stName">Tên ứng dụng <span class="ad-req">*</span></label><input class="ad-input" id="stName" name="AppName" value="@s.AppName" maxlength="60" required /></div>
                 <div class="ad-field"><label for="stVer">Phiên bản</label><input class="ad-input" id="stVer" value="@Model.AppVersion" readonly aria-describedby="stVerHelp" /><small class="ad-help" id="stVerHelp">Lấy từ bản phát hành, không chỉnh ở đây.</small></div>
                 <div class="ad-field is-full"><label for="stDesc">Mô tả hệ thống</label><textarea class="ad-textarea" id="stDesc" name="Description" rows="3" maxlength="300">@s.Description</textarea></div>
             </div>
@@ -60,7 +60,7 @@
                     <span><strong>Cho phép đăng ký tài khoản mới</strong><small>Tắt để tạm dừng đăng ký; người dùng hiện có vẫn đăng nhập bình thường.</small></span>
                 </label>
                 <div class="ad-field">
-                    <label for="stPwd">Độ dài mật khẩu tối thiểu</label>
+                    <label for="stPwd">Độ dài mật khẩu tối thiểu <span class="ad-req">*</span></label>
                     <input class="ad-input" id="stPwd" name="MinPasswordLength" type="number" min="8" max="64" value="@s.MinPasswordLength" required aria-describedby="stPwdHelp" />
                     <small class="ad-help" id="stPwdHelp">Từ 8 đến 64 ký tự. Áp dụng khi đăng ký và đổi mật khẩu.</small>
                 </div>

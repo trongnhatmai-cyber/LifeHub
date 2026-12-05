@@ -69,13 +69,16 @@
 
             <footer class="time-modal-foot">
                 <button type="button" class="time-btn danger-outline" data-delete-detail data-if-editable hidden>Xóa</button>
-                <button type="button" class="time-btn" data-duplicate-detail data-if-editable hidden>Nhân bản</button>
-                <form asp-controller="Time" asp-action="CompleteEvent" method="post" class="inline-form" data-if-editable hidden>
-                    <input type="hidden" name="Id" value="" data-time-id-input />
+                <form asp-controller="Time" asp-action="CompleteEvent" method="post" class="inline-form" data-status-complete-form hidden>
+                    <input type="hidden" name="id" value="" data-time-id-input />
                     <button type="submit" class="time-btn">Hoàn thành</button>
                 </form>
+                <form asp-controller="Time" asp-action="UncompleteEvent" method="post" class="inline-form" data-status-uncomplete-form hidden>
+                    <input type="hidden" name="id" value="" data-time-id-input />
+                    <button type="submit" class="time-btn">Chưa hoàn thành</button>
+                </form>
                 <button type="button" class="time-btn" data-close>Đóng</button>
-                <a class="time-btn primary" data-origin-link data-if-readonly href="#" hidden>Mở trong <span data-text="origin"></span></a>
+                <a class="time-btn" data-origin-link href="#" hidden>Mở trong <span data-text="origin"></span></a>
                 <button type="button" class="time-btn primary" data-edit-detail data-if-editable hidden>Chỉnh sửa</button>
             </footer>
         </section>

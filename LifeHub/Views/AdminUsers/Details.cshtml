@@ -134,7 +134,7 @@
                     <button type="submit" class="ad-btn ad-btn-block @(otherRole == UserRole.Admin ? "" : "ad-btn-danger-o")"
                             data-confirm data-title="@(otherRole == UserRole.Admin ? "Cấp quyền quản trị viên?" : "Thu hồi quyền quản trị viên?")"
                             data-tone="@(otherRole == UserRole.Admin ? "danger" : "")" data-label="Đổi vai trò"
-                            data-text="@(otherRole == UserRole.Admin ? Model.FullName + " sẽ có toàn quyền truy cập khu vực quản trị." : Model.FullName + " sẽ trở thành người dùng thường và mất quyền truy cập khu vực quản trị.")">
+                            data-text="@(otherRole == UserRole.Admin ? Model.FullName + " sẽ được cấp quyền Admin cấp dưới (có thể điều chỉnh chi tiết trong Vai trò & phân quyền)." : Model.FullName + " sẽ trở thành người dùng thường và mất quyền truy cập khu vực quản trị.")">
                         @(otherRole == UserRole.Admin ? "Cấp quyền quản trị viên" : "Chuyển thành người dùng")
                     </button>
                 </form>
@@ -152,11 +152,11 @@
             {
                 <form method="post" asp-controller="AdminUsers" asp-action="Notify" asp-route-id="@Model.Id" class="ad-form">
                     <div class="ad-field">
-                        <label for="nTitle">Tiêu đề</label>
+                        <label for="nTitle">Tiêu đề <span class="ad-req">*</span></label>
                         <input id="nTitle" class="ad-input" name="title" maxlength="150" required />
                     </div>
                     <div class="ad-field">
-                        <label for="nMsg">Nội dung</label>
+                        <label for="nMsg">Nội dung <span class="ad-req">*</span></label>
                         <textarea id="nMsg" class="ad-input" name="message" rows="4" maxlength="1000" required></textarea>
                     </div>
                     <button type="submit" class="ad-btn ad-btn-primary ad-btn-block">Gửi thông báo</button>

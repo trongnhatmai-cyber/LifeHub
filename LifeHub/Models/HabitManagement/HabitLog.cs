@@ -11,4 +11,5 @@ public class HabitLog
     public bool IsCompleted { get; set; } = true;
     public int CountValue { get; set; } = 1;
     public string? Note { get; set; }
+    public DateTime? CheckedAt { get; set; }
 }

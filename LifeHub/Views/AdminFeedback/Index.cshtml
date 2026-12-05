@@ -136,7 +136,7 @@
                 <tbody>
                     @foreach (var r in Model.Rows)
                     {
-                        <tr>
+                        <tr data-href="@Url.Action("Details", "AdminFeedback", new { id = r.Id })">
                             <td class="ad-code">@FeedbackLabels.Code(r.Id)</td>
                             <td><a class="ad-t-title" asp-action="Details" asp-route-id="@r.Id" title="@r.Title">@r.Title</a></td>
                             <td><span class="ad-t-title" style="font-weight:600">@r.SenderName</span><span class="ad-t-sub">@r.SenderEmail</span></td>

@@ -401,6 +401,52 @@
             return;
         }
 
+        // Lọc cột mốc trên trang Tổng quan dự án
+        var msFilterBtn = e.target.closest('[data-ms-filter]');
+        if (msFilterBtn) {
+            var msKey = msFilterBtn.getAttribute('data-ms-filter') || 'all';
+            Array.prototype.forEach.call(page.querySelectorAll('[data-ms-filter]'), function (btn) {
+                var active = btn === msFilterBtn;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            var msTable = document.getElementById('overviewMilestoneTable');
+            var msEmpty = document.getElementById('overviewMilestoneEmpty');
+            if (msTable) {
+                var rows = Array.prototype.slice.call(msTable.querySelectorAll('tbody tr[data-ms-item]'));
+                var shown = 0;
+                rows.forEach(function (r) {
+                    var state = r.getAttribute('data-ms-state');
+                    var week7 = r.getAttribute('data-ms-week7') === 'true';
+                    var ok = msKey === 'all'
+                        || (msKey === 'open' && state === 'open')
+                        || (msKey === 'done' && state === 'done')
+                        || (msKey === 'week7' && week7);
+                    r.hidden = !ok;
+                    if (ok) shown++;
+                });
+                if (msEmpty) msEmpty.hidden = shown > 0;
+            }
+            return;
+        }
+
+        // Mở chi tiết / sửa / xóa cột mốc (bỏ qua khi bấm vào nút/form bên trong)
+        var msRow = e.target.closest('[data-ms-detail-open]');
+        if (msRow && !e.target.closest('button, a, form, input')) {
+            openMilestoneDetail(msRow);
+            return;
+        }
+
+        var msModal = document.getElementById('milestoneDetailModal');
+        if (msModal && e.target.closest('[data-ms-switch-edit]')) {
+            setMilestoneSection(msModal, 'edit');
+            return;
+        }
+        if (msModal && e.target.closest('[data-ms-switch-detail]')) {
+            setMilestoneSection(msModal, 'detail');
+            return;
+        }
+
         var closer = e.target.closest('[data-modal-close]');
         if (closer) {
             closeModal(closer.closest('.project-modal'));
@@ -419,12 +465,69 @@
             return;
         }
 
-        // Enter trên thẻ nhiệm vụ (không phải nút) cũng mở chi tiết
-        if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-task-card][data-modal-open]')) {
-            var modal = document.getElementById(e.target.getAttribute('data-modal-open'));
-            if (modal) openModal(modal, e.target);
+        // Enter trên thẻ nhiệm vụ hoặc dòng cột mốc cũng mở chi tiết
+        if (e.key === 'Enter' && e.target.matches) {
+            if (e.target.matches('[data-task-card][data-modal-open]')) {
+                var modal = document.getElementById(e.target.getAttribute('data-modal-open'));
+                if (modal) openModal(modal, e.target);
+            } else if (e.target.matches('[data-ms-detail-open]')) {
+                openMilestoneDetail(e.target);
+            }
         }
     });
+
+    function setMilestoneSection(msModal, secName) {
+        Array.prototype.forEach.call(msModal.querySelectorAll('[data-ms-section]'), function (sec) {
+            sec.hidden = sec.getAttribute('data-ms-section') !== secName;
+        });
+        var h2 = document.getElementById('msDetailModalTitle');
+        if (h2) h2.textContent = secName === 'edit' ? 'Chỉnh sửa cột mốc' : 'Chi tiết cột mốc';
+    }
+
+    function openMilestoneDetail(trigger) {
+        var msModal = document.getElementById('milestoneDetailModal');
+        if (!msModal) return;
+
+        var id = trigger.dataset.id || '';
+        var pid = trigger.dataset.projectid || '';
+        var title = trigger.dataset.title || '';
+        var due = trigger.dataset.duedate || '';
+        var completed = trigger.dataset.completed === 'true';
+        var canToggle = trigger.dataset.cantoggle === 'true';
+
+        var map = {
+            title: title,
+            projectname: trigger.dataset.projectname || '—',
+            duelabel: trigger.dataset.duelabel || '—',
+            duetext: trigger.dataset.duetext || '—'
+        };
+        Object.keys(map).forEach(function (k) {
+            var el = msModal.querySelector('[data-ms-text="' + k + '"]');
+            if (el) el.textContent = map[k];
+        });
+
+        Array.prototype.forEach.call(msModal.querySelectorAll('[data-ms-id]'), function (i) { i.value = id; });
+        Array.prototype.forEach.call(msModal.querySelectorAll('[data-ms-projectid]'), function (i) { i.value = pid; });
+        Array.prototype.forEach.call(msModal.querySelectorAll('[data-ms-manage-only]'), function (el) {
+            el.hidden = !canToggle;
+        });
+
+        var toggleBtn = msModal.querySelector('[data-ms-toggle-btn]');
+        if (toggleBtn) toggleBtn.textContent = completed ? 'Chưa hoàn thành' : 'Đánh dấu hoàn thành';
+
+        var link = msModal.querySelector('[data-ms-project-link]');
+        if (link) link.href = trigger.dataset.projecturl || '#';
+
+        var editTitle = msModal.querySelector('[data-ms-edit-title]');
+        if (editTitle) editTitle.value = title;
+        var editDue = msModal.querySelector('[data-ms-edit-due]');
+        if (editDue) editDue.value = due;
+        var editDone = msModal.querySelector('[data-ms-edit-done]');
+        if (editDone) editDone.checked = completed;
+
+        setMilestoneSection(msModal, 'detail');
+        openModal(msModal, trigger);
+    }
 
     // Sau khi POST, Controller redirect về #task-ID để mở lại đúng nhiệm vụ
     var hashMatch = /^#task-(\d+)$/.exec(window.location.hash);

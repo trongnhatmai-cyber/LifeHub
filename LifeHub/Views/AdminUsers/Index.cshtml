@@ -137,7 +137,7 @@
                     {
                         var st = AdminUserText.Status(r.Active, r.EmailVerified);
                         var avatarOk = !string.IsNullOrWhiteSpace(r.AvatarUrl) && (r.AvatarUrl!.StartsWith("/") || r.AvatarUrl.StartsWith("https://"));
-                        <tr>
+                        <tr data-href="@Url.Action("Details", "AdminUsers", new { id = r.Id })">
                             <td data-label="Người dùng">
                                 <a class="ad-user" asp-controller="AdminUsers" asp-action="Details" asp-route-id="@r.Id">
                                     <span class="ad-avatar" aria-hidden="true">

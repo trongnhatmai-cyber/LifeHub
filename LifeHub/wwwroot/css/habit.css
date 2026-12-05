@@ -464,8 +464,37 @@ html[data-theme="dark"] .habit-page .streak-chip { color: var(--habit-accent); }
 .habit-page .heat-cell.l4 { background: var(--habit-l4); border-color: transparent; }
 .habit-page .heat-cell.none { background: transparent; border-style: dashed; }
 .habit-page .heat-cell.today { outline: 2px solid var(--habit-text); outline-offset: 1px; }
-.habit-page .heat-legend { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--habit-muted); font-size: var(--fs-detail-label); }
+.habit-page .heat-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; color: var(--habit-muted); font-size: var(--fs-detail-label); }
 .habit-page .heat-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--habit-border); }
+.habit-page .heat-legend i.missed-swatch { border-color: rgba(220, 38, 38, .45); background: rgba(220, 38, 38, .12); border-style: dashed; }
+.habit-page .heat-legend-sep { margin: 0 4px; }
+
+/* Lịch heatmap theo tháng (7 cột Thứ 2 - Chủ nhật) */
+.habit-page .heat-cal-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; text-align: center; font-size: var(--fs-2xs); font-weight: 700; color: var(--habit-muted); }
+.habit-page .heat-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.habit-page .heat-cal-spacer { display: block; }
+.habit-page .heat-cal-cell {
+    display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 1 / 0.82; border-radius: 8px; padding: 0;
+    background: var(--habit-l0); border: 1px solid var(--habit-border);
+    color: var(--habit-text); font-size: var(--fs-xs); font-weight: 700;
+    cursor: pointer; transition: transform .12s ease, border-color .15s ease;
+}
+.habit-page .heat-cal-cell:not(:disabled):hover { transform: translateY(-1px); border-color: var(--habit-accent); }
+.habit-page .heat-cal-cell.l1 { background: var(--habit-l1); border-color: transparent; }
+.habit-page .heat-cal-cell.l2 { background: var(--habit-l2); border-color: transparent; }
+.habit-page .heat-cal-cell.l3 { background: var(--habit-l3); border-color: transparent; color: #fff; }
+.habit-page .heat-cal-cell.l4 { background: var(--habit-l4); border-color: transparent; color: #fff; }
+.habit-page .heat-cal-cell.none { background: transparent; border-style: dashed; color: var(--habit-muted); }
+.habit-page .heat-cal-cell.missed { background: rgba(220, 38, 38, .08); border: 1px dashed rgba(220, 38, 38, .42); color: #b91c1c; }
+.habit-page .heat-cal-cell.today { outline: 2px solid var(--habit-text); outline-offset: 1px; }
+.habit-page .heat-cal-cell.future { opacity: .4; cursor: default; }
+.habit-page .habit-cal-filter { display: flex; gap: 8px; align-items: center; }
+.habit-page .habit-cal-filter .habit-select { height: 34px; padding: 0 10px; border: 1px solid var(--habit-border); border-radius: 10px; background: var(--habit-card); color: var(--habit-text); font-size: var(--fs-sm); font-weight: 600; }
+.habit-page .habit-missed-toggle-wrap { display: flex; justify-content: center; margin-top: 12px; }
+.habit-page .habit-day-detail-list { display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
+html[data-theme="dark"] .habit-page .heat-cal-cell.missed,
+:root[data-theme="dark"] .habit-page .heat-cal-cell.missed { color: #fca5a5; }
 
 /* Lịch streak 30 ngày của một thói quen */
 .habit-page .streak-card { padding: 18px; margin-bottom: 14px; border: 1px solid var(--habit-border); border-left: 4px solid var(--habit-color, var(--habit-accent)); border-radius: 16px; background: var(--habit-bg); box-shadow: var(--habit-shadow); }

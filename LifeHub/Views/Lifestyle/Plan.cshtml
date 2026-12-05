@@ -127,10 +127,16 @@
                                         <td class="right">
                                             @if (isScheduledToday)
                                             {
+                                                var isDone = a.State == "done";
                                                 <form asp-controller="Lifestyle" asp-action="TogglePlanActivity" method="post" class="inline-form">
                                                     <input type="hidden" name="planActivityId" value="@a.Id" />
                                                     <input type="hidden" name="date" value="@todayKey" />
-                                                    <button type="submit" class="row-btn">@(a.State == "done" ? "✓ Đã xong" : "Hoàn thành")</button>
+                                                    <button type="submit"
+                                                            class="step-circle @(isDone ? "is-done" : "")"
+                                                            title="@(isDone ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu hoàn thành")"
+                                                            aria-label="@(isDone ? "Bỏ đánh dấu " + a.Name : "Đánh dấu " + a.Name)">
+                                                        <span aria-hidden="true">@(isDone ? "✓" : "")</span>
+                                                    </button>
                                                 </form>
                                             }
                                             else

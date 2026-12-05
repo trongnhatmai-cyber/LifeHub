@@ -41,15 +41,16 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         {
             get
             {
-                return NotificationType.ToLowerInvariant() switch
-                {
-                    "project" or "project_invitation" => "project",
-                    "task" => "task",
-                    "study" => "study",
-                    "reminder" or "time" => "time",
-                    "system" => "system",
-                    _ => "other"
-                };
+                var t = (NotificationType ?? "").Trim().ToLowerInvariant();
+                if (t is "system" or "achievement" or "security" or "admin") return "system";
+                if (t.StartsWith("project")) return "project";
+                if (t.StartsWith("task")) return "task";
+                if (t.StartsWith("study") || t.StartsWith("assignment") || t.StartsWith("course")) return "study";
+                if (t.StartsWith("goal")) return "goal";
+                if (t.StartsWith("budget") || t.StartsWith("finance") || t.StartsWith("saving")) return "finance";
+                if (t is "reminder" or "time" || t.StartsWith("pomodoro") || t.StartsWith("event")) return "time";
+                if (t.StartsWith("share") || t.StartsWith("knowledge") || t.StartsWith("note")) return "knowledge";
+                return "other";
             }
         }
 
@@ -58,7 +59,10 @@ namespace LifeHub.Models.ViewModels.SystemManagement
             "project" => "users",
             "task" => "briefcase",
             "study" => "book",
+            "goal" => "target",
+            "finance" => "wallet",
             "time" => "clock",
+            "knowledge" => "file",
             "system" => "info",
             _ => "bell"
         };
@@ -68,7 +72,10 @@ namespace LifeHub.Models.ViewModels.SystemManagement
             "project" => "purple",
             "task" => "blue",
             "study" => "green",
+            "goal" => "orange",
+            "finance" => "red",
             "time" => "orange",
+            "knowledge" => "blue",
             "system" => "gray",
             _ => "gray"
         };

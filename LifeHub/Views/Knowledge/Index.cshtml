@@ -117,45 +117,6 @@
                     </div>
                 }
             </section>
-
-            <section class="know-card">
-                <div class="section-heading">
-                    <div><h3>Tài liệu mới tải lên</h3><p>Tệp gần nhất trong thư viện</p></div>
-                    <a class="section-link" asp-action="Documents">Mở thư viện</a>
-                </div>
-                @if (Model.RecentDocuments.Count == 0)
-                {
-                    <div class="know-empty"><strong>Chưa có tài liệu</strong>Bấm “Tải tài liệu lên” để thêm tệp đầu tiên.</div>
-                }
-                else
-                {
-                    <div class="doc-rows">
-                        @foreach (var d in Model.RecentDocuments)
-                        {
-                            <div class="doc-row is-clickable-card"
-                                 role="button" tabindex="0"
-                                 aria-label="Xem chi tiết tài liệu @d.FileName"
-                                 data-open="documentModal" data-mode="detail" data-deletable="true"
-                                 data-id="@d.Id" data-name="@d.FileName" data-badge="@d.Badge"
-                                 data-kindlabel="@d.KindLabel" data-sizelabel="@d.SizeLabel"
-                                 data-uploadedlabel="@d.UploadedAt.ToString("dd/MM/yyyy")"
-                                 data-linkedto="@(d.LinkedTo ?? "Thư viện kiến thức")"
-                                 data-downloadurl="@Url.Action("Download", "Knowledge", new { id = d.Id })">
-                                <div class="doc-head">
-                                    <span class="file-badge ft-@d.Kind" aria-hidden="true">@d.Badge</span>
-                                    <div class="doc-title">
-                                        <h3 title="@d.FileName">@d.FileName</h3>
-                                        <small>@d.SizeLabel · @d.UploadedAt.ToString("dd/MM/yyyy")</small>
-                                    </div>
-                                </div>
-                                <div class="row-actions">
-                                    <a class="know-btn small primary" asp-action="Download" asp-route-id="@d.Id">Tải xuống</a>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-            </section>
         </div>
 
         <div class="know-stack">
@@ -201,6 +162,45 @@
                             </li>
                         }
                     </ul>
+                }
+            </section>
+
+            <section class="know-card">
+                <div class="section-heading">
+                    <div><h3>Tài liệu mới tải lên</h3><p>Tệp gần nhất trong thư viện</p></div>
+                    <a class="section-link" asp-action="Documents">Mở thư viện</a>
+                </div>
+                @if (Model.RecentDocuments.Count == 0)
+                {
+                    <div class="know-empty"><strong>Chưa có tài liệu</strong>Bấm “Tải tài liệu lên” để thêm tệp đầu tiên.</div>
+                }
+                else
+                {
+                    <div class="doc-rows">
+                        @foreach (var d in Model.RecentDocuments)
+                        {
+                            <div class="doc-row is-clickable-card"
+                                 role="button" tabindex="0"
+                                 aria-label="Xem chi tiết tài liệu @d.FileName"
+                                 data-open="documentModal" data-mode="detail" data-deletable="true"
+                                 data-id="@d.Id" data-name="@d.FileName" data-badge="@d.Badge"
+                                 data-kindlabel="@d.KindLabel" data-sizelabel="@d.SizeLabel"
+                                 data-uploadedlabel="@d.UploadedAt.ToString("dd/MM/yyyy")"
+                                 data-linkedto="@(d.LinkedTo ?? "Thư viện kiến thức")"
+                                 data-downloadurl="@Url.Action("Download", "Knowledge", new { id = d.Id })">
+                                <div class="doc-head">
+                                    <span class="file-badge ft-@d.Kind" aria-hidden="true">@d.Badge</span>
+                                    <div class="doc-title">
+                                        <h3 title="@d.FileName">@d.FileName</h3>
+                                        <small>@d.SizeLabel · @d.UploadedAt.ToString("dd/MM/yyyy")</small>
+                                    </div>
+                                </div>
+                                <div class="row-actions">
+                                    <a class="know-btn small primary" asp-action="Download" asp-route-id="@d.Id">Tải xuống</a>
+                                </div>
+                            </div>
+                        }
+                    </div>
                 }
             </section>
         </div>

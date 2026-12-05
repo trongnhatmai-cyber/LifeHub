@@ -27,8 +27,9 @@
         ? Math.Min(100, (double)(monthlyBudget.Spent / monthlyBudget.Limit * 100m))
         : 0;
 
-    // Màu thanh tiến độ: từ 80% cảnh báo, từ 100% vượt hạn mức (class warn / over trong finance.css mục 8)
+    // Màu thanh tiến độ: từ 80% cảnh báo, từ 100% vượt hạn mức; riêng phân bổ chi tiêu >= 90% đổi màu đỏ đen
     string Bar(double pct) => pct >= 100 ? "over" : pct >= 80 ? "warn" : "";
+    string AllocBar(double pct) => pct >= 90 ? "critical-red-black" : pct >= 80 ? "warn" : "";
     string W(double pct) => pct.ToString("0.#", CultureInfo.InvariantCulture);
 }
 
@@ -164,7 +165,7 @@
                             : Model.TotalExpense > 0
                                 ? Math.Min(100, Math.Round((double)(cat.Spent / Model.TotalExpense * 100m)))
                                 : 0;
-                        <div class="category-item">
+                        <div class="category-item @(pct >= 90 ? "is-critical" : "")">
                             <div class="category-info">
                                 <span>@cat.Name</span>
                                 @if (cat.Limit > 0)
@@ -180,7 +181,7 @@
                                     <strong>@FinanceFormat.Money(cat.Spent)</strong>
                                 }
                             </div>
-                            <div class="progress-track"><i class="@(cat.Limit > 0 ? Bar(pct) : "")" style="width:@W(pct)%"></i></div>
+                            <div class="progress-track"><i class="@AllocBar(pct)" style="width:@W(pct)%"></i></div>
                         </div>
                     }
                     @if (uncategorizedExpense > 0)
@@ -188,12 +189,12 @@
                         double pct = Model.TotalExpense > 0
                             ? Math.Min(100, Math.Round((double)(uncategorizedExpense / Model.TotalExpense * 100m)))
                             : 0;
-                        <div class="category-item">
+                        <div class="category-item @(pct >= 90 ? "is-critical" : "")">
                             <div class="category-info">
                                 <span>Chưa phân loại</span>
                                 <strong>@FinanceFormat.Money(uncategorizedExpense) (@W(pct)%)</strong>
                             </div>
-                            <div class="progress-track"><i style="width:@W(pct)%"></i></div>
+                            <div class="progress-track"><i class="@AllocBar(pct)" style="width:@W(pct)%"></i></div>
                         </div>
                     }
                 </div>
@@ -286,7 +287,7 @@
     <!-- LỊCH SỬ GIAO DỊCH (lọc nhanh phía trình duyệt trên các hàng Razor đã render sẵn) -->
     <section class="finance-card finance-block">
         <div class="section-heading">
-            <div><h3>Lịch sử giao dịch</h3><p>Các giao dịch trong 6 tháng gần đây</p></div>
+            <div><h3>Lịch sử giao dịch</h3><p>5 giao dịch gần nhất</p></div>
             <div class="heading-actions">
                 <select class="finance-select" id="transactionFilter" aria-label="Lọc loại giao dịch">
                     <option value="all" selected>Tất cả giao dịch</option>
@@ -313,7 +314,7 @@
                 <tbody id="transactionBody">
                     @if (Model.Transactions != null)
                     {
-                        foreach (var t in Model.Transactions)
+                        foreach (var t in Model.Transactions.Take(5))
                         {
                             var kind = (t.Type ?? "").ToLowerInvariant();
                             var typeLabel = kind == "income" ? "Thu nhập" : kind == "transfer" ? "Chuyển tiền" : "Chi tiêu";

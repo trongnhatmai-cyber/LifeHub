@@ -64,6 +64,7 @@ namespace LifeHub.Models.ViewModels.HabitManagement
         public bool DoneOnDate { get; set; }
         public int CountOnDate { get; set; }
         public string NoteOnDate { get; set; } = "";
+        public string CheckedTimeOnDate { get; set; } = "";
 
         public int Rate7 { get; set; }
 
@@ -83,6 +84,14 @@ namespace LifeHub.Models.ViewModels.HabitManagement
         public string StatusCss => Active ? "submitted" : "upcoming";
     }
 
+    public class HabitDayDetailEntry
+    {
+        public string Title { get; set; } = "";
+        public string Color { get; set; } = "#4f46e5";
+        public int Count { get; set; } = 1;
+        public string TimeText { get; set; } = "";
+    }
+
     /// <summary>Một ô ngày trong heatmap hoặc lịch streak. Level 0–4 (0 = không có, 4 = hoàn thành cao nhất).</summary>
     public class HabitDayCell
     {
@@ -91,7 +100,18 @@ namespace LifeHub.Models.ViewModels.HabitManagement
         public int Done { get; set; }
         public int Total { get; set; }
         public bool IsToday { get; set; }
-        public string Tip => Total <= 0 ? $"{Date:dd/MM}: chưa có thói quen" : $"{Date:dd/MM}: {Done}/{Total} thói quen";
+        public bool IsFuture { get; set; }
+        public List<HabitDayDetailEntry> Entries { get; set; } = new();
+        public string Tip => IsFuture ? $"{Date:dd/MM}: chưa tới ngày" : Total <= 0 ? $"{Date:dd/MM}: chưa có thói quen" : $"{Date:dd/MM}: {Done}/{Total} thói quen";
+    }
+
+    public class HabitMonthCalendarViewModel
+    {
+        public int Month { get; set; }
+        public int Year { get; set; }
+        public string MonthLabel { get; set; } = "";
+        public int LeadingEmptyDays { get; set; }
+        public List<HabitDayCell> Cells { get; set; } = new();
     }
 
     // ---------------- 01 Overview ----------------
@@ -105,7 +125,9 @@ namespace LifeHub.Models.ViewModels.HabitManagement
         public List<HabitCardItem> Today { get; set; } = new();
         public List<HabitCardItem> TopStreaks { get; set; } = new();
         public List<HabitCardItem> Attention { get; set; } = new();   // chuỗi đang có nhưng hôm nay chưa check-in
-        public List<HabitDayCell> Heatmap { get; set; } = new();      // 30 ngày gần nhất
+        public List<HabitDayCell> Heatmap { get; set; } = new();      // giữ tương thích ngược
+        public HabitMonthCalendarViewModel CurrentMonthHeatmap { get; set; } = new();
+        public HabitMonthCalendarViewModel PrevMonthHeatmap { get; set; } = new();
         public List<HabitGoalOption> Goals { get; set; } = new();
     }
 
@@ -182,9 +204,13 @@ namespace LifeHub.Models.ViewModels.HabitManagement
     public class HabitStatisticsViewModel
     {
         public int Range { get; set; } = 30;                // 7 | 30 | 90
+        public int SelectedMonth { get; set; }
+        public int SelectedYear { get; set; }
+        public List<int> AvailableYears { get; set; } = new();
+        public HabitMonthCalendarViewModel ActivityCalendar { get; set; } = new();
         public int OverallRate { get; set; }
         public int TotalCompletions { get; set; }
-        public int MissedDays { get; set; }                 // chỉ tính thói quen hằng ngày
+        public int MissedDays { get; set; }                 // chỉ tính thói quen hằng ngày trong 30 ngày gần đây
         public int HabitCount { get; set; }
         public int BestCurrent { get; set; }
         public int BestEver { get; set; }

@@ -31,10 +31,10 @@ public class CategoryService
         var budgets = await _context.Budgets.AsNoTracking()
             .Where(b => b.UserId == userId && b.Month == today.Month && b.Year == today.Year)
             .ToListAsync();
-        var spentByCategory = await _context.Transactions.AsNoTracking()
+        var amountByCategory = await _context.Transactions.AsNoTracking()
             .Where(t => t.UserId == userId
                 && t.CategoryId != null
-                && t.TransactionType == "Expense"
+                && (t.TransactionType == "Expense" || t.TransactionType == "Income")
                 && t.TransactionDate.Month == today.Month
                 && t.TransactionDate.Year == today.Year)
             .GroupBy(t => t.CategoryId!.Value)
@@ -44,7 +44,7 @@ public class CategoryService
         return categories.Select(c =>
         {
             var budget = budgets.FirstOrDefault(b => b.CategoryId == c.Id);
-            var spent = spentByCategory.TryGetValue(c.Id, out var total) ? total : 0m;
+            var spent = amountByCategory.TryGetValue(c.Id, out var total) ? total : 0m;
             var limit = budget?.LimitAmount ?? 0m;
             return new CategoryViewModel
             {

@@ -26,7 +26,7 @@ namespace LifeHub.Models.ViewModels.FinanceModules
         /// <summary>cash / bank / ewallet</summary>
         [Required] public string Kind { get; set; } = "cash";
         /// <summary>Số dư ban đầu, chỉ dùng khi thêm ví. Khi sửa ví, controller giữ nguyên số dư.</summary>
-        [Range(0, 1_000_000_000_000)] public decimal OpeningBalance { get; set; }
+        [Range(0, 1_000_000_000_000)] public decimal? OpeningBalance { get; set; }
         public string Color { get; set; } = "#e11d48";
     }
 
@@ -46,7 +46,7 @@ namespace LifeHub.Models.ViewModels.FinanceModules
         [Required, StringLength(150)] public string Title { get; set; } = string.Empty;
         [Range(1000, 10_000_000_000)] public decimal TargetAmount { get; set; }
         /// <summary>Số tiền đã có sẵn khi tạo mục tiêu (chỉ dùng khi thêm mới).</summary>
-        [Range(0, 10_000_000_000)] public decimal CurrentAmount { get; set; }
+        [Range(0, 10_000_000_000)] public decimal? CurrentAmount { get; set; }
         public DateTime? Deadline { get; set; }
         public string Color { get; set; } = "#e11d48";
     }

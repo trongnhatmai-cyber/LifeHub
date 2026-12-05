@@ -17,7 +17,7 @@ namespace LifeHub.Models.ViewModels.GoalManagement
         public DateOnly? TargetDate { get; set; }
         /// <summary>active | paused | completed</summary>
         public string Status { get; set; } = "active";
-        [Range(0, 100)] public int ProgressPercent { get; set; }
+        [Range(0, 100)] public int? ProgressPercent { get; set; }
     }
 
     public class SaveKeyResultInput
@@ -26,14 +26,14 @@ namespace LifeHub.Models.ViewModels.GoalManagement
         [Required] public int GoalId { get; set; }
         [Required, StringLength(200)] public string Title { get; set; } = "";
         [Range(0.01, 99999999)] public decimal TargetValue { get; set; } = 1;
-        [Range(0, 99999999)] public decimal CurrentValue { get; set; }
+        [Range(0, 99999999)] public decimal? CurrentValue { get; set; }
         [StringLength(30)] public string? Unit { get; set; }
     }
 
     public class UpdateKeyResultValueInput
     {
         [Required] public int Id { get; set; }
-        [Range(0, 99999999)] public decimal CurrentValue { get; set; }
+        [Range(0, 99999999)] public decimal? CurrentValue { get; set; }
     }
 
     public class SaveReviewInput

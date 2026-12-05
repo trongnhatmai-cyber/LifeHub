@@ -66,7 +66,37 @@ namespace LifeHub.Controllers
                 };
             }).ToList();
             var allMemberIds=members.Select(m=>m.UserId).Concat(projects.Select(p=>p.CreatedBy)).Distinct().Count();
-            return new ProjectViewModel {TotalProjects=cards.Count,ActiveProjects=cards.Count(c=>c.StatusKey=="running"),CompletedProjects=cards.Count(c=>c.StatusKey=="completed"),TotalTeamMembers=allMemberIds,Projects=cards,RecentProjects=cards.Take(6).ToList(),StatusFilters=new(){new(){Key="all",Label="Tất cả",Count=cards.Count},new(){Key="running",Label="Đang chạy",Count=cards.Count(c=>c.StatusKey=="running")},new(){Key="planning",Label="Lên kế hoạch",Count=cards.Count(c=>c.StatusKey=="planning")},new(){Key="paused",Label="Tạm dừng",Count=cards.Count(c=>c.StatusKey=="paused")},new(){Key="completed",Label="Hoàn thành",Count=cards.Count(c=>c.StatusKey=="completed")},},RecentMilestones=milestones.Where(m=>!m.IsCompleted).Take(8).Select(m=>new ProjectMilestoneItem {Id=m.Id,ProjectId=m.ProjectId,ProjectName=projects.First(p=>p.Id==m.ProjectId).Name,Title=m.Title,DueDate=m.DueDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,IsCompleted=m.IsCompleted,CanToggle=cards.Any(c=>c.Id==m.ProjectId&&c.Role=="Manager")}).ToList(),RecentActivities=recentActivities};
+            return new ProjectViewModel
+            {
+                TotalProjects = cards.Count,
+                ActiveProjects = cards.Count(c => c.StatusKey == "running"),
+                CompletedProjects = cards.Count(c => c.StatusKey == "completed"),
+                TotalTeamMembers = allMemberIds,
+                Projects = cards,
+                RecentProjects = cards.Take(6).ToList(),
+                StatusFilters = new()
+                {
+                    new() { Key = "all", Label = "Tất cả", Count = cards.Count },
+                    new() { Key = "running", Label = "Đang chạy", Count = cards.Count(c => c.StatusKey == "running") },
+                    new() { Key = "planning", Label = "Lên kế hoạch", Count = cards.Count(c => c.StatusKey == "planning") },
+                    new() { Key = "paused", Label = "Tạm dừng", Count = cards.Count(c => c.StatusKey == "paused") },
+                    new() { Key = "completed", Label = "Hoàn thành", Count = cards.Count(c => c.StatusKey == "completed") }
+                },
+                RecentMilestones = milestones
+                    .OrderBy(m => m.IsCompleted)
+                    .ThenBy(m => m.DueDate ?? DateOnly.MaxValue)
+                    .Select(m => new ProjectMilestoneItem
+                    {
+                        Id = m.Id,
+                        ProjectId = m.ProjectId,
+                        ProjectName = projects.First(p => p.Id == m.ProjectId).Name,
+                        Title = m.Title,
+                        DueDate = m.DueDate?.ToDateTime(TimeOnly.MinValue) ?? DateTime.MinValue,
+                        IsCompleted = m.IsCompleted,
+                        CanToggle = cards.Any(c => c.Id == m.ProjectId && c.Role == "Manager")
+                    }).ToList(),
+                RecentActivities = recentActivities
+            };
         }
 
         // GET /Project/Details/3
@@ -353,6 +383,33 @@ namespace LifeHub.Controllers
             SyncProjectProgress(projectId);
             _context.SaveChanges();
             TempData["ProjectMessage"]=$"Đã thêm cột mốc \"{title}\".";
+            TempData["ProjectMessageType"]="success";
+            return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});
+        }
+
+        [HttpPost]
+        public IActionResult UpdateMilestone(int milestoneId, int projectId, string title, DateTime dueDate, bool isCompleted = false, string? returnTo = null)
+        {
+            var uid=User.GetUserId();
+            if(!IsManager(projectId,uid))return NotFound();
+            var m=_context.ProjectMilestones.FirstOrDefault(x=>x.Id==milestoneId&&x.ProjectId==projectId);
+            if(m==null)return NotFound();
+            title=title?.Trim()??"";
+            if(title.Length is <1 or >150||dueDate==default)
+            {
+                TempData["ProjectMessage"]="Vui lòng nhập tên cột mốc và hạn hoàn thành hợp lệ.";
+                TempData["ProjectMessageType"]="error";
+                return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});
+            }
+            m.Title=title;
+            m.DueDate=DateOnly.FromDateTime(dueDate);
+            m.IsCompleted=isCompleted;
+            var activity=$"Đã cập nhật cột mốc: {title}";
+            AddActivity(projectId,uid,"milestone_updated",activity.Substring(0,Math.Min(activity.Length,255)));
+            _context.SaveChanges();
+            SyncProjectProgress(projectId);
+            _context.SaveChanges();
+            TempData["ProjectMessage"]=$"Đã cập nhật cột mốc \"{title}\".";
             TempData["ProjectMessageType"]="success";
             return returnTo=="index"?RedirectToAction(nameof(Index)):RedirectToAction(nameof(Details),new{id=projectId});
         }

@@ -51,10 +51,10 @@ public sealed class HabitController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> HabitStatistics(int? range)
+    public async Task<IActionResult> HabitStatistics(int? range, int? month, int? year)
     {
         Page("Thống kê thói quen", "HabitStatistics");
-        return View(await _habitService.GetStatisticsAsync(User.GetUserId(), Today, range));
+        return View(await _habitService.GetStatisticsAsync(User.GetUserId(), Today, range, month, year));
     }
 
     private IActionResult BackToCaller(string fallbackAction)

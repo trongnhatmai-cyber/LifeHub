@@ -17,8 +17,9 @@ namespace LifeHub.Models.ViewModels.ReportManagement
         public string Tooltip { get; set; } = "";       // cách tính
         public string? Delta { get; set; }              // "+12% so với kỳ trước", null nếu không có dữ liệu hợp lệ
         public string DeltaDir { get; set; } = "flat";  // up / down / flat (chỉ chỉ hướng, không phán xét tốt xấu)
-        public string? LinkAction { get; set; }         // nút "Xem chi tiết" sang báo cáo tương ứng
+        public string? LinkAction { get; set; }         // chuyển tới báo cáo chi tiết khi nhấp vào card
         public string Badge { get; set; } = "";         // nhãn tiếng Anh viết hoa như các phân hệ khác
+        public string ModuleKey { get; set; } = "";     // khóa phân hệ trong Settings (Study/Task/Project/Finance/Goal/Habit/Lifestyle/Time)
     }
 
     public class ChartSeries { public string Name { get; set; } = ""; public string Color { get; set; } = "#9333ea"; public List<double?> Values { get; set; } = new(); }
@@ -91,5 +92,6 @@ namespace LifeHub.Models.ViewModels.ReportManagement
         public string GoalStatus { get; set; } = "all";
         public string GoalType { get; set; } = "all";
         public List<string> GoalTypes { get; set; } = new();
+        public HashSet<string> VisibleModules { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     }
 }

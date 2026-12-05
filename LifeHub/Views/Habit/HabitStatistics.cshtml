@@ -1,4 +1,5 @@
 @model LifeHub.Models.ViewModels.HabitManagement.HabitStatisticsViewModel
+@using System.Text.Json
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Thống kê thói quen";
@@ -97,27 +98,86 @@
 
     <div class="habit-grid">
         <section class="habit-card">
-            <div class="section-heading"><div><h3>Ngày hoạt động</h3><p>Màu đậm hơn = nhiều thói quen có check-in hơn. Ô viền đứt = chưa có thói quen.</p></div></div>
-            <div class="heat-grid" role="img" aria-label="Heatmap hoạt động">
-                @foreach (var c in Model.Heatmap) { <div class="heat-cell l@(c.Level) @(c.Total == 0 ? "none" : "") @(c.IsToday ? "today" : "")" title="@c.Tip"></div> }
+            <div class="section-heading">
+                <div><h3>Ngày hoạt động</h3><p>Xem theo lịch tháng — nhấp vào từng ngày để xem chi tiết check-in.</p></div>
+                <form method="get" asp-action="HabitStatistics" class="habit-cal-filter">
+                    <input type="hidden" name="range" value="@Model.Range" />
+                    <select name="month" class="habit-select" data-autosubmit aria-label="Chọn tháng">
+                        @for (var m = 1; m <= 12; m++)
+                        {
+                            <option value="@m" selected="@(m == Model.SelectedMonth ? "selected" : null)">Tháng @m</option>
+                        }
+                    </select>
+                    <select name="year" class="habit-select" data-autosubmit aria-label="Chọn năm">
+                        @foreach (var y in Model.AvailableYears)
+                        {
+                            <option value="@y" selected="@(y == Model.SelectedYear ? "selected" : null)">@y</option>
+                        }
+                    </select>
+                </form>
             </div>
-            <div class="heat-legend"><span>Ít</span><i style="background:var(--habit-l0)"></i><i style="background:var(--habit-l1)"></i><i style="background:var(--habit-l2)"></i><i style="background:var(--habit-l3)"></i><i style="background:var(--habit-l4)"></i><span>Nhiều</span></div>
+            <div class="heat-cal-weekdays" aria-hidden="true">
+                <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+            </div>
+            <div class="heat-cal-grid" role="group" aria-label="Lịch ngày hoạt động @Model.ActivityCalendar.MonthLabel">
+                @for (var i = 0; i < Model.ActivityCalendar.LeadingEmptyDays; i++)
+                {
+                    <span class="heat-cal-spacer" aria-hidden="true"></span>
+                }
+                @foreach (var c in Model.ActivityCalendar.Cells)
+                {
+                    var entriesJson = JsonSerializer.Serialize(c.Entries);
+                    var isMissed = !c.IsFuture && c.Total > 0 && c.Done == 0;
+                    <button type="button"
+                            class="heat-cal-cell l@(c.Level) @(c.Total == 0 ? "none" : "") @(isMissed ? "missed" : "") @(c.IsToday ? "today" : "") @(c.IsFuture ? "future" : "")"
+                            title="@c.Tip"
+                            disabled="@(c.IsFuture ? "disabled" : null)"
+                            data-heat-detail
+                            data-date-iso="@c.Date.ToString("yyyy-MM-dd")"
+                            data-date-label="@c.Date.ToString("dd/MM/yyyy")"
+                            data-summary="@(c.Total <= 0 ? "Chưa có thói quen nào đang bật trong ngày này" : $"{c.Done}/{c.Total} thói quen đã check-in")"
+                            data-entries="@entriesJson">
+                        <span>@c.Date.Day</span>
+                    </button>
+                }
+            </div>
+            <div class="heat-legend">
+                <span>Ít</span>
+                <i style="background:var(--habit-l0)"></i>
+                <i style="background:var(--habit-l1)"></i>
+                <i style="background:var(--habit-l2)"></i>
+                <i style="background:var(--habit-l3)"></i>
+                <i style="background:var(--habit-l4)"></i>
+                <span>Nhiều</span>
+                <span class="heat-legend-sep">·</span>
+                <i class="missed-swatch"></i><span>Chưa check-in</span>
+            </div>
         </section>
 
         <section class="habit-card">
-            <div class="section-heading"><div><h3>Ngày chưa check-in</h3><p>Thói quen hằng ngày, gần đây nhất (@Model.MissedDays ngày trong khoảng)</p></div></div>
-            @foreach (var m in Model.Missed)
+            <div class="section-heading"><div><h3>Ngày chưa check-in</h3><p>Thói quen hằng ngày, 30 ngày gần nhất (@Model.MissedDays lượt bỏ lỡ)</p></div></div>
+            @for (var idx = 0; idx < Model.Missed.Count; idx++)
             {
-                <div class="habit-row" style="--habit-color:@m.Color">
+                var m = Model.Missed[idx];
+                <div class="habit-row @(idx >= 6 ? "habit-missed-extra" : "")" style="--habit-color:@m.Color" @(idx >= 6 ? "hidden" : null)>
                     <div class="habit-row-info"><span class="habit-row-title"><i class="habit-dot"></i>@m.HabitTitle</span></div>
-                    <span class="status st-upcoming">@m.Date.ToString("dd/MM")</span>
+                    <span class="status st-upcoming">@m.Date.ToString("dd/MM/yyyy")</span>
                 </div>
             }
-            @if (!Model.Missed.Any()) { <div class="habit-empty">Không có ngày nào chưa check-in. Làm tốt lắm!</div> }
+            @if (Model.Missed.Count > 6)
+            {
+                <div class="habit-missed-toggle-wrap">
+                    <button type="button" class="habit-btn small" id="toggleMissedBtn" data-extra-count="@(Model.Missed.Count - 6)">
+                        Xem thêm (@(Model.Missed.Count - 6))
+                    </button>
+                </div>
+            }
+            @if (!Model.Missed.Any()) { <div class="habit-empty">Không có ngày nào chưa check-in trong 30 ngày qua. Làm tốt lắm!</div> }
         </section>
     </div>
 
     <partial name="_HabitAnalyticsModal" />
+    <partial name="_HabitDayDetailModal" />
 </div>
 
 @section Scripts {

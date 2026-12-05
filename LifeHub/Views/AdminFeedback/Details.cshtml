@@ -67,7 +67,7 @@
 
             <form class="ad-form" method="post" asp-action="Reply" asp-route-id="@Model.Id" data-once>
                 <div class="ad-field">
-                    <label for="replyText">@(string.IsNullOrWhiteSpace(Model.AdminReply) ? "Viết phản hồi" : "Viết phản hồi mới (thay thế nội dung hiển thị cho người dùng)")</label>
+                    <label for="replyText">@(string.IsNullOrWhiteSpace(Model.AdminReply) ? "Viết phản hồi" : "Viết phản hồi mới (thay thế nội dung hiển thị cho người dùng)") <span class="ad-req">*</span></label>
                     <textarea class="ad-textarea" id="replyText" name="reply" rows="5" minlength="5" maxlength="5000" required placeholder="Cảm ơn bạn đã góp ý..."></textarea>
                 </div>
                 <div class="ad-form-foot">
@@ -130,7 +130,7 @@
                     <summary>Đóng: không phù hợp / trùng lặp</summary>
                     <form class="ad-form" method="post" asp-action="Reject" asp-route-id="@Model.Id" data-once>
                         <div class="ad-field">
-                            <label for="rejReason">Lý do</label>
+                            <label for="rejReason">Lý do <span class="ad-req">*</span></label>
                             <select class="ad-select" id="rejReason" name="reason" required>
                                 <option value="">Chọn lý do</option>
                                 <option value="inappropriate">Không phù hợp</option>

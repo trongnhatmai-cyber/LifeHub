@@ -32,15 +32,19 @@
             </div>
 
             <div class="finance-detail-information">
-                <div class="finance-detail-field">
+                <div class="finance-detail-field" data-if-income hidden>
+                    <span>Số tiền có trong danh mục</span>
+                    <strong data-text="spentlabel">—</strong>
+                </div>
+                <div class="finance-detail-field" data-if-expense>
                     <span>Đã sử dụng tháng này</span>
                     <strong data-text="spentlabel">—</strong>
                 </div>
-                <div class="finance-detail-field">
+                <div class="finance-detail-field" data-if-expense>
                     <span>Hạn mức tháng</span>
                     <strong data-text="limitlabel">—</strong>
                 </div>
-                <div class="finance-detail-field">
+                <div class="finance-detail-field" data-if-expense>
                     <span>Tiến độ ngân sách</span>
                     <strong data-text="percentlabel">—</strong>
                 </div>

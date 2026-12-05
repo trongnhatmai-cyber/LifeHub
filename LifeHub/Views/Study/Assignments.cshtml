@@ -41,26 +41,31 @@
     <section class="study-card">
         <form method="get" asp-action="Assignments" class="study-toolbar">
             <input type="search" name="q" value="@Model.Q" placeholder="Tìm bài tập, môn học..." aria-label="Tìm bài tập" />
-            <select name="status" aria-label="Lọc trạng thái" data-autosubmit>
-                <option value="all" selected="@(Model.Status == "all")">Mọi trạng thái</option>
-                <option value="upcoming" selected="@(Model.Status == "upcoming")">Chưa nộp</option>
-                <option value="overdue" selected="@(Model.Status == "overdue")">Quá hạn</option>
-                <option value="done" selected="@(Model.Status == "done")">Đã nộp</option>
-            </select>
-            <select name="kind" aria-label="Lọc loại" data-autosubmit>
-                <option value="all" selected="@(Model.Kind == "all")">Mọi loại</option>
-                <option value="assignment" selected="@(Model.Kind == "assignment")">Bài tập</option>
-                <option value="quiz" selected="@(Model.Kind == "quiz")">Kiểm tra nhanh</option>
-                <option value="project" selected="@(Model.Kind == "project")">Đồ án</option>
-                <option value="midterm" selected="@(Model.Kind == "midterm")">Thi giữa kỳ</option>
-                <option value="final" selected="@(Model.Kind == "final")">Thi cuối kỳ</option>
-            </select>
             <select name="courseId" aria-label="Lọc môn học" data-autosubmit>
                 <option value="">Mọi môn học</option>
                 @foreach (var c in Model.Courses) { <option value="@c.Id" selected="@(Model.CourseId == c.Id)">@c.Code - @c.Name</option> }
             </select>
             <button type="submit" class="study-btn">Lọc</button>
             @if (Model.HasFilter) { <a asp-action="Assignments" class="study-btn">Xóa lọc</a> }
+
+            <div class="study-multi-filters" style="display:flex;flex-wrap:wrap;gap:6px 10px;width:100%;margin-top:4px" role="group" aria-label="Chọn nhiều điều kiện lọc">
+                @foreach (var (sKey, sLabel) in new[] { ("upcoming", "Chưa nộp"), ("overdue", "Quá hạn"), ("done", "Đã nộp") })
+                {
+                    var checkedAttr = Model.SelectedStatuses.Contains(sKey);
+                    <label class="study-chip @(checkedAttr ? "active" : "")" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+                        <input type="checkbox" name="status" value="@sKey" checked="@checkedAttr" data-autosubmit style="margin:0" />
+                        <span>@sLabel</span>
+                    </label>
+                }
+                @foreach (var (kKey, kLabel) in new[] { ("assignment", "Bài tập"), ("quiz", "Kiểm tra nhanh"), ("project", "Đồ án"), ("midterm", "Thi giữa kỳ"), ("final", "Thi cuối kỳ") })
+                {
+                    var checkedAttr = Model.SelectedKinds.Contains(kKey);
+                    <label class="study-chip @(checkedAttr ? "active" : "")" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+                        <input type="checkbox" name="kind" value="@kKey" checked="@checkedAttr" data-autosubmit style="margin:0" />
+                        <span>@kLabel</span>
+                    </label>
+                }
+            </div>
         </form>
 
         <p class="study-count">Hiển thị @Model.Items.Count / @Model.TotalCount bài</p>

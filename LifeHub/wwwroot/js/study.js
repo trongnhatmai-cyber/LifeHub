@@ -130,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // data-* dành riêng, không điền vào ô nhập.
     const RESERVED = new Set(["open", "mode", "action", "title"]);
     // Tên data-* khác tên ô nhập.
-    const ALIAS = { assignmenttitle: "title" };
+    const ALIAS = { assignmenttitle: "title", doctitle: "title" };
 
     // Ẩn/hiện các ô chỉ dùng cho bài thi (giữa kỳ, cuối kỳ).
     function syncExamFields(form) {
@@ -256,6 +256,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (field) field.value = value;
             });
 
+            const submitBtn = form.querySelector('button[type="submit"][data-edit-label]');
+            if (submitBtn) {
+                submitBtn.textContent = mode === "edit"
+                    ? (submitBtn.dataset.editLabel || "Lưu thay đổi")
+                    : (submitBtn.dataset.createLabel || "Thêm");
+            }
+
             syncExamFields(form);
             prepareExtras(form, trigger);
             clearInvalid(form);
@@ -379,35 +386,57 @@ document.addEventListener("DOMContentLoaded", () => {
     const emptyRow = document.getElementById("assignmentEmpty");
 
     if (filterChips.length && filterRows.length) {
-        const matches = (row, filter) => {
-            const status = row.dataset.status;
-            const isExam = row.dataset.kind === "exam";
-            switch (filter) {
-                case "upcoming": return status === "upcoming" && !isExam;
-                case "overdue": return status === "overdue";
-                case "done": return status === "graded" || status === "submitted";
-                case "exam": return isExam;
-                default: return true;
-            }
-        };
+        const selectedKinds = new Set();
+        const selectedStatuses = new Set();
 
-        const applyFilter = filter => {
+        const syncFilter = () => {
             let visible = 0;
             filterRows.forEach(row => {
-                const ok = matches(row, filter);
+                const status = row.dataset.status;
+                const isExam = row.dataset.kind === "exam";
+                const kindKey = isExam ? "exam" : "assignment";
+
+                const matchKind = selectedKinds.size === 0 || selectedKinds.has(kindKey);
+                let matchStatus = selectedStatuses.size === 0;
+                if (!matchStatus) {
+                    if (selectedStatuses.has("upcoming") && status === "upcoming") matchStatus = true;
+                    if (selectedStatuses.has("overdue") && status === "overdue") matchStatus = true;
+                    if (selectedStatuses.has("done") && (status === "graded" || status === "submitted")) matchStatus = true;
+                }
+
+                const ok = matchKind && matchStatus;
                 row.hidden = !ok;
                 if (ok) visible++;
             });
             if (emptyRow) emptyRow.hidden = visible > 0;
 
+            const isAll = selectedKinds.size === 0 && selectedStatuses.size === 0;
             filterChips.forEach(chip => {
-                const active = chip.dataset.filter === filter;
+                const f = chip.dataset.filter;
+                const grp = chip.dataset.filterGroup;
+                const active = f === "all"
+                    ? isAll
+                    : grp === "kind" ? selectedKinds.has(f) : selectedStatuses.has(f);
                 chip.classList.toggle("active", active);
                 chip.setAttribute("aria-pressed", active ? "true" : "false");
             });
         };
 
-        filterChips.forEach(chip => chip.addEventListener("click", () => applyFilter(chip.dataset.filter)));
+        filterChips.forEach(chip => chip.addEventListener("click", () => {
+            const f = chip.dataset.filter;
+            const grp = chip.dataset.filterGroup;
+            if (f === "all") {
+                selectedKinds.clear();
+                selectedStatuses.clear();
+            } else if (grp === "kind") {
+                if (selectedKinds.has(f)) selectedKinds.delete(f);
+                else selectedKinds.add(f);
+            } else if (grp === "status") {
+                if (selectedStatuses.has(f)) selectedStatuses.delete(f);
+                else selectedStatuses.add(f);
+            }
+            syncFilter();
+        }));
     }
 
     // ================================================================
@@ -421,7 +450,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // .card-actions / .row-actions của chính phần tử đó, nên không phải khai báo lại.
     // Phần tử có cả data-open lẫn data-detail (ô lịch) mở chi tiết trước, bấm "Sửa" để mở form.
     // ================================================================
-    const DETAIL_SELECTOR = ".study-table tbody tr, .course-item, .course-card, .doc-card, .timetable-event, .tt-block, [data-detail]";
+    const DETAIL_SELECTOR = ".study-table tbody tr, .course-item, .course-card, .doc-card, .timetable-event, .timetable-day, .tt-block, [data-detail]";
     const DETAIL_IGNORE = ".study-modal, .grade-card";
     const SAFE_URL = /^(\/(?!\/)|https?:\/\/)/;
     let detailModal = null;
@@ -589,7 +618,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (external) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
             foot.appendChild(a);
         };
-        info.links.forEach(([label, href]) => makeLink(label, href, false));
+        info.links.forEach(([label, href]) => {
+            const openNewTab = /^https?:\/\//i.test(href) || /OpenDocument|ViewDocument/i.test(href);
+            makeLink(label, href, openNewTab);
+        });
         collectActions(el).forEach(action => {
             if (action.href) { makeLink(action.label, action.href, action.external); return; }
             if (action.form) {

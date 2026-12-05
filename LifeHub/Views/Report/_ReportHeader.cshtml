@@ -3,9 +3,18 @@
    Bộ lọc áp dụng đồng nhất cho mọi KPI và biểu đồ của trang; khoảng thời gian thực tế luôn hiển thị. *@
 @{
     var r = Model.Range;
-    var navs = new[] { ("overview", "Index", "Tổng quan hoạt động"), ("study", "Study", "Báo cáo học tập"), ("tasks", "Tasks", "Công việc & dự án"),
-                       ("finance", "Finance", "Tài chính"), ("goals", "Productivity", "Mục tiêu & thói quen"), ("lifestyle", "Lifestyle", "Sinh hoạt"),
-                       ("pomodoro", "Pomodoro", "Pomodoro") };
+    var vis = Model.VisibleModules;
+    bool Show(params string[] keys) => vis.Count == 0 || keys.Any(vis.Contains);
+    var navs = new List<(string Key, string Action, string Label)>
+    {
+        ("overview", "Index", "Tổng quan hoạt động")
+    };
+    if (Show("Study")) navs.Add(("study", "Study", "Báo cáo học tập"));
+    if (Show("Task", "Project")) navs.Add(("tasks", "Tasks", "Công việc & dự án"));
+    if (Show("Finance")) navs.Add(("finance", "Finance", "Tài chính"));
+    if (Show("Goal", "Habit")) navs.Add(("goals", "Productivity", "Mục tiêu & thói quen"));
+    if (Show("Lifestyle")) navs.Add(("lifestyle", "Lifestyle", "Sinh hoạt"));
+    if (Show("Time")) navs.Add(("pomodoro", "Pomodoro", "Pomodoro"));
     var chips = new[] { ("7d", "7 ngày"), ("30d", "30 ngày"), ("90d", "90 ngày"), ("12m", "12 tháng") };
     string? customFrom = r.Key == "custom" ? r.FromIso : null;
     string? customTo = r.Key == "custom" ? r.ToIso : null;

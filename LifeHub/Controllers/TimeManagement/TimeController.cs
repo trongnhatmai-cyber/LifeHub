@@ -208,11 +208,24 @@ namespace LifeHub.Controllers
                 .Select(t => new { t.Id, t.Title }).ToListAsync();
             var courses = await _context.Courses.AsNoTracking().Where(c => c.UserId == uid).OrderBy(c => c.CourseName)
                 .Select(c => new { c.Id, c.CourseName }).ToListAsync();
+            var goals = await _context.Goals.AsNoTracking().Where(g => g.UserId == uid && !g.IsCompleted).OrderBy(g => g.Title)
+                .Select(g => new { g.Id, g.Title }).ToListAsync();
+            var allTasksForLookup = await _context.Tasks.AsNoTracking().Where(t => t.UserId == uid || t.AssignedTo == uid)
+                .Select(t => new { t.Id, t.Title }).ToDictionaryAsync(t => t.Id, t => t.Title);
+            var allGoalsForLookup = await _context.Goals.AsNoTracking().Where(g => g.UserId == uid)
+                .Select(g => new { g.Id, g.Title }).ToDictionaryAsync(g => g.Id, g => g.Title);
+            var pomoGoalsRaw = await _context.PomodoroGoals.AsNoTracking()
+                .Where(g => g.UserId == uid)
+                .OrderBy(g => g.IsCompleted)
+                .ThenByDescending(g => g.CompletedSessions)
+                .ThenByDescending(g => g.CreatedAt)
+                .ToListAsync();
 
             var taskNames = tasks.ToDictionary(t => t.Id, t => t.Title);
             var courseNames = courses.ToDictionary(c => c.Id, c => c.CourseName);
 
             var targets = new List<PomodoroTarget> { new() { Value = "", Label = "Tập trung tự do (không gắn công việc)" } };
+            targets.AddRange(pomoGoalsRaw.Where(g => !g.IsCompleted).Select(g => new PomodoroTarget { Value = "pomogoal:" + g.Id, Label = "Mục tiêu Pomodoro: " + g.Title }));
             targets.AddRange(tasks.Select(t => new PomodoroTarget { Value = "task:" + t.Id, Label = "Công việc: " + t.Title }));
             targets.AddRange(courses.Select(c => new PomodoroTarget { Value = "course:" + c.Id, Label = "Môn học: " + c.CourseName }));
 
@@ -253,12 +266,12 @@ namespace LifeHub.Controllers
                 };
             }).ToList();
 
-            // Phân bổ theo mục tiêu tập trung (Top 5)
+            // Phân bổ theo mục tiêu tập trung (Top 3)
             var targetGroups = done
                 .GroupBy(p => NameOf(p))
                 .Select(g => new { Name = g.Key, Sessions = g.Count(), Minutes = g.Sum(x => x.DurationMinutes) })
                 .OrderByDescending(g => g.Minutes)
-                .Take(5)
+                .Take(3)
                 .ToList();
             var topTargets = targetGroups.Select(g => new PomodoroTargetStat
             {
@@ -268,9 +281,31 @@ namespace LifeHub.Controllers
                 Percent = totalMins > 0 ? (int)Math.Round(g.Minutes * 100.0 / totalMins) : 0
             }).ToList();
 
+            var pomoGoalRows = pomoGoalsRaw.Select(g => new PomodoroGoalRow
+            {
+                Id = g.Id,
+                Title = g.Title,
+                TaskId = g.TaskId,
+                TaskName = g.TaskId.HasValue && allTasksForLookup.TryGetValue(g.TaskId.Value, out var tName) ? tName : "",
+                GoalId = g.GoalId,
+                GoalName = g.GoalId.HasValue && allGoalsForLookup.TryGetValue(g.GoalId.Value, out var gName) ? gName : "",
+                CourseId = g.CourseId,
+                CourseName = g.CourseId.HasValue && courseNames.TryGetValue(g.CourseId.Value, out var cName) ? cName : "",
+                TargetMinutes = g.TargetMinutes,
+                TargetSessions = g.TargetSessions,
+                CompletedSessions = g.CompletedSessions,
+                Notes = g.Notes ?? "",
+                IsCompleted = g.IsCompleted,
+                CreatedAt = g.CreatedAt
+            }).ToList();
+
             return View(new TimePomodoroViewModel
             {
                 Targets = targets,
+                PomodoroGoals = pomoGoalRows,
+                TaskOptions = tasks.Select(t => new PomodoroOptionItem { Id = t.Id, Label = t.Title }).ToList(),
+                GoalOptions = goals.Select(g => new PomodoroOptionItem { Id = g.Id, Label = g.Title }).ToList(),
+                CourseOptions = courses.Select(c => new PomodoroOptionItem { Id = c.Id, Label = c.CourseName }).ToList(),
                 History = done.Take(30).Select(p => new PomodoroSessionHistory
                 {
                     Id = p.Id, TaskOrCourseName = NameOf(p), DurationMinutes = p.DurationMinutes,
@@ -297,10 +332,21 @@ namespace LifeHub.Controllers
             var uid = User.GetUserId();
             int? taskId = null;
             int? courseId = null;
+            PomodoroGoal? pomoGoal = null;
 
             if (!string.IsNullOrWhiteSpace(target))
             {
-                if (target.StartsWith("task:", StringComparison.OrdinalIgnoreCase) &&
+                if (target.StartsWith("pomogoal:", StringComparison.OrdinalIgnoreCase) &&
+                    int.TryParse(target.AsSpan(9), out var pgid))
+                {
+                    pomoGoal = await _context.PomodoroGoals.FirstOrDefaultAsync(g => g.Id == pgid && g.UserId == uid);
+                    if (pomoGoal != null)
+                    {
+                        taskId = pomoGoal.TaskId;
+                        courseId = pomoGoal.CourseId;
+                    }
+                }
+                else if (target.StartsWith("task:", StringComparison.OrdinalIgnoreCase) &&
                     int.TryParse(target.AsSpan(5), out var tid))
                 {
                     var ownsTask = await _context.Tasks.AsNoTracking().AnyAsync(t => t.Id == tid && t.UserId == uid);
@@ -327,6 +373,13 @@ namespace LifeHub.Controllers
             };
 
             _context.PomodoroSessions.Add(session);
+            if (pomoGoal != null)
+            {
+                pomoGoal.CompletedSessions += 1;
+                if (pomoGoal.CompletedSessions >= pomoGoal.TargetSessions)
+                    pomoGoal.IsCompleted = true;
+                pomoGoal.UpdatedAt = now;
+            }
             await _context.SaveChangesAsync();
             await _achievements.EvaluateAsync(uid);
 
@@ -337,6 +390,115 @@ namespace LifeHub.Controllers
                 durationMinutes = session.DurationMinutes,
                 completedLabel = now.ToString("dd/MM HH:mm", CultureInfo.InvariantCulture)
             });
+        }
+
+        // POST /Time/SavePomodoroGoal - Tạo hoặc cập nhật mục tiêu/preset Pomodoro
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SavePomodoroGoal(
+            int? id,
+            string? title,
+            int? taskId,
+            int? goalId,
+            int? courseId,
+            int targetMinutes = 25,
+            int targetSessions = 4,
+            string? notes = null)
+        {
+            var uid = User.GetUserId();
+            var trimmed = title?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 150)
+            {
+                TempData["ErrorMessage"] = "Vui lòng nhập tên mục tiêu Pomodoro (tối đa 150 ký tự).";
+                return RedirectToAction(nameof(Pomodoro));
+            }
+            if (targetMinutes < 1 || targetMinutes > 180 || targetSessions < 1 || targetSessions > 50)
+            {
+                TempData["ErrorMessage"] = "Thời lượng (1–180 phút) hoặc số phiên mục tiêu (1–50) không hợp lệ.";
+                return RedirectToAction(nameof(Pomodoro));
+            }
+
+            if (taskId.HasValue && !await _context.Tasks.AsNoTracking().AnyAsync(t => t.Id == taskId.Value && (t.UserId == uid || t.AssignedTo == uid)))
+                taskId = null;
+            if (goalId.HasValue && !await _context.Goals.AsNoTracking().AnyAsync(g => g.Id == goalId.Value && g.UserId == uid))
+                goalId = null;
+            if (courseId.HasValue && !await _context.Courses.AsNoTracking().AnyAsync(c => c.Id == courseId.Value && c.UserId == uid))
+                courseId = null;
+
+            var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+            if (cleanNotes != null && cleanNotes.Length > 500) cleanNotes = cleanNotes[..500];
+
+            if (!id.HasValue || id.Value <= 0)
+            {
+                _context.PomodoroGoals.Add(new PomodoroGoal
+                {
+                    UserId = uid,
+                    Title = trimmed,
+                    TaskId = taskId,
+                    GoalId = goalId,
+                    CourseId = courseId,
+                    TargetMinutes = targetMinutes,
+                    TargetSessions = targetSessions,
+                    CompletedSessions = 0,
+                    Notes = cleanNotes,
+                    IsCompleted = false,
+                    CreatedAt = DateTime.Now
+                });
+                await _context.SaveChangesAsync();
+                TempData["SuccessMessage"] = $"Đã thêm mục tiêu Pomodoro \"{trimmed}\".";
+                return RedirectToAction(nameof(Pomodoro));
+            }
+
+            var existing = await _context.PomodoroGoals.FirstOrDefaultAsync(g => g.Id == id.Value && g.UserId == uid);
+            if (existing == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy mục tiêu Pomodoro cần sửa.";
+                return RedirectToAction(nameof(Pomodoro));
+            }
+
+            existing.Title = trimmed;
+            existing.TaskId = taskId;
+            existing.GoalId = goalId;
+            existing.CourseId = courseId;
+            existing.TargetMinutes = targetMinutes;
+            existing.TargetSessions = targetSessions;
+            existing.Notes = cleanNotes;
+            existing.UpdatedAt = DateTime.Now;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"Đã cập nhật mục tiêu Pomodoro \"{trimmed}\".";
+            return RedirectToAction(nameof(Pomodoro));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> TogglePomodoroGoal(int id)
+        {
+            var uid = User.GetUserId();
+            var pg = await _context.PomodoroGoals.FirstOrDefaultAsync(g => g.Id == id && g.UserId == uid);
+            if (pg == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy mục tiêu Pomodoro.";
+                return RedirectToAction(nameof(Pomodoro));
+            }
+            pg.IsCompleted = !pg.IsCompleted;
+            pg.UpdatedAt = DateTime.Now;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = pg.IsCompleted ? $"Đã hoàn thành \"{pg.Title}\"." : $"Đã mở lại \"{pg.Title}\".";
+            return RedirectToAction(nameof(Pomodoro));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeletePomodoroGoal(int id)
+        {
+            var uid = User.GetUserId();
+            var pg = await _context.PomodoroGoals.FirstOrDefaultAsync(g => g.Id == id && g.UserId == uid);
+            if (pg == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy mục tiêu Pomodoro.";
+                return RedirectToAction(nameof(Pomodoro));
+            }
+            _context.PomodoroGoals.Remove(pg);
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Đã xóa mục tiêu Pomodoro.";
+            return RedirectToAction(nameof(Pomodoro));
         }
 
         // ================================================================== POST: Tạo / Sửa / Hoàn thành / Xóa sự kiện cá nhân
@@ -361,13 +523,22 @@ namespace LifeHub.Controllers
 
         private static string DisplayEventType(string? raw, string fallback) => (raw ?? "").Trim().ToLowerInvariant() switch
         {
-            "meeting" or "họp" => "Họp",
-            "study" or "học tập" => "Học tập",
-            "work" or "công việc" => "Công việc",
-            "project" or "dự án" => "Dự án",
-            "life" or "sinh hoạt" => "Sinh hoạt",
+            "meeting" or "họp" or "h?p" => "Họp",
+            "study" or "học tập" or "h?c t?p" => "Học tập",
+            "work" or "công việc" or "công vi?c" => "Công việc",
+            "project" or "dự án" or "d? án" => "Dự án",
+            "life" or "sinh hoạt" or "sinh ho?t" => "Sinh hoạt",
             "personal" or "cá nhân" => "Cá nhân",
             "other" or "khác" => "Khác",
+            "lớp học" or "l?p h?c" => "Lớp học",
+            "kỳ thi" or "k? thi" => "Kỳ thi",
+            "hạn nộp" or "h?n n?p" => "Hạn nộp",
+            "hạn công việc" or "h?n công vi?c" => "Hạn công việc",
+            "cột mốc dự án" or "c?t m?c d? án" => "Cột mốc dự án",
+            "sức khỏe" or "s?c kh?e" => "Sức khỏe",
+            "sự kiện" or "s? ki?n" => "Sự kiện",
+            "du lịch" or "du l?ch" => "Du lịch",
+            "giải trí" or "gi?i trí" => "Giải trí",
             "" => fallback,
             _ => raw!.Trim()
         };
@@ -427,10 +598,10 @@ namespace LifeHub.Controllers
                 return BackToCaller(nameof(Events));
             }
 
-            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id.Value && e.UserId == uid && string.IsNullOrEmpty(e.SourceType));
+            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id.Value && e.UserId == uid);
             if (ev == null)
             {
-                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cá nhân cần chỉnh sửa.";
+                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cần chỉnh sửa.";
                 return BackToCaller(nameof(Events));
             }
 
@@ -439,9 +610,58 @@ namespace LifeHub.Controllers
             ev.Color = safeColor;
             ev.StartTime = startDate.Value.ToDateTime(startTime.Value);
             ev.EndTime = startDate.Value;
+            ev.IsAllDay = false;
             ev.RecurrenceRule = rec;
             ev.Location = loc;
             ev.Description = desc;
+
+            // Đồng bộ ngược lại phân hệ nguồn nếu sự kiện được liên kết từ Học tập / Công việc / Dự án
+            if (!string.IsNullOrWhiteSpace(ev.SourceType) && ev.SourceId.HasValue)
+            {
+                var src = ev.SourceType.Trim().ToLowerInvariant();
+                var srcId = ev.SourceId.Value;
+                if (src == "course_schedule")
+                {
+                    var slot = await _context.CourseSchedules.FirstOrDefaultAsync(s => s.Id == srcId && _context.Courses.Any(c => c.Id == s.CourseId && c.UserId == uid));
+                    if (slot != null)
+                    {
+                        slot.StartTime = startTime.Value.ToTimeSpan();
+                        slot.EndTime = endTime.Value.ToTimeSpan();
+                        slot.RoomOrLink = loc;
+                    }
+                }
+                else if (src == "assignment")
+                {
+                    var asg = await _context.Assignments.FirstOrDefaultAsync(a => a.Id == srcId && _context.Courses.Any(c => c.Id == a.CourseId && c.UserId == uid));
+                    if (asg != null)
+                    {
+                        asg.Title = trimmedTitle.Replace("Thi: ", "").Replace("Hạn nộp: ", "").Trim();
+                        asg.DueDate = ev.StartTime;
+                        asg.Location = loc;
+                    }
+                }
+                else if (src == "task")
+                {
+                    var task = await _context.Tasks.FirstOrDefaultAsync(t => t.Id == srcId && (t.UserId == uid || t.AssignedTo == uid));
+                    if (task != null)
+                    {
+                        task.Title = trimmedTitle.StartsWith("Hạn: ") ? trimmedTitle[5..].Trim() : trimmedTitle;
+                        task.Deadline = ev.StartTime;
+                        if (desc != null) task.Description = desc;
+                        task.UpdatedAt = DateTime.Now;
+                    }
+                }
+                else if (src == "project_milestone")
+                {
+                    var ms = await _context.ProjectMilestones.FirstOrDefaultAsync(m => m.Id == srcId);
+                    if (ms != null)
+                    {
+                        ms.Title = trimmedTitle.StartsWith("Cột mốc: ") ? trimmedTitle[9..].Trim() : trimmedTitle;
+                        ms.DueDate = startDate.Value;
+                    }
+                }
+            }
+
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = $"Đã cập nhật sự kiện \"{trimmedTitle}\".";
             return BackToCaller(nameof(Events));
@@ -451,11 +671,16 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> DeleteEvent(int id)
         {
             var uid = User.GetUserId();
-            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid && string.IsNullOrEmpty(e.SourceType));
+            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid);
             if (ev == null)
             {
-                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cá nhân cần xóa.";
+                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cần xóa.";
                 return BackToCaller(nameof(Events));
+            }
+            if (string.Equals(ev.SourceType, "course_schedule", StringComparison.OrdinalIgnoreCase) && ev.SourceId.HasValue)
+            {
+                var slot = await _context.CourseSchedules.FirstOrDefaultAsync(s => s.Id == ev.SourceId.Value && _context.Courses.Any(c => c.Id == s.CourseId && c.UserId == uid));
+                if (slot != null) _context.CourseSchedules.Remove(slot);
             }
             _context.Events.Remove(ev);
             await _context.SaveChangesAsync();
@@ -467,10 +692,10 @@ namespace LifeHub.Controllers
         public async Task<IActionResult> CompleteEvent(int id)
         {
             var uid = User.GetUserId();
-            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid && string.IsNullOrEmpty(e.SourceType));
+            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid);
             if (ev == null)
             {
-                TempData["ErrorMessage"] = "Không tìm thấy sự kiện cá nhân.";
+                TempData["ErrorMessage"] = "Không tìm thấy sự kiện.";
                 return BackToCaller(nameof(Events));
             }
             var now = DateTime.Now;
@@ -479,9 +704,67 @@ namespace LifeHub.Controllers
                 ev.StartTime = now.AddHours(-2);
                 ev.EndTime = DateOnly.FromDateTime(ev.StartTime);
                 ev.IsAllDay = false;
-                await _context.SaveChangesAsync();
             }
+            if (!string.IsNullOrWhiteSpace(ev.SourceType) && ev.SourceId.HasValue)
+            {
+                var src = ev.SourceType.Trim().ToLowerInvariant();
+                if (src == "task")
+                {
+                    var t = await _context.Tasks.FirstOrDefaultAsync(x => x.Id == ev.SourceId.Value && (x.UserId == uid || x.AssignedTo == uid));
+                    if (t != null) { t.Status = "done"; t.CompletedAt ??= now; t.UpdatedAt = now; }
+                }
+                else if (src == "project_milestone")
+                {
+                    var m = await _context.ProjectMilestones.FirstOrDefaultAsync(x => x.Id == ev.SourceId.Value);
+                    if (m != null) m.IsCompleted = true;
+                }
+                else if (src == "assignment")
+                {
+                    var a = await _context.Assignments.FirstOrDefaultAsync(x => x.Id == ev.SourceId.Value && _context.Courses.Any(c => c.Id == x.CourseId && c.UserId == uid));
+                    if (a != null) a.IsSubmitted = true;
+                }
+            }
+            await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = $"Đã đánh dấu hoàn thành sự kiện \"{ev.Title}\".";
+            return BackToCaller(nameof(Events));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UncompleteEvent(int id)
+        {
+            var uid = User.GetUserId();
+            var ev = await _context.Events.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid);
+            if (ev == null)
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy sự kiện.";
+                return BackToCaller(nameof(Events));
+            }
+            var nextDay = DateTime.Today.AddDays(1).AddHours(9);
+            ev.StartTime = nextDay;
+            ev.EndTime = DateOnly.FromDateTime(nextDay);
+            ev.IsAllDay = false;
+
+            if (!string.IsNullOrWhiteSpace(ev.SourceType) && ev.SourceId.HasValue)
+            {
+                var src = ev.SourceType.Trim().ToLowerInvariant();
+                if (src == "task")
+                {
+                    var t = await _context.Tasks.FirstOrDefaultAsync(x => x.Id == ev.SourceId.Value && (x.UserId == uid || x.AssignedTo == uid));
+                    if (t != null) { t.Status = "todo"; t.CompletedAt = null; t.UpdatedAt = DateTime.Now; }
+                }
+                else if (src == "project_milestone")
+                {
+                    var m = await _context.ProjectMilestones.FirstOrDefaultAsync(x => x.Id == ev.SourceId.Value);
+                    if (m != null) m.IsCompleted = false;
+                }
+                else if (src == "assignment")
+                {
+                    var a = await _context.Assignments.FirstOrDefaultAsync(x => x.Id == ev.SourceId.Value && _context.Courses.Any(c => c.Id == x.CourseId && c.UserId == uid));
+                    if (a != null) a.IsSubmitted = false;
+                }
+            }
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"Đã chuyển sự kiện \"{ev.Title}\" về trạng thái chưa hoàn thành.";
             return BackToCaller(nameof(Events));
         }
 
@@ -524,7 +807,7 @@ namespace LifeHub.Controllers
         {
             var src = ResolveSource(e);
             var info = Sources[src];
-            var editable = string.IsNullOrWhiteSpace(e.SourceType);
+            var editable = true;
             var end = ResolveEnd(e);
             var rule = (e.RecurrenceRule ?? "").Trim().ToLowerInvariant();
             var (recKey, recLabel) = rule switch

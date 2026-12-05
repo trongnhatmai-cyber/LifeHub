@@ -8,25 +8,31 @@
     var today = now.Date;
     var totalCount = Model.Items.Count;
 
-    var categoryOrder = new[] { "system", "task", "study", "project", "time", "other" };
+    var categoryOrder = new[] { "system", "study", "task", "project", "goal", "finance", "time", "knowledge", "other" };
 
     var categoryLabels = new Dictionary<string, string>
     {
         ["system"] = "Hệ thống",
-        ["task"] = "Công việc",
         ["study"] = "Học tập",
+        ["task"] = "Công việc",
         ["project"] = "Dự án",
+        ["goal"] = "Mục tiêu",
+        ["finance"] = "Tài chính",
         ["time"] = "Thời gian",
+        ["knowledge"] = "Kiến thức",
         ["other"] = "Khác"
     };
 
     var categoryIcons = new Dictionary<string, string>
     {
         ["system"] = "info",
-        ["task"] = "briefcase",
         ["study"] = "book",
+        ["task"] = "briefcase",
         ["project"] = "users",
+        ["goal"] = "target",
+        ["finance"] = "wallet",
         ["time"] = "clock",
+        ["knowledge"] = "file",
         ["other"] = "more"
     };
 
@@ -110,10 +116,7 @@
 
             @foreach (var key in categoryOrder)
             {
-                if (!counts.TryGetValue(key, out var c))
-                {
-                    continue;
-                }
+                var c = counts.TryGetValue(key, out var val) ? val : 0;
 
                 <button type="button"
                         class="notification-filter"

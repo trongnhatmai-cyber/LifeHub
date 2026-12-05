@@ -64,6 +64,12 @@ public class ReportController : Controller
     {
         var r = ReportRange.Parse(range, from, to, compare ?? true, DateOnly.FromDateTime(DateTime.Today));
         var uid = User.GetUserId();
+        var visibleRaw = await _context.UserSettings.AsNoTracking()
+            .Where(s => s.UserId == uid)
+            .Select(s => s.VisibleModules)
+            .FirstOrDefaultAsync();
+        var visible = SettingsController.ParseVisibleModules(visibleRaw);
+
         var vm = section switch
         {
             "study" => await StudyAsync(uid, r),
@@ -72,31 +78,39 @@ public class ReportController : Controller
             "goals" => await GoalsHabitsAsync(uid, r, goalStatus, goalType),
             "lifestyle" => await LifestyleAsync(uid, r),
             "pomodoro" => await PomodoroAsync(uid, r),
-            _ => await OverviewAsync(uid, r)
+            _ => await OverviewAsync(uid, r, visible)
         };
         vm.Range = r;
+        vm.VisibleModules = visible;
         return vm;
     }
 
     // ================================================================== A. TỔNG QUAN HOẠT ĐỘNG
 
-    private async Task<ReportBaseViewModel> OverviewAsync(int uid, ReportRange r)
+    private async Task<ReportBaseViewModel> OverviewAsync(int uid, ReportRange r, HashSet<string> visible)
     {
+        bool Show(string key) => visible.Contains(key);
         var fromDt = r.FromDt; var toDt = r.ToExclusive; var pFrom = r.PrevFromDt; var pTo = r.PrevToExclusive;
+
         var scope = _context.Tasks.AsNoTracking().Where(t => t.UserId == uid || t.AssignedTo == uid);
-        var done = await scope.Where(t => t.CompletedAt >= fromDt && t.CompletedAt < toDt).Select(t => new { t.Title, t.ProjectId, When = t.CompletedAt!.Value }).ToListAsync();
-        var prevDone = await scope.CountAsync(t => t.CompletedAt >= pFrom && t.CompletedAt < pTo);
-        var anyTask = await scope.AnyAsync();
+        var done = (Show("Task") || Show("Project"))
+            ? await scope.Where(t => t.CompletedAt >= fromDt && t.CompletedAt < toDt).Select(t => new { t.Title, t.ProjectId, When = t.CompletedAt!.Value }).ToListAsync()
+            : new();
+        var personalDoneCount = done.Count(d => d.ProjectId == null);
+        var prevPersonalDone = Show("Task") ? await scope.CountAsync(t => t.ProjectId == null && t.CompletedAt >= pFrom && t.CompletedAt < pTo) : 0;
+        var anyPersonalTask = Show("Task") && await scope.AnyAsync(t => t.ProjectId == null);
 
-        var sessions = await _context.PomodoroSessions.AsNoTracking()
-            .Where(p => p.UserId == uid && p.IsCompleted && p.StartedAt >= fromDt && p.StartedAt < toDt)
-            .Select(p => new { p.StartedAt, p.DurationMinutes }).ToListAsync();
-        var prevFocus = await _context.PomodoroSessions.Where(p => p.UserId == uid && p.IsCompleted && p.StartedAt >= pFrom && p.StartedAt < pTo).SumAsync(p => (int?)p.DurationMinutes) ?? 0;
-        var anySession = await _context.PomodoroSessions.AnyAsync(p => p.UserId == uid);
+        var sessions = Show("Time")
+            ? await _context.PomodoroSessions.AsNoTracking()
+                .Where(p => p.UserId == uid && p.IsCompleted && p.StartedAt >= fromDt && p.StartedAt < toDt)
+                .Select(p => new { p.StartedAt, p.DurationMinutes }).ToListAsync()
+            : new();
+        var prevFocus = Show("Time") ? await _context.PomodoroSessions.Where(p => p.UserId == uid && p.IsCompleted && p.StartedAt >= pFrom && p.StartedAt < pTo).SumAsync(p => (int?)p.DurationMinutes) ?? 0 : 0;
+        var anySession = Show("Time") && await _context.PomodoroSessions.AnyAsync(p => p.UserId == uid);
 
-        var habits = await _context.Habits.AsNoTracking().Where(h => h.UserId == uid && h.Active).ToListAsync();
+        var habits = Show("Habit") ? await _context.Habits.AsNoTracking().Where(h => h.UserId == uid && h.Active).ToListAsync() : new();
         var hIds = habits.Select(h => h.Id).ToList();
-        var logs = await _context.HabitLogs.AsNoTracking().Where(l => hIds.Contains(l.HabitId) && l.CheckDate >= r.PrevFrom && l.CheckDate <= r.To).ToListAsync();
+        var logs = Show("Habit") ? await _context.HabitLogs.AsNoTracking().Where(l => hIds.Contains(l.HabitId) && l.CheckDate >= r.PrevFrom && l.CheckDate <= r.To).ToListAsync() : new();
         var byHabit = logs.ToLookup(l => l.HabitId);
         int hExp = 0, hDone = 0, pExp = 0, pDone = 0;
         foreach (var h in habits)
@@ -106,107 +120,233 @@ public class ReportController : Controller
         }
         var doneLogs = logs.Where(l => l.IsCompleted && l.CheckDate >= r.From).ToList();
 
-        var goals = await _context.Goals.AsNoTracking().Where(g => g.UserId == uid).ToListAsync();
+        var goals = Show("Goal") ? await _context.Goals.AsNoTracking().Where(g => g.UserId == uid).ToListAsync() : new();
         var liveGoals = goals.Where(g => !IsOneOf(g.Status, "cancelled", "archived")).ToList();
         var goalsCreated = goals.Count(g => g.CreatedAt >= fromDt && g.CreatedAt < toDt);
 
-        var memberIds = await _context.ProjectMembers.Where(m => m.UserId == uid).Select(m => m.ProjectId).ToListAsync();
-        var projects = await _context.Projects.AsNoTracking().Where(p => p.CreatedBy == uid || memberIds.Contains(p.Id)).ToListAsync();
+        var memberIds = Show("Project") ? await _context.ProjectMembers.Where(m => m.UserId == uid).Select(m => m.ProjectId).ToListAsync() : new();
+        var projects = Show("Project") ? await _context.Projects.AsNoTracking().Where(p => p.CreatedBy == uid || memberIds.Contains(p.Id)).ToListAsync() : new();
         var activeProjects = projects.Count(p => !IsOneOf(p.Status, "completed", "cancelled", "archived", "done"));
 
-        var courseIds = await _context.Courses.Where(c => c.UserId == uid).Select(c => c.Id).ToListAsync();
-        var submitted = await _context.Assignments.CountAsync(a => courseIds.Contains(a.CourseId) && a.IsSubmitted && a.DueDate >= fromDt && a.DueDate < toDt);
-        var lifeLogs = await _context.LifestyleLogs.AsNoTracking().Where(l => l.UserId == uid && l.LogDate >= r.From && l.LogDate <= r.To).Select(l => l.LogDate).ToListAsync();
+        var courses = Show("Study") ? await _context.Courses.AsNoTracking().Where(c => c.UserId == uid).ToListAsync() : new();
+        var courseIds = courses.Select(c => c.Id).ToList();
+        var assignmentsInRange = Show("Study")
+            ? await _context.Assignments.AsNoTracking().Where(a => courseIds.Contains(a.CourseId) && a.DueDate >= fromDt && a.DueDate < toDt).Select(a => new { a.IsSubmitted }).ToListAsync()
+            : new();
+        var submitted = assignmentsInRange.Count(a => a.IsSubmitted);
+        var prevSubmitted = Show("Study") ? await _context.Assignments.CountAsync(a => courseIds.Contains(a.CourseId) && a.IsSubmitted && a.DueDate >= pFrom && a.DueDate < pTo) : 0;
 
-        var vm = Base("overview", "Index", "Tổng quan hoạt động", "Theo dõi tiến trình và nhìn lại những gì bạn đã đạt được.", CViolet);
+        var lifeLogs = Show("Lifestyle")
+            ? await _context.LifestyleLogs.AsNoTracking().Where(l => l.UserId == uid && l.LogDate >= r.From && l.LogDate <= r.To)
+                .Select(l => new { l.LogDate, l.SleepHours, l.PhysicalActivityMinutes }).ToListAsync()
+            : new();
 
-        // KPI
+        var finTx = Show("Finance")
+            ? await _context.Transactions.AsNoTracking().Where(t => t.UserId == uid && t.TransactionDate >= r.From && t.TransactionDate <= r.To && (t.TransactionType == "Income" || t.TransactionType == "Expense"))
+                .Select(t => new { t.TransactionType, t.Amount, t.TransactionDate, t.Note }).ToListAsync()
+            : new();
+        var finIncome = finTx.Where(t => t.TransactionType == "Income").Sum(t => t.Amount);
+        var finExpense = finTx.Where(t => t.TransactionType == "Expense").Sum(t => t.Amount);
+        var prevFinExpense = Show("Finance")
+            ? await _context.Transactions.Where(t => t.UserId == uid && t.TransactionDate >= r.PrevFrom && t.TransactionDate <= r.PrevTo && t.TransactionType == "Expense").SumAsync(t => (decimal?)t.Amount) ?? 0m
+            : 0m;
+
+        var vm = Base("overview", "Index", "Tổng quan hoạt động", "Theo dõi tiến trình các phân hệ đang bật và nhìn lại những gì bạn đã đạt được.", CViolet);
+
+        // 8 KPI cards tương ứng từng phân hệ (nhấp để xem chi tiết báo cáo phân hệ đó, ẩn phân hệ đã tắt)
+        if (Show("Finance"))
+        {
+            var kFin = new ReportKpi
+            {
+                ModuleKey = "Finance", Badge = "FINANCE", Title = "Chi tiêu tài chính",
+                Value = finTx.Any() ? Money(finExpense) : "--",
+                Note = finTx.Any() ? $"Thu {Money(finIncome)} · {finTx.Count} giao dịch" : "Chưa có giao dịch trong kỳ",
+                LinkAction = "Finance", Tooltip = "Tổng chi tiêu trong kỳ (không tính chuyển ví)."
+            };
+            if (finExpense > 0 && prevFinExpense > 0) Delta(kFin, (double)finExpense, (double)prevFinExpense, r);
+            vm.Kpis.Add(kFin);
+        }
+
+        if (Show("Study"))
+        {
+            var kStudy = new ReportKpi
+            {
+                ModuleKey = "Study", Badge = "STUDY", Title = "Học tập",
+                Value = assignmentsInRange.Count > 0 ? $"{submitted}/{assignmentsInRange.Count}" : (courses.Count > 0 ? courses.Count.ToString() : "--"),
+                Unit = assignmentsInRange.Count > 0 ? "bài đã nộp" : (courses.Count > 0 ? "môn học" : ""),
+                Note = $"{courses.Count} môn · {r.NoteText}", LinkAction = "Study",
+                Tooltip = "Số bài tập đã nộp trên tổng bài tập có hạn trong kỳ."
+            };
+            if (assignmentsInRange.Count > 0 && prevSubmitted > 0) Delta(kStudy, submitted, prevSubmitted, r);
+            vm.Kpis.Add(kStudy);
+        }
+
+        if (Show("Task"))
+        {
+            var kTask = new ReportKpi
+            {
+                ModuleKey = "Task", Badge = "TASKS", Title = "Công việc hoàn thành",
+                Value = anyPersonalTask ? personalDoneCount.ToString() : "--",
+                Unit = anyPersonalTask ? "công việc" : "", Note = r.NoteText, LinkAction = "Tasks",
+                Tooltip = "Số công việc cá nhân có CompletedAt nằm trong khoảng thời gian đã chọn."
+            };
+            if (anyPersonalTask) Delta(kTask, personalDoneCount, prevPersonalDone, r);
+            vm.Kpis.Add(kTask);
+        }
+
+        if (Show("Project"))
+        {
+            var kProj = new ReportKpi
+            {
+                ModuleKey = "Project", Badge = "PROJECTS", Title = "Dự án đang hoạt động",
+                Value = projects.Count > 0 ? activeProjects.ToString() : "--",
+                Unit = projects.Count > 0 ? "dự án" : "", Note = $"Tổng {projects.Count} dự án tham gia", LinkAction = "Tasks",
+                Tooltip = "Dự án bạn tạo hoặc tham gia có trạng thái chưa hoàn thành."
+            };
+            vm.Kpis.Add(kProj);
+        }
+
+        if (Show("Goal"))
+        {
+            var avgGoal = liveGoals.Count == 0 ? (double?)null : liveGoals.Average(g => g.ProgressPercent);
+            var kGoal = new ReportKpi
+            {
+                ModuleKey = "Goal", Badge = "GOALS", Title = "Tiến độ mục tiêu",
+                Value = avgGoal.HasValue ? Math.Round(avgGoal.Value).ToString("0") : "--",
+                Unit = avgGoal.HasValue ? "%" : "", Note = $"{liveGoals.Count} mục tiêu đang theo dõi", LinkAction = "Productivity",
+                Tooltip = "Trung bình ProgressPercent của các mục tiêu chưa hủy, chưa lưu trữ."
+            };
+            vm.Kpis.Add(kGoal);
+        }
+
+        if (Show("Habit"))
+        {
+            var kHabit = new ReportKpi
+            {
+                ModuleKey = "Habit", Badge = "HABITS", Title = "Tỷ lệ duy trì thói quen",
+                Value = hExp > 0 ? ReportMath.Pct(hDone, hExp).ToString() : "--",
+                Unit = hExp > 0 ? "%" : "", Note = $"{hDone}/{hExp} lần, {r.NoteText}", LinkAction = "Productivity",
+                Tooltip = "Số lần hoàn thành / số lần dự kiến theo lịch của từng thói quen đang hoạt động."
+            };
+            if (hExp > 0 && pExp > 0) Delta(kHabit, ReportMath.Pct(hDone, hExp), ReportMath.Pct(pDone, pExp), r, points: true);
+            vm.Kpis.Add(kHabit);
+        }
+
+        if (Show("Lifestyle"))
+        {
+            var sleepDays = lifeLogs.Where(l => (l.SleepHours ?? 0m) > 0m).ToList();
+            var avgSleep = sleepDays.Count > 0 ? sleepDays.Average(l => (double)l.SleepHours!.Value) : 0d;
+            var kLife = new ReportKpi
+            {
+                ModuleKey = "Lifestyle", Badge = "LIFESTYLE", Title = "Sinh hoạt & giấc ngủ",
+                Value = sleepDays.Count > 0 ? avgSleep.ToString("0.0", Inv) : (lifeLogs.Count > 0 ? lifeLogs.Count.ToString() : "--"),
+                Unit = sleepDays.Count > 0 ? "giờ/đêm" : (lifeLogs.Count > 0 ? "ngày ghi nhận" : ""),
+                Note = $"{lifeLogs.Count} ngày có nhật ký sinh hoạt", LinkAction = "Lifestyle",
+                Tooltip = "Thời lượng ngủ trung bình các đêm có ghi nhận và tổng số ngày ghi nhận sinh hoạt trong kỳ."
+            };
+            vm.Kpis.Add(kLife);
+        }
+
         var focusMin = sessions.Sum(s => s.DurationMinutes);
-        var kTask = new ReportKpi { Badge = "TASKS", Title = "Công việc hoàn thành", Value = anyTask ? done.Count.ToString() : "--", Unit = anyTask ? "công việc" : "", Note = r.NoteText, LinkAction = "Tasks",
-            Tooltip = "Số công việc có CompletedAt nằm trong khoảng thời gian đã chọn (công việc bạn tạo hoặc được giao)." };
-        if (anyTask) Delta(kTask, done.Count, prevDone, r);
-        var kProj = new ReportKpi { Badge = "PROJECTS", Title = "Dự án đang hoạt động", Value = projects.Count > 0 ? activeProjects.ToString() : "--", Unit = projects.Count > 0 ? "dự án" : "", Note = "Tại thời điểm báo cáo", LinkAction = "Tasks",
-            Tooltip = "Dự án bạn tạo hoặc tham gia, có trạng thái chưa hoàn thành, chưa hủy, chưa lưu trữ." };
-        var avgGoal = liveGoals.Count == 0 ? (double?)null : liveGoals.Average(g => g.ProgressPercent);
-        var kGoal = new ReportKpi { Badge = "GOALS", Title = "Tiến độ mục tiêu", Value = avgGoal.HasValue ? Math.Round(avgGoal.Value).ToString("0") : "--", Unit = avgGoal.HasValue ? "%" : "", Note = "Trung bình tại thời điểm báo cáo", LinkAction = "Productivity",
-            Tooltip = "Trung bình ProgressPercent của các mục tiêu chưa hủy, chưa lưu trữ." };
-        var kHabit = new ReportKpi { Badge = "HABITS", Title = "Tỷ lệ duy trì thói quen", Value = hExp > 0 ? ReportMath.Pct(hDone, hExp).ToString() : "--", Unit = hExp > 0 ? "%" : "", Note = $"{hDone}/{hExp} lần, {r.NoteText}", LinkAction = "Productivity",
-            Tooltip = "Số lần hoàn thành / số lần dự kiến theo lịch của từng thói quen đang hoạt động, chỉ tính từ ngày thói quen bắt đầu." };
-        if (hExp > 0 && pExp > 0) Delta(kHabit, ReportMath.Pct(hDone, hExp), ReportMath.Pct(pDone, pExp), r, points: true);
-        var kFocus = new ReportKpi { Badge = "FOCUS", Title = "Thời gian tập trung", Value = anySession ? Hours(focusMin) : "--", Unit = anySession ? "giờ" : "", Note = $"{sessions.Count} phiên, {r.NoteText}",
-            Tooltip = "Tổng DurationMinutes của các phiên Pomodoro đã hoàn thành, bắt đầu trong khoảng thời gian đã chọn." };
-        if (anySession) Delta(kFocus, focusMin, prevFocus, r);
-        vm.Kpis.AddRange(new[] { kTask, kProj, kGoal, kHabit, kFocus });
+        if (Show("Time"))
+        {
+            var kFocus = new ReportKpi
+            {
+                ModuleKey = "Time", Badge = "POMODORO", Title = "Thời gian tập trung",
+                Value = anySession ? Hours(focusMin) : "--",
+                Unit = anySession ? "giờ" : "", Note = $"{sessions.Count} phiên, {r.NoteText}", LinkAction = "Pomodoro",
+                Tooltip = "Tổng DurationMinutes của các phiên Pomodoro đã hoàn thành trong khoảng thời gian đã chọn."
+            };
+            if (anySession) Delta(kFocus, focusMin, prevFocus, r);
+            vm.Kpis.Add(kFocus);
+        }
 
-        // Biểu đồ hoạt động theo thời gian (3 chuỗi, đơn vị đều là "số lần", bật/tắt từng chuỗi)
+        // Biểu đồ hoạt động theo thời gian (lọc theo phân hệ hiển thị)
         var buckets = r.Buckets();
         List<double?> Series(IEnumerable<DateOnly> dates) => buckets.Select(b => (double?)dates.Count(d => d >= b.Start && d <= b.End)).ToList();
-        vm.Charts.Add(new ReportChartCard
-        {
-            Id = "activity", Title = "Hoạt động theo thời gian", Subtitle = $"Số lần ghi nhận theo {r.BucketUnit}. Bấm tên chuỗi để bật/tắt.", Type = "line", Wide = true, Toggleable = true,
-            Data = new ChartData
-            {
-                Title = "Hoạt động theo thời gian", Labels = buckets.Select(b => b.Label).ToList(), Kind = "int",
-                Series =
-                {
-                    new ChartSeries { Name = "Công việc hoàn thành", Color = CTask, Values = Series(done.Select(d => DateOnly.FromDateTime(d.When))) },
-                    new ChartSeries { Name = "Phiên Pomodoro", Color = CTime, Values = Series(sessions.Select(s => DateOnly.FromDateTime(s.StartedAt))) },
-                    new ChartSeries { Name = "Thói quen hoàn thành", Color = CHabit, Values = Series(doneLogs.Select(l => l.CheckDate)) }
-                }
-            }
-        });
+        var lineSeries = new List<ChartSeries>();
+        if (Show("Task") || Show("Project"))
+            lineSeries.Add(new ChartSeries { Name = "Công việc hoàn thành", Color = CTask, Values = Series(done.Where(d => (d.ProjectId == null && Show("Task")) || (d.ProjectId != null && Show("Project"))).Select(d => DateOnly.FromDateTime(d.When))) });
+        if (Show("Time"))
+            lineSeries.Add(new ChartSeries { Name = "Phiên Pomodoro", Color = CTime, Values = Series(sessions.Select(s => DateOnly.FromDateTime(s.StartedAt))) });
+        if (Show("Habit"))
+            lineSeries.Add(new ChartSeries { Name = "Thói quen hoàn thành", Color = CHabit, Values = Series(doneLogs.Select(l => l.CheckDate)) });
 
-        // Phân bổ theo phân hệ: cùng một đơn vị đo là "số hoạt động ghi nhận" trong kỳ
+        if (lineSeries.Count > 0)
+        {
+            vm.Charts.Add(new ReportChartCard
+            {
+                Id = "activity", Title = "Hoạt động theo thời gian", Subtitle = $"Số lần ghi nhận theo {r.BucketUnit}. Bấm tên chuỗi để bật/tắt.", Type = "line", Wide = true, Toggleable = true,
+                Data = new ChartData { Title = "Hoạt động theo thời gian", Labels = buckets.Select(b => b.Label).ToList(), Kind = "int", Series = lineSeries }
+            });
+        }
+
+        // Phân bổ theo phân hệ (chỉ gồm các phân hệ đang bật)
         var slices = new List<DonutSlice>();
         void Add(string label, string color, int n) { if (n > 0) slices.Add(new DonutSlice { Label = label, Color = color, Value = n, ValueText = n + " hoạt động" }); }
-        Add("Học tập", CStudy, submitted);
-        Add("Công việc", CTask, done.Count(d => d.ProjectId == null));
-        Add("Dự án", CProject, done.Count(d => d.ProjectId != null));
-        Add("Mục tiêu", CGoal, goalsCreated);
-        Add("Thói quen", CHabit, doneLogs.Count);
-        Add("Sinh hoạt", CLife, lifeLogs.Count);
-        vm.Charts.Add(new ReportChartCard { Id = "alloc", Title = "Phân bổ hoạt động theo phân hệ", Subtitle = "Tỷ trọng theo số hoạt động ghi nhận trong kỳ", Type = "donut", Slices = slices, CenterTop = slices.Sum(s => s.Value).ToString("0"), CenterBottom = "hoạt động" });
+        if (Show("Study")) Add("Học tập", CStudy, submitted);
+        if (Show("Task")) Add("Công việc", CTask, personalDoneCount);
+        if (Show("Project")) Add("Dự án", CProject, done.Count(d => d.ProjectId != null));
+        if (Show("Goal")) Add("Mục tiêu", CGoal, goalsCreated);
+        if (Show("Habit")) Add("Thói quen", CHabit, doneLogs.Count);
+        if (Show("Lifestyle")) Add("Sinh hoạt", CLife, lifeLogs.Count);
+        if (Show("Finance")) Add("Tài chính", CFinance, finTx.Count);
+        if (Show("Time")) Add("Pomodoro", CTime, sessions.Count);
+        if (slices.Count > 0 || visible.Count > 0)
+            vm.Charts.Add(new ReportChartCard { Id = "alloc", Title = "Phân bổ hoạt động theo phân hệ", Subtitle = "Tỷ trọng theo số hoạt động ghi nhận trong kỳ", Type = "donut", Slices = slices, CenterTop = slices.Sum(s => s.Value).ToString("0"), CenterBottom = "hoạt động" });
 
-        // Nhận xét (quy tắc xác định, chưa dùng AI)
-        if (anyTask && prevDone > 0 && r.Compare)
+        // Nhận xét
+        if (visible.Count == 0)
         {
-            var diff = ReportMath.Pct(done.Count - prevDone, prevDone);
-            vm.Insights.Add(diff > 0 ? $"Số công việc hoàn thành trong kỳ tăng {diff}% so với kỳ trước ({done.Count} so với {prevDone})."
-                : diff < 0 ? $"Số công việc hoàn thành trong kỳ giảm {-diff}% so với kỳ trước ({done.Count} so với {prevDone})."
-                : $"Số công việc hoàn thành giữ nguyên so với kỳ trước ({done.Count}).");
+            vm.Insights.Add("Bạn đang ẩn toàn bộ phân hệ trong Cài đặt > Giao diện. Bật lại phân hệ muốn dùng để xem số liệu thống kê.");
         }
-        if (sessions.Count >= 3)
+        else
         {
-            string Part(int h) => h is >= 5 and < 12 ? "buổi sáng" : h is >= 12 and < 18 ? "buổi chiều" : h is >= 18 and < 23 ? "buổi tối" : "ban đêm";
-            var top = sessions.GroupBy(s => Part(s.StartedAt.Hour)).Select(g => new { g.Key, Min = g.Sum(x => x.DurationMinutes) }).OrderByDescending(x => x.Min).First();
-            if (top.Min * 100 >= focusMin * 40) vm.Insights.Add($"Thời gian tập trung được ghi nhận nhiều nhất vào {top.Key} ({Hours(top.Min)} giờ).");
+            if (anyPersonalTask && prevPersonalDone > 0 && r.Compare)
+            {
+                var diff = ReportMath.Pct(personalDoneCount - prevPersonalDone, prevPersonalDone);
+                vm.Insights.Add(diff > 0 ? $"Số công việc hoàn thành trong kỳ tăng {diff}% so với kỳ trước ({personalDoneCount} so với {prevPersonalDone})."
+                    : diff < 0 ? $"Số công việc hoàn thành trong kỳ giảm {-diff}% so với kỳ trước ({personalDoneCount} so với {prevPersonalDone})."
+                    : $"Số công việc hoàn thành giữ nguyên so với kỳ trước ({personalDoneCount}).");
+            }
+            if (Show("Time") && sessions.Count >= 3)
+            {
+                string Part(int h) => h is >= 5 and < 12 ? "buổi sáng" : h is >= 12 and < 18 ? "buổi chiều" : h is >= 18 and < 23 ? "buổi tối" : "ban đêm";
+                var top = sessions.GroupBy(s => Part(s.StartedAt.Hour)).Select(g => new { g.Key, Min = g.Sum(x => x.DurationMinutes) }).OrderByDescending(x => x.Min).First();
+                if (top.Min * 100 >= focusMin * 40) vm.Insights.Add($"Thời gian tập trung được ghi nhận nhiều nhất vào {top.Key} ({Hours(top.Min)} giờ).");
+            }
+            if (Show("Goal"))
+            {
+                var lowGoals = liveGoals.Count(g => !g.IsCompleted && g.ProgressPercent < 25);
+                if (lowGoals > 0) vm.Insights.Add($"Có {lowGoals} mục tiêu đang hoạt động còn dưới 25% tiến độ.");
+            }
+            if (vm.Insights.Count == 0) vm.Insights.Add("Chưa đủ dữ liệu để đưa ra nhận xét. Hãy ghi nhận thêm hoạt động trong kỳ này.");
         }
-        var lowGoals = liveGoals.Count(g => !g.IsCompleted && g.ProgressPercent < 25);
-        if (lowGoals > 0) vm.Insights.Add($"Có {lowGoals} mục tiêu đang hoạt động còn dưới 25% tiến độ.");
-        if (vm.Insights.Count == 0) vm.Insights.Add("Chưa đủ dữ liệu để đưa ra nhận xét. Hãy ghi nhận thêm hoạt động trong kỳ này.");
 
-        // Hoạt động gần đây
+        // Hoạt động gần đây (chỉ gồm phân hệ đang hiển thị)
         var recent = new List<(DateTime When, ReportRow Row)>();
         ReportRow Row(DateTime when, string text, string module, string color, string status, string cls, string? url) => new()
         {
             Cells = { ReportCell.T(when.ToString("dd/MM/yyyy", Inv)), ReportCell.T(text), new ReportCell { Text = module, Color = color }, new ReportCell { Text = status, Status = cls }, new ReportCell { Text = url == null ? "" : "Xem", Url = url, Right = true } }
         };
-        foreach (var d in done.OrderByDescending(x => x.When).Take(8))
+        foreach (var d in done.Where(x => (x.ProjectId == null && Show("Task")) || (x.ProjectId != null && Show("Project"))).OrderByDescending(x => x.When).Take(8))
             recent.Add((d.When, Row(d.When, "Hoàn thành công việc: " + d.Title, d.ProjectId == null ? "Công việc" : "Dự án", d.ProjectId == null ? CTask : CProject, "Hoàn thành", "st-graded", Url.Action("Index", "Task"))));
         foreach (var s in sessions.OrderByDescending(x => x.StartedAt).Take(8))
-            recent.Add((s.StartedAt, Row(s.StartedAt, $"Phiên tập trung {s.DurationMinutes} phút", "Thời gian", CTime, "Hoàn thành", "st-graded", Url.Action("Pomodoro", "Time"))));
+            recent.Add((s.StartedAt, Row(s.StartedAt, $"Phiên tập trung {s.DurationMinutes} phút", "Pomodoro", CTime, "Hoàn thành", "st-graded", Url.Action("Pomodoro", "Time"))));
         var habitNames = habits.ToDictionary(h => h.Id, h => h.Title);
         foreach (var l in doneLogs.OrderByDescending(x => x.CheckDate).Take(8))
         { var when = l.CheckDate.ToDateTime(TimeOnly.MinValue); recent.Add((when, Row(when, "Check-in thói quen: " + habitNames.GetValueOrDefault(l.HabitId, "Thói quen"), "Thói quen", CHabit, "Hoàn thành", "st-graded", Url.Action("HabitTracking", "Habit")))); }
-        foreach (var d in lifeLogs.OrderByDescending(x => x).Take(5))
-        { var when = d.ToDateTime(TimeOnly.MinValue); recent.Add((when, Row(when, "Ghi nhận sinh hoạt", "Sinh hoạt", CLife, "Đã ghi nhận", "st-submitted", Url.Action("Index", "Lifestyle")))); }
+        foreach (var l in lifeLogs.OrderByDescending(x => x.LogDate).Take(5))
+        { var when = l.LogDate.ToDateTime(TimeOnly.MinValue); recent.Add((when, Row(when, "Ghi nhận sinh hoạt", "Sinh hoạt", CLife, "Đã ghi nhận", "st-submitted", Url.Action("Index", "Lifestyle")))); }
+        foreach (var t in finTx.OrderByDescending(x => x.TransactionDate).Take(5))
+        { var when = t.TransactionDate.ToDateTime(TimeOnly.MinValue); recent.Add((when, Row(when, $"{(t.TransactionType == "Income" ? "Thu" : "Chi")} {Money(t.Amount)}{(string.IsNullOrWhiteSpace(t.Note) ? "" : ": " + t.Note)}", "Tài chính", CFinance, t.TransactionType == "Income" ? "Khoản thu" : "Khoản chi", t.TransactionType == "Income" ? "st-graded" : "st-upcoming", Url.Action("Index", "Finance")))); }
         vm.Tables.Add(new ReportTable
         {
-            Title = "Hoạt động gần đây", Subtitle = "Các bản ghi mới nhất trong kỳ", Headers = { "NGÀY", "HOẠT ĐỘNG", "PHÂN HỆ", "TRẠNG THÁI", "CHI TIẾT" }, RightColumns = { 4 },
+            Title = "Hoạt động gần đây", Subtitle = "Các bản ghi mới nhất trong kỳ từ các phân hệ đang bật", Headers = { "NGÀY", "HOẠT ĐỘNG", "PHÂN HỆ", "TRẠNG THÁI", "CHI TIẾT" }, RightColumns = { 4 },
             Rows = recent.OrderByDescending(x => x.When).Take(14).Select(x => x.Row).ToList(), PreviewRows = 6, Empty = "Chưa có hoạt động nào trong khoảng thời gian này."
         });
-        vm.Notes.Add("Hoạt động là một bản ghi có ngày thuộc kỳ: công việc hoàn thành (CompletedAt), phiên Pomodoro hoàn thành, lần check-in thói quen hoàn thành, ghi nhận sinh hoạt, bài tập đã nộp có hạn nộp trong kỳ và mục tiêu mới tạo. Không cộng số giờ với số công việc.");
-        vm.Notes.Add("Chưa có chuỗi \"Mục tiêu được cập nhật\" vì bảng mục tiêu chưa lưu thời điểm cập nhật.");
+        vm.Notes.Add("Chỉ thống kê các phân hệ đang được bật trong phần Cài đặt > Giao diện > Hiển thị phân hệ.");
+        vm.Notes.Add("Nhấp trực tiếp vào từng thẻ chỉ số phía trên để mở báo cáo chi tiết của phân hệ tương ứng.");
         return vm;
     }
 

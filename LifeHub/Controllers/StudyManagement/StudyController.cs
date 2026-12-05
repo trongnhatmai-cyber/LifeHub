@@ -179,16 +179,65 @@ namespace LifeHub.Controllers
         // GET /Study/Schedule
         public async Task<IActionResult> Schedule() { Page("Thời khóa biểu", "Schedule"); var userId=User.GetUserId(); var courses=await _context.Courses.AsNoTracking().Where(c=>c.UserId==userId).ToListAsync(); var ids=courses.Select(c=>c.Id).ToArray(); var slots=await _context.CourseSchedules.AsNoTracking().Where(s=>ids.Contains(s.CourseId)).ToListAsync(); var mapped=slots.Select(s=>new StudyScheduleSlot { Id=s.Id,CourseId=s.CourseId,Day=(DayOfWeek)s.DayOfWeek,Start=s.StartTime.ToString(@"hh\:mm"),End=s.EndTime.ToString(@"hh\:mm"),Room=s.RoomOrLink??"",CourseCode=courses.First(c=>c.Id==s.CourseId).CourseCode,CourseName=courses.First(c=>c.Id==s.CourseId).CourseName,Color=courses.First(c=>c.Id==s.CourseId).Color??"#2563eb" }).ToList(); var days=Enum.GetValues<DayOfWeek>().Select(d=>{var daySlots=mapped.Where(s=>s.Day==d).OrderBy(s=>s.StartMinutes).ToList(); for(int i=0;i<daySlots.Count;i++) for(int j=i+1;j<daySlots.Count;j++) if(daySlots[i].StartMinutes<daySlots[j].EndMinutes&&daySlots[j].StartMinutes<daySlots[i].EndMinutes){daySlots[i].HasConflict=true;daySlots[j].HasConflict=true;} return new StudyTimetableDay {DayName=DayLabel(d),IsToday=d==DateTime.Today.DayOfWeek,Blocks=daySlots.Select(s=>new StudyTimetableBlock { Slot=s,TopPercent=Math.Max(0,(s.StartMinutes-420)/6.6),HeightPercent=Math.Max(1,(s.EndMinutes-s.StartMinutes)/6.6)}).ToList()};}).ToList(); return View(new StudySchedulePageViewModel { Slots=mapped,Days=days,Courses=courses.Select(c=>CourseItem(c,new())).ToList(),TodayCount=mapped.Count(s=>s.Day==DateTime.Today.DayOfWeek),WeeklyHours=mapped.Sum(s=>s.EndMinutes-s.StartMinutes)/60d }); }
 
-        // GET /Study/Assignments?status=upcoming|overdue|done&kind=quiz&courseId=1&q=...
-        public async Task<IActionResult> Assignments(string? status, string? kind, int? courseId, string? q)
+        // GET /Study/Assignments?status=upcoming&status=overdue&kind=assignment&courseId=1&q=...
+        public async Task<IActionResult> Assignments([FromQuery] string[]? status, [FromQuery] string[]? kind, int? courseId, string? q)
         {
             Page("Bài tập và kỳ thi", "Assignment");
-            var uid=User.GetUserId(); var courses=await _context.Courses.AsNoTracking().Where(c=>c.UserId==uid).ToListAsync(); var ids=courses.Select(c=>c.Id).ToArray();
-            var all=await _context.Assignments.AsNoTracking().Where(a=>ids.Contains(a.CourseId)).ToListAsync(); var key=(status??"all").ToLowerInvariant(); var kindKey=(kind??"all").ToLowerInvariant();
-            var filtered=all.AsEnumerable(); if(courseId.HasValue&&ids.Contains(courseId.Value))filtered=filtered.Where(a=>a.CourseId==courseId); else if(courseId.HasValue)filtered=Enumerable.Empty<LifeHub.Models.StudyManagement.Assignment>();
-            if(kindKey!="all")filtered=filtered.Where(a=>a.AssignmentType.ToLower()==kindKey); if(!string.IsNullOrWhiteSpace(q))filtered=filtered.Where(a=>a.Title.Contains(q.Trim(),StringComparison.OrdinalIgnoreCase));
-            if(key=="done")filtered=filtered.Where(a=>a.IsSubmitted||a.Score.HasValue); else if(key=="overdue")filtered=filtered.Where(a=>!a.IsSubmitted&&!a.Score.HasValue&&a.DueDate<DateTime.Today); else if(key=="upcoming")filtered=filtered.Where(a=>!a.IsSubmitted&&!a.Score.HasValue&&a.DueDate>=DateTime.Today);
-            var asgVm=new StudyAssignmentsPageViewModel { Status=key,Kind=kindKey,CourseId=courseId,Q=q,Items=filtered.OrderBy(a=>a.DueDate).Select(a=>AssignmentItem(a,courses)).ToList(),Courses=courses.Select(c=>CourseItem(c,all)).ToList(),TotalCount=all.Count,PendingCount=all.Count(a=>!a.IsSubmitted&&!a.Score.HasValue&&a.DueDate>=DateTime.Today),OverdueCount=all.Count(a=>!a.IsSubmitted&&!a.Score.HasValue&&a.DueDate<DateTime.Today),DoneCount=all.Count(a=>a.IsSubmitted||a.Score.HasValue) }; await FillAssignmentExtrasAsync(asgVm.Items,uid); return View(asgVm);
+            var uid = User.GetUserId();
+            var courses = await _context.Courses.AsNoTracking().Where(c => c.UserId == uid).ToListAsync();
+            var ids = courses.Select(c => c.Id).ToArray();
+            var all = await _context.Assignments.AsNoTracking().Where(a => ids.Contains(a.CourseId)).ToListAsync();
+
+            var validStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "upcoming", "overdue", "done" };
+            var selectedStatuses = new HashSet<string>(
+                (status ?? Array.Empty<string>()).Select(s => s?.Trim().ToLowerInvariant() ?? "").Where(validStatuses.Contains),
+                StringComparer.OrdinalIgnoreCase);
+
+            var validKinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "assignment", "quiz", "project", "midterm", "final" };
+            var selectedKinds = new HashSet<string>(
+                (kind ?? Array.Empty<string>()).Select(k => k?.Trim().ToLowerInvariant() ?? "").Where(validKinds.Contains),
+                StringComparer.OrdinalIgnoreCase);
+
+            var filtered = all.AsEnumerable();
+            if (courseId.HasValue && ids.Contains(courseId.Value)) filtered = filtered.Where(a => a.CourseId == courseId);
+            else if (courseId.HasValue) filtered = Enumerable.Empty<LifeHub.Models.StudyManagement.Assignment>();
+
+            if (selectedKinds.Count > 0)
+                filtered = filtered.Where(a => selectedKinds.Contains(a.AssignmentType));
+
+            if (!string.IsNullOrWhiteSpace(q))
+                filtered = filtered.Where(a => a.Title.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (selectedStatuses.Count > 0)
+            {
+                filtered = filtered.Where(a =>
+                {
+                    var isDone = a.IsSubmitted || a.Score.HasValue;
+                    var isOverdue = !isDone && a.DueDate < DateTime.Today;
+                    var isUpcoming = !isDone && a.DueDate >= DateTime.Today;
+                    return (selectedStatuses.Contains("done") && isDone)
+                        || (selectedStatuses.Contains("overdue") && isOverdue)
+                        || (selectedStatuses.Contains("upcoming") && isUpcoming);
+                });
+            }
+
+            var asgVm = new StudyAssignmentsPageViewModel
+            {
+                Status = selectedStatuses.Count == 1 ? selectedStatuses.First() : "all",
+                Kind = selectedKinds.Count == 1 ? selectedKinds.First() : "all",
+                SelectedStatuses = selectedStatuses,
+                SelectedKinds = selectedKinds,
+                CourseId = courseId,
+                Q = q,
+                Items = filtered.OrderBy(a => a.DueDate).Select(a => AssignmentItem(a, courses)).ToList(),
+                Courses = courses.Select(c => CourseItem(c, all)).ToList(),
+                TotalCount = all.Count,
+                PendingCount = all.Count(a => !a.IsSubmitted && !a.Score.HasValue && a.DueDate >= DateTime.Today),
+                OverdueCount = all.Count(a => !a.IsSubmitted && !a.Score.HasValue && a.DueDate < DateTime.Today),
+                DoneCount = all.Count(a => a.IsSubmitted || a.Score.HasValue)
+            };
+            await FillAssignmentExtrasAsync(asgVm.Items, uid);
+            return View(asgVm);
         }
 
         // GET /Study/Grades
@@ -446,6 +495,51 @@ namespace LifeHub.Controllers
             if(hasContent){var rel=await SaveContentAsync(input.Content!,uid);_context.Documents.Add(NewDoc(uid,input.CourseId,input.Title,"note","content:"+rel,null,note));}
             if(url.Length>0)_context.Documents.Add(NewDoc(uid,input.CourseId,input.Title,input.Kind,url,null,note));
             await _context.SaveChangesAsync();TempData["SuccessMessage"]="Đã thêm tài liệu.";return RedirectToAction(nameof(Documents));
+        }
+        [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(MaxRequestBytes), RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes)] public async Task<IActionResult> UpdateDocument(UpdateDocumentInput input)
+        {
+            var uid=User.GetUserId();
+            var d=await _context.Documents.FirstOrDefaultAsync(x=>x.Id==input.Id&&x.UserId==uid);
+            if(d==null)return NotFound();
+            input.Title=input.Title?.Trim()??"";
+            var url=input.Url?.Trim()??"";
+            var hasContent=HasText(input.Content);
+            var uploadError=ValidateUpload(input.File);
+            if(!ModelState.IsValid||string.IsNullOrWhiteSpace(input.Title)||!AllowedDocumentKind(input.Kind)||input.Note?.Length>255||!await _context.Courses.AnyAsync(c=>c.Id==input.CourseId&&c.UserId==uid)||(url.Length>0&&!SafeDocumentUrl(url))||input.Note?.TrimStart().StartsWith(AssignmentMarker)==true)
+            {TempData["ErrorMessage"]="Thông tin tài liệu không hợp lệ.";return RedirectToAction(nameof(Documents));}
+            if(uploadError!=null){TempData["ErrorMessage"]=uploadError;return RedirectToAction(nameof(Documents));}
+
+            d.FileName=input.Title.Length>200?input.Title[..200]:input.Title;
+            d.CourseId=input.CourseId;
+            d.FileType=input.Kind;
+            d.Description=string.IsNullOrWhiteSpace(input.Note)?null:input.Note.Trim();
+
+            if(input.File!=null)
+            {
+                DeleteStored(d.FilePath);
+                var rel=await SaveUploadAsync(input.File,uid);
+                d.FilePath="file:"+rel;
+                d.FileSizeKb=(int)Math.Max(1,input.File.Length/1024);
+                if(d.FileType=="link")d.FileType="pdf";
+            }
+            else if(hasContent)
+            {
+                DeleteStored(d.FilePath);
+                var rel=await SaveContentAsync(input.Content!,uid);
+                d.FilePath="content:"+rel;
+                d.FileSizeKb=null;
+                d.FileType="note";
+            }
+            else if(url.Length>0)
+            {
+                DeleteStored(d.FilePath);
+                d.FilePath=url;
+                d.FileSizeKb=null;
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"]="Đã cập nhật tài liệu.";
+            return RedirectToAction(nameof(Documents));
         }
         [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> DeleteDocument(int id)
         {var uid=User.GetUserId();var d=await _context.Documents.FirstOrDefaultAsync(x=>x.Id==id&&x.UserId==uid);if(d==null)return NotFound();DeleteStored(d.FilePath);_context.Documents.Remove(d);await _context.SaveChangesAsync();return RedirectToAction(nameof(Documents));}

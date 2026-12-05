@@ -81,7 +81,11 @@
             <div class="timetable-grid">
                 @foreach (var day in Model.Schedule)
                 {
-                    <div class="timetable-day @(day.IsToday ? "today" : "")">
+                    var dayRows = day.Events.Any()
+                        ? day.Events.Select(ev => ($"{ev.Time}", $"{ev.Subject}{(string.IsNullOrEmpty(ev.Room) ? "" : " · " + ev.Room)}")).ToArray()
+                        : new[] { ("Lịch học", "Không có lịch học trong ngày này.") };
+                    var dayDetail = D($"Thời khóa biểu {day.DayName}", dayRows, new[] { ("Mở trang Thời khóa biểu", Url.Action("Schedule")) });
+                    <div class="timetable-day @(day.IsToday ? "today" : "")" data-detail="@dayDetail" title="Nhấp để xem chi tiết lịch @day.DayName">
                         <div class="day-head">@day.DayName</div>
                         @foreach (var ev in day.Events)
                         {
@@ -149,12 +153,13 @@
             </div>
         </div>
 
-        <div class="study-chips" role="group" aria-label="Lọc bài tập">
-            <button type="button" class="study-chip active" data-filter="all">Tất cả</button>
-            <button type="button" class="study-chip" data-filter="upcoming">Chưa nộp</button>
-            <button type="button" class="study-chip" data-filter="overdue">Quá hạn</button>
-            <button type="button" class="study-chip" data-filter="done">Đã nộp</button>
-            <button type="button" class="study-chip" data-filter="exam">Lịch thi</button>
+        <div class="study-chips" role="group" aria-label="Lọc bài tập và lịch thi (có thể chọn nhiều)">
+            <button type="button" class="study-chip active" data-filter="all" aria-pressed="true">Tất cả</button>
+            <button type="button" class="study-chip" data-filter="assignment" data-filter-group="kind" aria-pressed="false">Bài tập</button>
+            <button type="button" class="study-chip" data-filter="exam" data-filter-group="kind" aria-pressed="false">Lịch thi</button>
+            <button type="button" class="study-chip" data-filter="upcoming" data-filter-group="status" aria-pressed="false">Chưa nộp</button>
+            <button type="button" class="study-chip" data-filter="overdue" data-filter-group="status" aria-pressed="false">Quá hạn</button>
+            <button type="button" class="study-chip" data-filter="done" data-filter-group="status" aria-pressed="false">Đã nộp</button>
         </div>
 
         <div class="table-wrap">

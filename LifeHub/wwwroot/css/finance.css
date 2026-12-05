@@ -1167,3 +1167,44 @@ body.finance-modal-open { overflow: hidden; }
         transition-duration: .01ms !important;
     }
 }
+
+/* Cảnh báo phân bổ chi tiêu chạm mốc >= 90%: màu đỏ đen */
+.finance-page .progress-track > i.critical-red-black,
+.finance-page .progress-track > .progress-fill.critical-red-black {
+    background: linear-gradient(90deg, #dc2626 0%, #7f1d1d 55%, #111827 100%);
+}
+.finance-page .category-item.is-critical .category-info span,
+.finance-page .category-item.is-critical .category-info strong {
+    color: #991b1b;
+    font-weight: 800;
+}
+html[data-theme="dark"] .finance-page .category-item.is-critical .category-info span,
+html[data-theme="dark"] .finance-page .category-item.is-critical .category-info strong,
+:root[data-theme="dark"] .finance-page .category-item.is-critical .category-info span,
+:root[data-theme="dark"] .finance-page .category-item.is-critical .category-info strong {
+    color: #f87171;
+}
+
+/* Nút nhập nhanh 0 / 00 / 000 cho các ô số tiền */
+.finance-page .money-quick-zeros {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+.finance-page .money-zero-btn {
+    flex: 1;
+    height: 30px;
+    border: 1px solid var(--finance-border);
+    border-radius: 8px;
+    background: var(--finance-card);
+    color: var(--finance-text);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.finance-page .money-zero-btn:hover {
+    border-color: var(--finance-accent);
+    background: var(--finance-accent);
+    color: #fff;
+}

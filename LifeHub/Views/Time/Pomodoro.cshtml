@@ -109,7 +109,7 @@
 
             <div class="time-card">
                 <div class="section-heading">
-                    <div><h3>Phân bổ theo mục tiêu</h3><p>Top công việc &amp; môn học tập trung nhiều nhất</p></div>
+                    <div><h3>Phân bổ theo mục tiêu</h3><p>Top 3 mục tiêu tập trung nhiều nhất</p></div>
                 </div>
 
                 @if (Model.TopTargets.Any())
@@ -134,6 +134,98 @@
             </div>
         </div>
     </div>
+
+    <!-- === DANH SÁCH POMODORO (CRUD + lọc + chọn tập trung ngay) === -->
+    <section class="time-card pomo-goals-card" id="pomoGoalsSection" aria-label="Danh sách Pomodoro">
+        <div class="section-heading">
+            <div>
+                <h3>Danh sách Pomodoro</h3>
+                <p>Lập danh sách việc cần tập trung (gắn công việc, mục tiêu hoặc môn học không bắt buộc). Nhấp vào mục để xem chi tiết.</p>
+            </div>
+            <button type="button" class="time-btn primary" data-open="pomoGoalModal" data-mode="create" data-title="Thêm Pomodoro">+ Thêm Pomodoro</button>
+        </div>
+
+        <div class="time-toolbar pomo-goal-toolbar">
+            <input type="search" id="pomoGoalSearch" placeholder="Tìm theo tên Pomodoro, công việc, mục tiêu..." autocomplete="off" />
+            <select id="pomoGoalStatus" aria-label="Lọc trạng thái Pomodoro">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="active">Đang thực hiện</option>
+                <option value="done">Đã hoàn thành</option>
+            </select>
+            <select id="pomoGoalSort" aria-label="Sắp xếp danh sách Pomodoro">
+                <option value="top">Top phiên nhiều nhất</option>
+                <option value="progress">Tiến độ cao nhất</option>
+                <option value="newest">Mới tạo nhất</option>
+                <option value="name">Theo tên (A–Z)</option>
+            </select>
+        </div>
+
+        <div class="pomo-goal-list" id="pomoGoalList">
+            @foreach (var g in Model.PomodoroGoals)
+            {
+                var linkSummary = string.Join(" · ", new[] {
+                    string.IsNullOrEmpty(g.TaskName) ? null : "Việc: " + g.TaskName,
+                    string.IsNullOrEmpty(g.GoalName) ? null : "Mục tiêu: " + g.GoalName,
+                    string.IsNullOrEmpty(g.CourseName) ? null : "Môn: " + g.CourseName
+                }.Where(x => x != null));
+                <article class="pomo-goal-item is-clickable @(g.IsCompleted ? "is-done" : "")"
+                         tabindex="0"
+                         role="button"
+                         data-open="pomoGoalModal"
+                         data-mode="detail"
+                         data-detailtitle="Chi tiết Pomodoro"
+                         data-id="@g.Id"
+                         data-goaltitle="@g.Title"
+                         data-taskid="@(g.TaskId?.ToString() ?? "")"
+                         data-goalid="@(g.GoalId?.ToString() ?? "")"
+                         data-courseid="@(g.CourseId?.ToString() ?? "")"
+                         data-taskname="@(string.IsNullOrEmpty(g.TaskName) ? "Không gắn" : g.TaskName)"
+                         data-goalname="@(string.IsNullOrEmpty(g.GoalName) ? "Không gắn" : g.GoalName)"
+                         data-coursename="@(string.IsNullOrEmpty(g.CourseName) ? "Không gắn" : g.CourseName)"
+                         data-targetminutes="@g.TargetMinutes"
+                         data-targetsessions="@g.TargetSessions"
+                         data-completedsessions="@g.CompletedSessions"
+                         data-sessionlabel="@g.CompletedSessions / @g.TargetSessions phiên · @g.TargetMinutes phút/phiên"
+                         data-statuslabel="@(g.IsCompleted ? "Đã hoàn thành" : "Đang thực hiện")"
+                         data-status="@(g.IsCompleted ? "done" : "active")"
+                         data-notes="@g.Notes"
+                         data-progress="@g.ProgressPercent"
+                         data-sessions="@g.CompletedSessions"
+                         data-created="@g.CreatedAt.Ticks"
+                         data-name="@g.Title.ToLowerInvariant()"
+                         data-search="@($"{g.Title} {g.TaskName} {g.GoalName} {g.CourseName} {g.Notes}".ToLowerInvariant())">
+                    <div class="pomo-goal-main">
+                        <div class="pomo-goal-title-row">
+                            <strong>@g.Title</strong>
+                            <span class="status @(g.IsCompleted ? "st-graded" : "st-submitted")">@(g.IsCompleted ? "Hoàn thành" : "Đang chạy")</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(linkSummary))
+                        {
+                            <small class="pomo-goal-links">@linkSummary</small>
+                        }
+                        <div class="pomo-goal-progress-wrap">
+                            <div class="pomo-meter"><i style="width:@(g.ProgressPercent)%"></i></div>
+                            <span>@g.CompletedSessions / @g.TargetSessions phiên · @g.TargetMinutes p/phiên</span>
+                        </div>
+                    </div>
+                    <div class="pomo-goal-actions">
+                        <button type="button"
+                                class="row-btn pomo-pick-btn"
+                                data-pomo-pick="pomogoal:@g.Id"
+                                data-pomo-minutes="@g.TargetMinutes"
+                                data-pomo-title="@g.Title">Tập trung</button>
+                        <form asp-controller="Time" asp-action="TogglePomodoroGoal" method="post" class="inline-form">
+                            <input type="hidden" name="id" value="@g.Id" />
+                            <button type="submit" class="row-btn">@(g.IsCompleted ? "Mở lại" : "Xong")</button>
+                        </form>
+                    </div>
+                </article>
+            }
+        </div>
+        <div class="time-empty" id="pomoGoalEmpty" @(Model.PomodoroGoals.Any() ? "hidden" : "")>
+            Chưa có mục tiêu Pomodoro phù hợp. Bấm "+ Thêm Pomodoro" để tạo danh sách tập trung riêng.
+        </div>
+    </section>
 
     <!-- === LỊCH SỬ POMODORO (Khối riêng có thanh cuộn nội bộ, không làm dãn thẻ đồng hồ) === -->
     <section class="time-card pomo-history-card" aria-label="Lịch sử Pomodoro">

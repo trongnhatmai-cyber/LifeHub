@@ -1226,3 +1226,5 @@ body.study-modal-open { overflow: hidden; }
 @media (max-width: 560px) {
     .study-page .summary-card h2 { font-size: var(--fs-stat-value-mobile); }
 }
+.study-page .timetable-day[data-detail] { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+.study-page .timetable-day[data-detail]:hover { border-color: var(--study-accent); box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }

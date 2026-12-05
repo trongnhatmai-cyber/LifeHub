@@ -22,7 +22,9 @@ public sealed class HabitService
 
     public async Task<HabitOverviewViewModel> GetOverviewAsync(int userId, DateOnly today)
     {
-        var data = await LoadAsync(userId, today, 30, includePaused: false);
+        var prevMonth = today.AddMonths(-1);
+        var fromDate = new DateOnly(prevMonth.Year, prevMonth.Month, 1);
+        var data = await LoadRangeAsync(userId, fromDate, today, includePaused: false);
         var cards = data.Habits.Select(h => Card(h, data, today)).ToList();
         return new HabitOverviewViewModel
         {
@@ -37,6 +39,8 @@ public sealed class HabitService
             Attention = cards.Where(c => c.State != "done" && c.CurrentStreak > 0)
                 .OrderByDescending(c => c.CurrentStreak).Take(4).ToList(),
             Heatmap = Heatmap(data, today, 30),
+            CurrentMonthHeatmap = BuildMonthCalendar(data, today, today.Year, today.Month),
+            PrevMonthHeatmap = BuildMonthCalendar(data, today, prevMonth.Year, prevMonth.Month),
             Goals = data.GoalOptions
         };
     }
@@ -124,11 +128,20 @@ public sealed class HabitService
         };
     }
 
-    public async Task<HabitStatisticsViewModel> GetStatisticsAsync(int userId, DateOnly today, int? range)
+    public async Task<HabitStatisticsViewModel> GetStatisticsAsync(int userId, DateOnly today, int? range, int? month = null, int? year = null)
     {
         var days = range is 7 or 90 ? range.Value : 30;
         var from = today.AddDays(-(days - 1));
-        var data = await LoadAsync(userId, today, days, includePaused: false);
+        var missedFrom = today.AddDays(-29); // Luôn thống kê ngày bỏ lỡ 30 ngày gần nhất
+
+        var selectedYear = year is >= 2020 and <= 2100 ? year.Value : today.Year;
+        var selectedMonth = month is >= 1 and <= 12 ? month.Value : today.Month;
+        var calStart = new DateOnly(selectedYear, selectedMonth, 1);
+        var calEnd = new DateOnly(selectedYear, selectedMonth, DateTime.DaysInMonth(selectedYear, selectedMonth));
+
+        var loadFrom = new[] { from, missedFrom, calStart }.Min();
+        var loadTo = today > calEnd ? today : calEnd;
+        var data = await LoadRangeAsync(userId, loadFrom, loadTo, includePaused: false);
 
         int Span(Habit habit, DateOnly start, DateOnly end)
         {
@@ -182,7 +195,7 @@ public sealed class HabitService
         foreach (var habit in data.Habits.Where(h => HabitFrequency.Normalize(h.Frequency) == HabitFrequency.Daily))
         {
             var created = DateOnly.FromDateTime(habit.CreatedAt);
-            for (var date = from; date < today; date = date.AddDays(1))
+            for (var date = missedFrom; date < today; date = date.AddDays(1))
             {
                 if (date < created) continue;
                 if (!data.Logs.Any(l => l.HabitId == habit.Id && l.CheckDate == date && l.IsCompleted))
@@ -190,22 +203,30 @@ public sealed class HabitService
             }
         }
 
+        var minYear = data.Habits.Count > 0 ? Math.Min(today.Year, data.Habits.Min(h => h.CreatedAt.Year)) : today.Year;
+        minYear = Math.Min(minYear, selectedYear);
+        var availableYears = Enumerable.Range(minYear, Math.Max(1, today.Year - minYear + 1)).Reverse().ToList();
+
         var totalExpected = rows.Sum(r => r.Expected);
         var ordered = rows.OrderByDescending(r => r.Rate).ThenBy(r => r.Title).ToList();
         return new HabitStatisticsViewModel
         {
             Range = days,
+            SelectedMonth = selectedMonth,
+            SelectedYear = selectedYear,
+            AvailableYears = availableYears,
+            ActivityCalendar = BuildMonthCalendar(data, today, selectedYear, selectedMonth),
             HabitCount = data.Habits.Count,
             OverallRate = HabitFrequency.Rate(rows.Sum(r => r.Done), totalExpected),
-            TotalCompletions = data.Logs.Where(l => l.IsCompleted).Sum(l => Math.Max(1, l.CountValue)),
+            TotalCompletions = data.Logs.Where(l => l.IsCompleted && l.CheckDate >= from && l.CheckDate <= today).Sum(l => Math.Max(1, l.CountValue)),
             MissedDays = missed.Count,
             BestCurrent = data.Habits.Count == 0 ? 0 : data.Habits.Max(h => h.CurrentStreak),
             BestEver = data.Habits.Count == 0 ? 0 : data.Habits.Max(h => Math.Max(h.LongestStreak, h.CurrentStreak)),
             Trend = trend,
             Rows = ordered,
-            Missed = missed.OrderByDescending(m => m.Date).Take(8).ToList(),
+            Missed = missed.OrderByDescending(m => m.Date).ThenBy(m => m.HabitTitle).ToList(),
             Heatmap = Heatmap(data, today, days),
-            Insights = Insights(ordered, data.Logs, days)
+            Insights = Insights(ordered, data.Logs.Where(l => l.CheckDate >= from && l.CheckDate <= today).ToList(), days)
         };
     }
 
@@ -287,12 +308,13 @@ public sealed class HabitService
         }
         else if (log == null)
         {
-            _context.HabitLogs.Add(new HabitLog { HabitId = habit.Id, CheckDate = input.CheckDate, IsCompleted = true, CountValue = 1 });
+            _context.HabitLogs.Add(new HabitLog { HabitId = habit.Id, CheckDate = input.CheckDate, IsCompleted = true, CountValue = 1, CheckedAt = DateTime.Now });
         }
         else if (log.CountValue < habit.TargetPerPeriod)
         {
             log.IsCompleted = true;
             log.CountValue++;
+            log.CheckedAt = DateTime.Now;
         }
         else
         {
@@ -321,6 +343,7 @@ public sealed class HabitService
         log.IsCompleted = true;
         log.CountValue = input.CountValue;
         log.Note = input.Note?.Trim();
+        log.CheckedAt = DateTime.Now;
         await RecalculateStreakAsync(habit);
         await _context.SaveChangesAsync();
         return null;
@@ -368,15 +391,17 @@ public sealed class HabitService
     private static bool ModelStateLikeValid(HabitCheckInInput input) =>
         input.CountValue is >= 1 and <= 1000 && (input.Note?.Length ?? 0) <= 200;
 
-    private async Task<HabitData> LoadAsync(int userId, DateOnly today, int days, bool includePaused)
+    private Task<HabitData> LoadAsync(int userId, DateOnly today, int days, bool includePaused) =>
+        LoadRangeAsync(userId, today.AddDays(-(days - 1)), today, includePaused);
+
+    private async Task<HabitData> LoadRangeAsync(int userId, DateOnly from, DateOnly to, bool includePaused)
     {
-        var from = today.AddDays(-(days - 1));
         var query = _context.Habits.AsNoTracking().Where(h => h.UserId == userId);
         if (!includePaused) query = query.Where(h => h.Active);
         var habits = await query.OrderBy(h => h.Title).ToListAsync();
         var ids = habits.Select(h => h.Id).ToArray();
         var logs = await _context.HabitLogs.AsNoTracking()
-            .Where(l => ids.Contains(l.HabitId) && l.CheckDate >= from && l.CheckDate <= today).ToListAsync();
+            .Where(l => ids.Contains(l.HabitId) && l.CheckDate >= from && l.CheckDate <= to).ToListAsync();
         var goals = await _context.Goals.AsNoTracking().Where(g => g.UserId == userId).OrderBy(g => g.Title)
             .Select(g => new { g.Id, g.Title }).ToListAsync();
         return new HabitData
@@ -423,7 +448,67 @@ public sealed class HabitService
             DoneOnDate = log != null,
             CountOnDate = log?.CountValue ?? 0,
             NoteOnDate = log?.Note ?? "",
+            CheckedTimeOnDate = log?.CheckedAt?.ToString("HH:mm") ?? "",
             Rate7 = HabitFrequency.Rate(done7, HabitFrequency.Expected(key, habit.TargetPerPeriod, span7))
+        };
+    }
+
+    private static HabitMonthCalendarViewModel BuildMonthCalendar(HabitData data, DateOnly today, int year, int month)
+    {
+        var first = new DateOnly(year, month, 1);
+        var daysInMonth = DateTime.DaysInMonth(year, month);
+        var leadingEmpty = ((int)first.DayOfWeek + 6) % 7; // Thứ 2 = 0 ... Chủ nhật = 6
+        var habitLookup = data.Habits.ToDictionary(h => h.Id);
+
+        var cells = Enumerable.Range(1, daysInMonth).Select(dayNum =>
+        {
+            var date = new DateOnly(year, month, dayNum);
+            var isFuture = date > today;
+            var live = data.Habits.Where(h => DateOnly.FromDateTime(h.CreatedAt) <= date).Select(h => h.Id).ToHashSet();
+            var dayLogs = isFuture
+                ? new List<HabitLog>()
+                : data.Logs.Where(l => l.CheckDate == date && l.IsCompleted && live.Contains(l.HabitId)).ToList();
+            var doneIds = dayLogs.Select(l => l.HabitId).Distinct().ToHashSet();
+            var done = doneIds.Count;
+            var rate = live.Count == 0 ? 0d : (double)done / live.Count;
+
+            var entries = dayLogs
+                .GroupBy(l => l.HabitId)
+                .Select(g =>
+                {
+                    var h = habitLookup[g.Key];
+                    var lastLog = g.OrderByDescending(x => x.CheckedAt ?? DateTime.MinValue).First();
+                    return new HabitDayDetailEntry
+                    {
+                        Title = h.Title,
+                        Color = SafeColor(h.ColorCode),
+                        Count = g.Sum(x => Math.Max(1, x.CountValue)),
+                        TimeText = lastLog.CheckedAt?.ToString("HH:mm") ?? ""
+                    };
+                })
+                .OrderByDescending(e => e.Count)
+                .ThenBy(e => e.Title)
+                .ToList();
+
+            return new HabitDayCell
+            {
+                Date = date,
+                Done = done,
+                Total = live.Count,
+                IsToday = date == today,
+                IsFuture = isFuture,
+                Level = isFuture || done == 0 ? 0 : rate <= .25 ? 1 : rate <= .5 ? 2 : rate <= .75 ? 3 : 4,
+                Entries = entries
+            };
+        }).ToList();
+
+        return new HabitMonthCalendarViewModel
+        {
+            Month = month,
+            Year = year,
+            MonthLabel = $"Tháng {month}/{year}",
+            LeadingEmptyDays = leadingEmpty,
+            Cells = cells
         };
     }
 
@@ -562,13 +647,15 @@ public sealed class HabitService
                     HabitId = habitId,
                     CheckDate = checkDate,
                     IsCompleted = true,
-                    CountValue = 1
+                    CountValue = 1,
+                    CheckedAt = DateTime.Now
                 });
             }
             else
             {
                 log.IsCompleted = true;
                 log.CountValue = Math.Max(1, log.CountValue);
+                log.CheckedAt = DateTime.Now;
             }
         }
         else if (log != null)
@@ -601,7 +688,8 @@ public sealed class HabitService
                 CheckDate = checkDate,
                 IsCompleted = true,
                 CountValue = count,
-                Note = cleanNote
+                Note = cleanNote,
+                CheckedAt = DateTime.Now
             });
         }
         else
@@ -609,6 +697,7 @@ public sealed class HabitService
             log.IsCompleted = true;
             log.CountValue = count;
             log.Note = cleanNote;
+            log.CheckedAt = DateTime.Now;
         }
 
         await _context.SaveChangesAsync();

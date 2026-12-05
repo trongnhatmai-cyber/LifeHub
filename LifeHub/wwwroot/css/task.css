@@ -1753,3 +1753,4 @@ html[data-theme="dark"] .task-page .field select {
         grid-template-columns: 1fr;
     }
 }
+.task-page .task-category-card.is-clickable { cursor: pointer; }

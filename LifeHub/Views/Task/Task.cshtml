@@ -86,13 +86,14 @@
                    aria-label="Tìm kiếm công việc" />
         </div>
 
-        <select id="taskStatusFilter"
-                aria-label="Lọc trạng thái">
-            <option value="">Tất cả trạng thái</option>
-            <option value="todo">Cần làm</option>
-            <option value="in_progress">Đang làm</option>
-            <option value="review">Chờ duyệt</option>
-            <option value="done">Đã hoàn thành</option>
+        <select id="taskDeadlineFilter"
+                aria-label="Lọc theo hạn">
+            <option value="">Tất cả hạn</option>
+            <option value="overdue">Quá hạn</option>
+            <option value="soon7">Sắp hết hạn (7 ngày)</option>
+            <option value="month1">Còn trong 1 tháng</option>
+            <option value="over1month">Còn hơn 1 tháng</option>
+            <option value="none">Chưa có hạn</option>
         </select>
 
         <select id="taskPriorityFilter"
@@ -156,6 +157,7 @@
                                  data-task-id="@task.Id"
                                  data-status="@task.Status"
                                  data-priority="@task.Priority"
+                                 data-deadline="@(task.Deadline?.ToString("yyyy-MM-dd") ?? "")"
                                  data-project-id="@(task.ProjectId?.ToString() ?? "")"
                                  data-category-id="@(task.CategoryId?.ToString() ?? "")"
                                  data-scope="@(task.IsProjectTask ? "project" : task.IsAssignedToMe ? "assigned" : "personal")"

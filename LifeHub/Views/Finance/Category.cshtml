@@ -74,6 +74,7 @@
             <span class="budget-caption">@DateTime.Today.ToString("MMMM yyyy", vi)</span>
         </div>
         <div class="budget-total-row">
+            <div><span>Tổng hạn mức</span><strong>@totalLimit.ToString("N0", vi) ₫</strong></div>
             <div><span>Đã sử dụng</span><strong>@totalSpent.ToString("N0", vi) ₫</strong></div>
             <div><span>Còn lại</span><strong>@Math.Max(0, totalLimit - totalSpent).ToString("N0", vi) ₫</strong></div>
             <div><span>Tiến độ</span><strong>@overallRaw.ToString("0", inv)%</strong></div>
@@ -207,13 +208,24 @@
                     </div>
                     <div class="category-main-body">
                         <h3>@cat.Name</h3>
-                        <div class="category-budget-values"><span>Đã sử dụng</span><strong>@spent.ToString("N0", vi) ₫</strong></div>
-                        <div class="category-budget-values"><span>Hạn mức tháng</span><strong>@limitLabel</strong></div>
+                        @if (kind == "income")
+                        {
+                            <div class="category-budget-values"><span>Số tiền trong danh mục</span><strong>@spent.ToString("N0", vi) ₫</strong></div>
+                            <div class="category-budget-values"><span>Phân loại</span><strong>@(cat.IsDefault ? "Hệ thống" : "Tự tạo")</strong></div>
+                        }
+                        else
+                        {
+                            <div class="category-budget-values"><span>Đã sử dụng</span><strong>@spent.ToString("N0", vi) ₫</strong></div>
+                            <div class="category-budget-values"><span>Hạn mức tháng</span><strong>@limitLabel</strong></div>
+                        }
                     </div>
-                    <div class="category-progress-col">
-                        <div class="progress-track"><i class="@StateOf(rawPercent)" style="width:@Pct(rawPercent)%"></i></div>
-                        <small class="category-percent">@(limit > 0 ? rawPercent.ToString("0", inv) + "% ngân sách" : "Chưa có ngân sách")</small>
-                    </div>
+                    @if (kind == "expense")
+                    {
+                        <div class="category-progress-col">
+                            <div class="progress-track"><i class="@StateOf(rawPercent)" style="width:@Pct(rawPercent)%"></i></div>
+                            <small class="category-percent">@(limit > 0 ? rawPercent.ToString("0", inv) + "% ngân sách" : "Chưa có ngân sách")</small>
+                        </div>
+                    }
                 </article>
             }
         </div>

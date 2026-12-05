@@ -146,12 +146,23 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public bool Enabled { get; set; } = true;
     }
 
-    // ======================= THÀNH TỰU & HUY HIỆU (achievements, user_achievements) =======================
+    // ======================= THÀNH TỰU & HUY HIỆU (achievements, user_achievements, user_checkins) =======================
     public class AchievementPageViewModel
     {
-        public int TotalPoints => Items.Where(a => a.IsEarned).Sum(a => a.PointsReward);
+        public int AchievementPoints => Items.Where(a => a.IsEarned).Sum(a => a.PointsReward);
+        public int CheckinPoints { get; set; }
+        public int TotalPoints => AchievementPoints + CheckinPoints;
         public int EarnedCount => Items.Count(a => a.IsEarned);
         public int TotalCount => Items.Count;
+        public bool CheckedInToday { get; set; }
+        public int CheckinStreak { get; set; }
+        public int TotalCheckinDays { get; set; }
+        public int RankLevel { get; set; } = 1;
+        public string RankTitle { get; set; } = "Tân binh LifeHub";
+        public string RankBenefit { get; set; } = "";
+        public string? NextRankTitle { get; set; }
+        public int? NextRankPoints { get; set; }
+        public int RankProgressPercent { get; set; }
         public AchievementItem? Latest => Items.Where(a => a.IsEarned).OrderByDescending(a => a.EarnedAt).FirstOrDefault();
         public List<AchievementItem> Items { get; set; } = new();
     }

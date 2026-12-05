@@ -75,19 +75,25 @@
                     @if (!string.IsNullOrEmpty(d.Note)) { <p class="course-meta">@d.Note</p> }
                     <p class="course-meta">Thêm ngày @d.AddedAt.ToString("dd/MM/yyyy")@(string.IsNullOrEmpty(d.SizeLabel) ? "" : " · " + d.SizeLabel)</p>
                     <div class="card-actions">
+                        <button type="button" class="study-btn small"
+                                data-open="documentModal" data-mode="edit"
+                                data-action="@Url.Action("UpdateDocument")"
+                                data-title="Chỉnh sửa tài liệu"
+                                data-id="@d.Id"
+                                data-doctitle="@d.Title"
+                                data-courseid="@d.CourseId"
+                                data-kind="@d.Kind"
+                                data-url="@(d.Source == "link" ? d.Url : "")"
+                                data-note="@d.Note"
+                                data-contentid="@(d.Source == "content" ? d.Id.ToString() : "")"
+                                data-sourcekind="@d.Source">Sửa</button>
                         @if (d.Source == "content")
                         {
-                            <a class="study-btn small" href="@d.Url">Đọc</a>
                             <a class="study-btn small" asp-action="ExportDocument" asp-route-id="@d.Id">Tải .doc</a>
                         }
                         else if (d.Source == "file")
                         {
-                            <a class="study-btn small" href="@d.Url" target="_blank" rel="noopener noreferrer">Mở</a>
                             <a class="study-btn small" asp-action="OpenDocument" asp-route-id="@d.Id" asp-route-download="true">Tải về</a>
-                        }
-                        else
-                        {
-                            <a class="study-btn small" href="@d.Url" target="_blank" rel="noopener noreferrer">Mở</a>
                         }
                         <button type="button" class="study-btn small" data-open="documentModal" data-mode="delete" data-title="Xóa tài liệu" data-id="@d.Id" data-name="@d.Title">Xóa</button>
                     </div>

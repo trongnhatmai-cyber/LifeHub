@@ -71,13 +71,12 @@
             <div class="habit-row" style="--habit-color:@h.Color">
                 <div class="habit-row-info">
                     <span class="habit-row-title"><i class="habit-dot"></i>@h.Title</span>
-                    <div class="habit-meta">Giá trị thực hiện: @h.CountOnDate@(string.IsNullOrEmpty(h.NoteOnDate) ? "" : " · " + h.NoteOnDate)</div>
+                    <div class="habit-meta">Giá trị thực hiện: @h.CountOnDate lần@(string.IsNullOrEmpty(h.NoteOnDate) ? "" : " · " + h.NoteOnDate)</div>
                 </div>
-                <span class="status st-graded">Đã ghi nhận</span>
+                <span class="status st-graded">@(string.IsNullOrEmpty(h.CheckedTimeOnDate) ? "Đã ghi nhận" : "Lúc " + h.CheckedTimeOnDate)</span>
             </div>
         }
         @if (!Model.Items.Any(x => x.DoneOnDate)) { <div class="habit-empty">Chưa có lần ghi nhận nào trong ngày này.</div> }
-        <p class="habit-note">Chưa hiển thị giờ check-in vì HabitLog hiện chỉ lưu ngày (CheckDate).</p>
     </section>
 
     <partial name="_HabitTrackingModal" />

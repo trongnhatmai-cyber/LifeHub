@@ -72,12 +72,12 @@ namespace LifeHub.Controllers
             return View("~/Views/Knowledge/Categories.cshtml", model);
         }
 
-        // GET /Knowledge/Documents?q=...&kind=pdf|word|excel|ppt|image|other
+        // GET /Knowledge/Documents?q=...&kind=...&module=...
         [HttpGet]
-        public async Task<IActionResult> Documents(string? q, string? kind)
+        public async Task<IActionResult> Documents(string? q, string? kind, string? module)
         {
             Page("Thư viện tài liệu", "KnowledgeDocument");
-            var model = await _knowledgeService.GetDocumentsPageAsync(User.GetUserId(), q, kind);
+            var model = await _knowledgeService.GetDocumentsPageAsync(User.GetUserId(), q, kind, module);
             return View("~/Views/Knowledge/Documents.cshtml", model);
         }
 

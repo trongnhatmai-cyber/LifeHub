@@ -737,3 +737,5 @@ html[data-theme="dark"] .report-page .st-upcoming,  :root[data-theme="dark"] .re
 @media (max-width: 560px) {
     .report-page .summary-card h2 { font-size: var(--fs-stat-value-mobile); }
 }
+.report-page .summary-card.is-clickable { cursor: pointer; }
+.report-page .summary-card.is-clickable:hover { border-color: var(--report-accent); }

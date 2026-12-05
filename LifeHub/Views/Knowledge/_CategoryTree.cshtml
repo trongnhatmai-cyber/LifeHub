@@ -18,11 +18,12 @@
          data-notesurl="@Url.Action("Notes", "Knowledge", new { categoryId = Model.Id })">
         <button type="button" class="cat-toggle @(hasKids ? "" : "is-leaf")" aria-expanded="@(hasKids ? "true" : "false")" aria-label="Thu gọn hoặc mở rộng @Model.Name" tabindex="@(hasKids ? 0 : -1)">
             <svg class="lh-ico" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            @if (hasKids) { <span>@Model.Children.Count</span> }
         </button>
         <span class="cat-icon" aria-hidden="true"><svg class="lh-ico"><use href="#i-folder"></use></svg></span>
         <div class="cat-main">
-            <a asp-action="Notes" asp-route-categoryId="@Model.Id">@Model.Name</a>
-            <small>
+            <a asp-action="Notes" asp-route-categoryId="@Model.Id" title="@Model.Name">@Model.Name</a>
+            <small title="@Model.TotalCount ghi chú@(hasKids ? $" · gồm {Model.Children.Count} danh mục con" : "")">
                 @Model.TotalCount ghi chú@(hasKids ? $" · gồm {Model.Children.Count} danh mục con" : "")
             </small>
         </div>

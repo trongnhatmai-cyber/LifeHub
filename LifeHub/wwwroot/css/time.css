@@ -909,9 +909,28 @@ body.time-modal-open { overflow: hidden; }
 .time-page .history-item small { display: block; color: var(--time-muted); font-size: var(--fs-meta); }
 
 /* Thống kê Pomodoro: biểu đồ 7 ngày & phân bổ mục tiêu */
-/* Bố cục trang Pomodoro: đồng hồ bên trái (align-items: start tránh kéo dãn), cột phải chứa 2 khối thống kê, lịch sử cuộn riêng bên dưới */
-.time-page .pomo-top-grid { align-items: start; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
-.time-page .pomo-side-stack { display: grid; gap: 18px; min-width: 0; }
+/* Bố cục trang Pomodoro: đồng hồ bên trái và cột thống kê bên phải cùng chiều cao */
+.time-page .pomo-top-grid { align-items: stretch; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.15fr); }
+.time-page .pomo-timer-card { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+.time-page .pomo-side-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 100%; }
+.time-page .pomo-side-stack > .time-card:last-child { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+.time-page .pomo-goals-card { margin-top: 2px; }
+.time-page .pomo-goal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+.time-page .pomo-goal-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--time-border); border-radius: 14px; background: var(--time-card); cursor: pointer; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
+.time-page .pomo-goal-item:hover { border-color: var(--time-accent); background: var(--time-bg); transform: translateY(-1px); }
+.time-page .pomo-goal-item.is-done { opacity: .78; }
+.time-page .pomo-goal-item[hidden] { display: none !important; }
+.time-page .pomo-goal-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.time-page .pomo-goal-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.time-page .pomo-goal-title-row strong { font-size: var(--fs-card-title); color: var(--time-text); overflow-wrap: anywhere; }
+.time-page .pomo-goal-links { color: var(--time-muted); font-size: var(--fs-xs); line-height: 1.4; }
+.time-page .pomo-goal-progress-wrap { display: grid; gap: 4px; }
+.time-page .pomo-goal-progress-wrap span { font-size: var(--fs-xs); color: var(--time-muted); font-weight: 650; }
+.time-page .pomo-goal-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; flex-shrink: 0; }
+.time-page .row-btn.pomo-pick-btn { border-color: var(--time-accent); color: var(--time-accent); }
+.time-page .row-btn.pomo-pick-btn:hover { background: var(--time-accent); color: #fff; }
+.time-page .time-table tr.is-clickable { cursor: pointer; transition: background .15s ease; }
+.time-page .time-table tr.is-clickable:hover td { background: color-mix(in srgb, var(--time-accent) 6%, transparent); }
 .time-page .pomo-history-card { margin-top: 2px; }
 .time-page .pomo-history-scroll { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
 .time-page .pomo-history-scroll .history-item { margin-bottom: 0; }

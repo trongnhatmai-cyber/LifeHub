@@ -2468,3 +2468,7 @@ textarea.ad-input {
     grid-template-columns:minmax(0,1fr);
   }
 }
+
+.ad-req{color:#dc2626;font-weight:800;margin-left:2px}
+tr[data-href]{cursor:pointer}
+tr[data-href]:hover td{background:var(--ad-soft,rgba(0,0,0,.025))}

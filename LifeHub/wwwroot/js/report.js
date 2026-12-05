@@ -119,10 +119,21 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll("details.export-menu[open]").forEach(d => {
             if (!d.contains(event.target)) d.open = false;
         });
+
+        const card = event.target.closest(".summary-card.is-clickable[data-href]");
+        if (card && !event.target.closest(".kpi-tip")) {
+            window.location.href = card.dataset.href;
+        }
     });
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
             document.querySelectorAll("details.export-menu[open]").forEach(d => { d.open = false; });
+            return;
+        }
+        if ((event.key === "Enter" || event.key === " ") && document.activeElement && document.activeElement.matches(".summary-card.is-clickable[data-href]")) {
+            if (event.target.closest(".kpi-tip")) return;
+            event.preventDefault();
+            window.location.href = document.activeElement.dataset.href;
         }
     });
 });

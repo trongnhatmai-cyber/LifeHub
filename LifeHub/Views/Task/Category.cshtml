@@ -64,8 +64,13 @@
 
             @foreach (var category in Model.Categories)
             {
-                <article class="task-category-card"
-                         data-category-id="@category.Id">
+                <article class="task-category-card is-clickable"
+                         tabindex="0"
+                         role="button"
+                         data-open-category-modal
+                         data-modal-mode="detail"
+                         data-category-id="@category.Id"
+                         aria-label="Xem chi tiết @category.Name">
 
                     <div class="task-category-card-header">
 
@@ -77,14 +82,6 @@
                         </span>
 
                         <div class="task-category-card-actions">
-
-                            <button type="button"
-                                    data-open-category-modal
-                                    data-modal-mode="detail"
-                                    data-category-id="@category.Id"
-                                    aria-label="Xem chi tiết @category.Name">
-                                Chi tiết
-                            </button>
 
                             <button type="button"
                                     data-open-category-modal

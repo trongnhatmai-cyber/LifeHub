@@ -128,12 +128,12 @@
 
     <!-- 5 + 6. CỘT MỐC SẮP TỚI và HOẠT ĐỘNG GẦN ĐÂY -->
     <div class="detail-grid">
-    <!-- CỘT MỐC SẮP TỚI -->
+    <!-- CỘT MỐC SẮP TỚI (Bảng + Bộ lọc + Chi tiết) -->
     <section class="project-card project-milestones" data-ms-scope>
         <div class="project-top project-milestones-head">
             <div>
-                <h3>Milestone sắp tới</h3>
-                <p class="project-sub">Cột mốc chưa hoàn thành, gần hạn nhất trước. Bấm vòng tròn để đánh dấu hoàn thành.</p>
+                <h3>Milestone dự án</h3>
+                <p class="project-sub">Chưa hoàn thành xếp gần hạn nhất trước, kèm các mốc đã hoàn thành. Bấm vào dòng để xem chi tiết.</p>
             </div>
             @if (managedProjects.Count > 0)
             {
@@ -141,42 +141,81 @@
             }
         </div>
 
-        <div class="ms-list">
-            @if (m.RecentMilestones.Count == 0)
-            {
-                <p class="project-attn-empty">Chưa có milestone nào sắp tới.</p>
-            }
-            @foreach (var ms in m.RecentMilestones)
-            {
-                var rowClass = "ms-row" + (ms.IsCompleted ? " is-done" : "") + (ms.IsOverdue ? " is-overdue" : "");
-                var pastDue = ms.DueDate.Date < DateTime.Today ? "true" : "false";
-                var toggleLabel = ms.IsCompleted ? "Mở lại cột mốc" : "Đánh dấu hoàn thành";
-
-                <div class="@rowClass" data-ms-item data-past-due="@pastDue" data-open-text="@ms.OpenDueText">
-                    <div class="ms-main">
-                        @if (ms.CanToggle)
-                        {
-                            <form method="post" asp-action="ToggleMilestone">
-                                <input type="hidden" name="milestoneId" value="@ms.Id" />
-                                <input type="hidden" name="projectId" value="@ms.ProjectId" />
-                                <input type="hidden" name="returnTo" value="index" />
-                                <button type="submit" class="ms-toggle" title="@toggleLabel" aria-label="@toggleLabel">@(ms.IsCompleted ? "✓" : "○")</button>
-                            </form>
-                        }
-                        else
-                        {
-                            <span class="ms-toggle ms-toggle-static">@(ms.IsCompleted ? "✓" : "○")</span>
-                        }
-                        <div>
-                            <span class="ms-title">@ms.Title</span>
-                            <span class="summary-badge ms-project">@ms.ProjectName</span>
-                            <small class="ms-meta" data-ms-meta>@ms.DueText</small>
-                        </div>
-                    </div>
-                    <span class="ms-date">@ms.DueDate.ToString("dd/MM/yyyy")</span>
-                </div>
-            }
+        <div class="project-chips" style="margin-bottom:12px" role="group" aria-label="Lọc cột mốc">
+            <button type="button" class="project-chip active" data-ms-filter="all" aria-pressed="true">Tất cả (@m.RecentMilestones.Count)</button>
+            <button type="button" class="project-chip" data-ms-filter="open" aria-pressed="false">Chưa hoàn thành (@m.RecentMilestones.Count(x => !x.IsCompleted))</button>
+            <button type="button" class="project-chip" data-ms-filter="week7" aria-pressed="false">Trong 7 ngày (@m.RecentMilestones.Count(x => !x.IsCompleted && (x.DueDate.Date - DateTime.Today).Days <= 7))</button>
+            <button type="button" class="project-chip" data-ms-filter="done" aria-pressed="false">Đã hoàn thành (@m.RecentMilestones.Count(x => x.IsCompleted))</button>
         </div>
+
+        @if (m.RecentMilestones.Count == 0)
+        {
+            <p class="project-attn-empty">Chưa có milestone nào.</p>
+        }
+        else
+        {
+            <div class="table-wrap" style="max-height:360px;overflow-y:auto">
+                <table class="project-table" id="overviewMilestoneTable">
+                    <thead>
+                        <tr>
+                            <th style="width:42px"></th>
+                            <th>CỘT MỐC</th>
+                            <th>DỰ ÁN</th>
+                            <th>HẠN</th>
+                            <th>TRẠNG THÁI</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ms in m.RecentMilestones)
+                        {
+                            var daysDiff = (ms.DueDate.Date - DateTime.Today).Days;
+                            var within7 = !ms.IsCompleted && daysDiff <= 7;
+                            var toggleLabel = ms.IsCompleted ? "Chưa hoàn thành" : "Đánh dấu hoàn thành";
+                            var rowClass = "ms-table-row is-clickable" + (ms.IsCompleted ? " is-done" : "") + (ms.IsOverdue ? " is-overdue" : "");
+                            <tr class="@rowClass"
+                                tabindex="0"
+                                role="button"
+                                data-ms-item
+                                data-ms-state="@(ms.IsCompleted ? "done" : "open")"
+                                data-ms-week7="@(within7 ? "true" : "false")"
+                                data-ms-detail-open
+                                data-id="@ms.Id"
+                                data-projectid="@ms.ProjectId"
+                                data-projectname="@ms.ProjectName"
+                                data-projecturl="@Url.Action("Details", "Project", new { id = ms.ProjectId })"
+                                data-title="@ms.Title"
+                                data-duedate="@ms.DueDate.ToString("yyyy-MM-dd")"
+                                data-duelabel="@ms.DueDate.ToString("dd/MM/yyyy")"
+                                data-duetext="@ms.DueText"
+                                data-completed="@(ms.IsCompleted ? "true" : "false")"
+                                data-cantoggle="@(ms.CanToggle ? "true" : "false")"
+                                data-returnto="index">
+                                <td>
+                                    @if (ms.CanToggle)
+                                    {
+                                        <form method="post" asp-action="ToggleMilestone" class="inline-form">
+                                            <input type="hidden" name="milestoneId" value="@ms.Id" />
+                                            <input type="hidden" name="projectId" value="@ms.ProjectId" />
+                                            <input type="hidden" name="returnTo" value="index" />
+                                            <button type="submit" class="ms-toggle" title="@toggleLabel" aria-label="@toggleLabel">@(ms.IsCompleted ? "✓" : "○")</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="ms-toggle ms-toggle-static">@(ms.IsCompleted ? "✓" : "○")</span>
+                                    }
+                                </td>
+                                <td><strong class="ms-title">@ms.Title</strong></td>
+                                <td><span class="summary-badge ms-project">@ms.ProjectName</span></td>
+                                <td class="muted">@ms.DueDate.ToString("dd/MM/yyyy")</td>
+                                <td><span class="status @(ms.IsCompleted ? "st-completed" : ms.IsOverdue ? "st-overdue" : "st-running")">@ms.DueText</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="project-attn-empty" id="overviewMilestoneEmpty" hidden>Không có cột mốc nào phù hợp bộ lọc.</p>
+        }
     </section>
 
         <section class="project-card" aria-labelledby="actTitle">
@@ -210,17 +249,13 @@
         </section>
     </div>
 
-    @* Modal dự án dùng chung (Xem / Tạo / Sửa / Xóa) và Modal thêm cột mốc *@
+    @* Modal dự án dùng chung (Xem / Tạo / Sửa / Xóa), Modal cột mốc và Chi tiết/Sửa cột mốc *@
     <partial name="_ProjectModal" />
-
-    @if (managedProjects.Count > 0)
+    @await Html.PartialAsync("_MilestoneModal", new ViewDataDictionary(ViewData)
     {
-        @await Html.PartialAsync("_MilestoneModal", new ViewDataDictionary(ViewData)
-        {
-            ["ManagedProjects"] = managedProjects,
-            ["MilestoneReturnTo"] = "index"
-        })
-    }
+        ["ManagedProjects"] = managedProjects,
+        ["MilestoneReturnTo"] = "index"
+    })
 </div>
 
 @section Scripts {

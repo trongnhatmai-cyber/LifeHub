@@ -343,7 +343,11 @@ document.addEventListener("DOMContentLoaded", () => {
         // Trước khi gửi: chép nội dung vào ô ẩn. Server PHẢI làm sạch HTML trước khi lưu.
         const form = editor.closest("form");
         if (form) {
-            form.addEventListener("submit", () => {
+            form.addEventListener("submit", event => {
+                if (window.LifeHub && typeof window.LifeHub.validateForm === "function" && !window.LifeHub.validateForm(form)) {
+                    event.preventDefault();
+                    return;
+                }
                 const hasText = area.textContent.replace(/\u00a0/g, " ").trim().length > 0;
                 if (hidden) hidden.value = hasText ? area.innerHTML : "";
                 dirty = false;
