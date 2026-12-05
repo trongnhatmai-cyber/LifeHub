@@ -2,6 +2,7 @@ using System.Globalization;
 using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
+using LifeHub.Filters;
 using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.AdminManagement;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,7 @@ namespace LifeHub.Controllers
     ///   4. Lưu cấu hình và dòng Nhật ký hoạt động (settings_change) trong cùng một SaveChanges, rồi xóa cache.
     /// </summary>
     [Authorize(Policy = "AdminOnly")]
+    [RequireAdminPermission(AdminPermissions.Settings)]
     [Route("Admin/Settings")]
     public class AdminSettingsController : Controller
     {

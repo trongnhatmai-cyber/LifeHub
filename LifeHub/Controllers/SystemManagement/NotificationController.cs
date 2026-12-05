@@ -1,4 +1,5 @@
 
+using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models.ViewModels.SystemManagement;
@@ -13,10 +14,12 @@ namespace LifeHub.Controllers;
 public class NotificationController : Controller
 {
     private readonly ApplicationDbContext _context;
+    private readonly SmartReminderService _smartReminders;
 
-    public NotificationController(ApplicationDbContext context)
+    public NotificationController(ApplicationDbContext context, SmartReminderService smartReminders)
     {
         _context = context;
+        _smartReminders = smartReminders;
     }
 
     // =========================================================
@@ -28,6 +31,7 @@ public class NotificationController : Controller
     public async Task<IActionResult> Index()
     {
         var userId = User.GetUserId();
+        await _smartReminders.SyncForUserAsync(userId);
 
         var userEmail = await _context.Users
             .AsNoTracking()

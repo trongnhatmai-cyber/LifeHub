@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models.HabitManagement;
 using LifeHub.Models.ViewModels.HabitManagement;
@@ -11,8 +12,13 @@ public sealed class HabitService
     private static readonly string[] DayNames =
         { "Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy" };
     private readonly ApplicationDbContext _context;
+    private readonly AchievementService _achievements;
 
-    public HabitService(ApplicationDbContext context) => _context = context;
+    public HabitService(ApplicationDbContext context, AchievementService achievements)
+    {
+        _context = context;
+        _achievements = achievements;
+    }
 
     public async Task<HabitOverviewViewModel> GetOverviewAsync(int userId, DateOnly today)
     {
@@ -573,6 +579,7 @@ public sealed class HabitService
         await _context.SaveChangesAsync();
         await RecalculateStreakAsync(habit);
         await _context.SaveChangesAsync();
+        if (isCompleted) await _achievements.EvaluateAsync(userId);
         return null;
     }
 
@@ -607,6 +614,7 @@ public sealed class HabitService
         await _context.SaveChangesAsync();
         await RecalculateStreakAsync(habit);
         await _context.SaveChangesAsync();
+        await _achievements.EvaluateAsync(userId);
         return null;
     }
 

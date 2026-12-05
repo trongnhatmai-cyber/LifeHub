@@ -209,7 +209,7 @@ namespace LifeHub.Controllers
             {
                 try
                 {
-                    var error = await _knowledgeService.UploadDocumentAsync(userId, input.File, input.Description);
+                    var error = await _knowledgeService.UploadDocumentAsync(userId, input.File, input.Description, input.CourseId, input.ProjectId);
                     if (error == null)
                     {
                         TempData["SuccessMessage"] = "Đã tải tệp lên Google Drive và lưu vào thư viện.";

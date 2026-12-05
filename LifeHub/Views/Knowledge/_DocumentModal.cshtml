@@ -1,4 +1,20 @@
 @model bool
+@using LifeHub.Extensions
+@using Microsoft.EntityFrameworkCore
+@inject LifeHub.DataAccessLayer.ApplicationDbContext Db
+@{
+    var uid = User.GetUserId();
+    var uploadCourses = Model
+        ? await Db.Courses.AsNoTracking().Where(c => c.UserId == uid).OrderBy(c => c.CourseName).Select(c => new { c.Id, c.CourseCode, c.CourseName }).ToListAsync()
+        : new();
+    var uploadProjects = Model
+        ? await Db.Projects.AsNoTracking()
+            .Where(p => p.CreatedBy == uid || Db.ProjectMembers.Any(m => m.ProjectId == p.Id && m.UserId == uid))
+            .OrderBy(p => p.Name)
+            .Select(p => new { p.Id, p.Name })
+            .ToListAsync()
+        : new();
+}
 @* =====================================================================
    MODAL TÀI LIỆU THỐNG NHẤT (Dùng cho Knowledge/Index và Knowledge/Documents)
    Chuẩn phân hệ Work: 1 hộp thoại duy nhất #documentModal với 3 chế độ bên trong:
@@ -68,6 +84,26 @@
                         <div class="field full">
                             <label for="upDesc">Mô tả (không bắt buộc)</label>
                             <input id="upDesc" name="UploadInput.Description" maxlength="255" placeholder="Ghi chú ngắn cho tài liệu..." />
+                        </div>
+                        <div class="field">
+                            <label for="upCourse">Môn học liên kết (tùy chọn)</label>
+                            <select id="upCourse" name="UploadInput.CourseId">
+                                <option value="">— Không liên kết môn học —</option>
+                                @foreach (var c in uploadCourses)
+                                {
+                                    <option value="@c.Id">@c.CourseCode · @c.CourseName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="upProject">Dự án liên kết (tùy chọn)</label>
+                            <select id="upProject" name="UploadInput.ProjectId">
+                                <option value="">— Không liên kết dự án —</option>
+                                @foreach (var p in uploadProjects)
+                                {
+                                    <option value="@p.Id">@p.Name</option>
+                                }
+                            </select>
                         </div>
                     </div>
                     <p class="form-error" role="alert" hidden></p>

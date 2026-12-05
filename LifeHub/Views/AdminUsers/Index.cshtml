@@ -148,13 +148,13 @@
                                 </a>
                             </td>
                             <td data-label="Email" class="ad-td-email">@r.Email</td>
-                            <td data-label="Vai trò"><span class="ad-pill @(r.Role == UserRole.Admin ? "ad-pill-violet" : "ad-pill-gray")">@AdminUserText.RoleName(r.Role)</span></td>
+                            <td data-label="Vai trò"><span class="ad-pill @(r.Role == UserRole.Admin ? "ad-pill-violet" : "ad-pill-gray")">@AdminUserText.RoleName(r.Role, r.IsSuperAdmin)</span></td>
                             <td data-label="Ngày đăng ký"><time datetime="@r.CreatedAt.ToString("s")">@r.CreatedAt.ToString("dd/MM/yyyy")</time></td>
                             <td data-label="Trạng thái"><span class="ad-pill ad-pill-@st.Css">@st.Label</span></td>
                             <td data-label="Hoạt động gần nhất" class="@(r.LastLoginAt.HasValue ? "" : "ad-muted")">@AdminUserText.LoginText(r.LastLoginAt)</td>
                             <td class="ad-td-act">
                                 <a class="ad-btn ad-btn-sm" asp-controller="AdminUsers" asp-action="Details" asp-route-id="@r.Id">Chi tiết</a>
-                                @if (!r.IsSelf)
+                                @if (!r.IsSelf && !r.IsSuperAdmin && (r.Role != UserRole.Admin || Model.ViewerIsSuperAdmin))
                                 {
                                     @if (r.Active)
                                     {

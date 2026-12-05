@@ -17,9 +17,9 @@ namespace LifeHub.DataAccessLayer.MockData
     /// </summary>
     public static class DefaultAccountSeeder
     {
-        public const string DevEmail = "admin@lifehub.mock";
+        public const string DevEmail = "admin@gmail.com";
         public const string DevPassword = "Admin@12345";
-        public const string DevFullName = "Quản trị viên LifeHub";
+        public const string DevFullName = "Quản trị viên cấp cao";
 
         public static async Task EnsureAsync(IServiceProvider services, IConfiguration config, IHostEnvironment env, ILogger logger)
         {
@@ -53,6 +53,8 @@ namespace LifeHub.DataAccessLayer.MockData
                         Email = email,
                         FullName = fullName,
                         Role = UserRole.Admin,
+                        IsSuperAdmin = true,
+                        AdminPermissions = string.Join(",", LifeHub.Models.SystemManagement.AdminPermissions.ToggleableOptions.Select(o => o.Key)),
                         Active = true,
                         EmailVerified = true,
                         CreatedAt = DateTime.Now
@@ -60,17 +62,19 @@ namespace LifeHub.DataAccessLayer.MockData
                     user.PasswordHash = new PasswordHasher<User>().HashPassword(user, password);
                     db.Users.Add(user);
                     await db.SaveChangesAsync();
-                    logger.LogInformation("[Seed] Đã tạo tài khoản Admin mặc định: {Email}", email);
+                    logger.LogInformation("[Seed] Đã tạo tài khoản Quản trị viên cấp cao mặc định: {Email}", email);
                 }
-                else if (env.IsDevelopment() && (user.Role != UserRole.Admin || !user.Active))
+                else if (env.IsDevelopment() && (user.Role != UserRole.Admin || !user.IsSuperAdmin || !user.Active || !user.EmailVerified))
                 {
-                    // Ở Development, tài khoản mặc định luôn phải là Admin đang hoạt động
-                    // (tránh tự khóa mình khi thử chức năng khóa tài khoản).
+                    // Ở Development, tài khoản mặc định luôn phải là Quản trị viên cấp cao đang hoạt động.
                     user.Role = UserRole.Admin;
+                    user.IsSuperAdmin = true;
+                    user.AdminPermissions = string.Join(",", LifeHub.Models.SystemManagement.AdminPermissions.ToggleableOptions.Select(o => o.Key));
                     user.Active = true;
+                    user.EmailVerified = true;
                     user.UpdatedAt = DateTime.Now;
                     await db.SaveChangesAsync();
-                    logger.LogInformation("[Seed] Đã khôi phục quyền Admin cho {Email}", email);
+                    logger.LogInformation("[Seed] Đã khôi phục quyền Quản trị viên cấp cao cho {Email}", email);
                 }
             }
             catch (Exception ex)

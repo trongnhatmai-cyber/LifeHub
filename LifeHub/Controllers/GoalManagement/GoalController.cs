@@ -1,3 +1,4 @@
+using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models.GoalManagement;
@@ -14,7 +15,13 @@ namespace LifeHub.Controllers
     public class GoalController : Controller
     {
         private readonly ApplicationDbContext _context;
-        public GoalController(ApplicationDbContext context) => _context = context;
+        private readonly AchievementService _achievements;
+
+        public GoalController(ApplicationDbContext context, AchievementService achievements)
+        {
+            _context = context;
+            _achievements = achievements;
+        }
 
         private void Page(string title, string activePage)
         {
@@ -194,6 +201,7 @@ namespace LifeHub.Controllers
             };
             _context.Goals.Add(goal);
             await _context.SaveChangesAsync();
+            if (goal.IsCompleted) await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = "Đã tạo mục tiêu.";
             return RedirectToAction(nameof(GoalList));
         }
@@ -222,6 +230,7 @@ namespace LifeHub.Controllers
             var hasKeyResults = await _context.KeyResults.AnyAsync(k => k.GoalId == goal.Id);
             goal.ProgressPercent = goal.IsCompleted ? 100 : hasKeyResults ? await CalculateProgressAsync(goal.Id) : input.ProgressPercent;
             await _context.SaveChangesAsync();
+            if (goal.IsCompleted) await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = "Đã cập nhật mục tiêu.";
             return RedirectToAction(nameof(GoalList));
         }
@@ -342,6 +351,7 @@ namespace LifeHub.Controllers
             if (goal.IsCompleted) goal.ProgressPercent = 100;
             else if (await _context.KeyResults.AnyAsync(k => k.GoalId == id)) goal.ProgressPercent = await CalculateProgressAsync(id);
             await _context.SaveChangesAsync();
+            if (goal.IsCompleted) await _achievements.EvaluateAsync(userId);
             TempData["SuccessMessage"] = "Đã cập nhật trạng thái mục tiêu.";
             return returnTo == nameof(GoalReview)
                 ? RedirectToAction(nameof(GoalReview), new { id })
@@ -400,6 +410,7 @@ namespace LifeHub.Controllers
                 goal.Status = GoalStatusKeys.Completed;
             }
             await _context.SaveChangesAsync();
+            if (goal.IsCompleted) await _achievements.EvaluateAsync(goal.UserId);
         }
 
         private async Task<int> CalculateProgressAsync(int goalId)

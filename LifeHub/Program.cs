@@ -204,6 +204,8 @@ builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ActivityLogger>();      // <- thiếu cái này nên lỗi đăng nhập
 builder.Services.AddScoped<SystemSettingsService>();
+builder.Services.AddScoped<AchievementService>();
+builder.Services.AddScoped<SmartReminderService>();
 builder.Services.AddScoped<SearchService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<HabitService>();
@@ -244,9 +246,12 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 
+// Đảm bảo schema phân quyền Admin tồn tại trước khi seed tài khoản quản trị viên cấp cao.
+await AdminPermissionSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 // Tài khoản Admin mặc định: có sẵn mỗi lần dotnet run (Development), không cần tham số.
 await DefaultAccountSeeder.EnsureAsync(app.Services, app.Configuration, app.Environment, app.Logger);
 await LifestylePlanSchemaInitializer.EnsureAsync(app.Services, app.Logger);
+await AchievementService.EnsureCatalogAsync(app.Services, app.Logger);
 
 // Dữ liệu mẫu cho khu vực Admin: CHỈ chạy ở môi trường Development và khi có tham số
 // --MockData:Mode=seed | reset | remove  (xem AdminMockDataSeeder).
@@ -254,6 +259,12 @@ var mockMode = app.Configuration["MockData:Mode"];
 if (app.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(mockMode))
 {
     await AdminMockDataSeeder.RunAsync(app.Services, mockMode, app.Logger);
+}
+
+var seedUserDemoEmail = app.Configuration["SeedUserDemo"];
+if (app.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(seedUserDemoEmail))
+{
+    await UserDemoDataSeeder.SeedForEmailAsync(app.Services, seedUserDemoEmail, app.Logger);
 }
 
 app.Run();

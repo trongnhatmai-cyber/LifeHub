@@ -944,6 +944,16 @@ public class ApplicationDbContext :DbContext
 
         modelBuilder.Entity<User>(entity =>
         {
+            entity.Property(u => u.IsSuperAdmin)
+                .HasColumnName("is_super_admin")
+                .HasDefaultValue(false);
+
+            entity.Property(u => u.AdminPermissions)
+                .HasColumnName("admin_permissions")
+                .HasColumnType("varchar(255)")
+                .HasMaxLength(255)
+                .IsUnicode(false);
+
             entity.Property(u => u.Email)
                 .HasColumnType("varchar(254)")
                 .HasMaxLength(254)

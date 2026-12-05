@@ -24,7 +24,7 @@
         <p>@Model.Email</p>
         <div class="ad-profile-tags">
             <span class="ad-pill ad-pill-@st.Css">@st.Label</span>
-            <span class="ad-pill @(Model.Role == UserRole.Admin ? "ad-pill-violet" : "ad-pill-gray")">@AdminUserText.RoleName(Model.Role)</span>
+            <span class="ad-pill @(Model.Role == UserRole.Admin ? "ad-pill-violet" : "ad-pill-gray")">@AdminUserText.RoleName(Model.Role, Model.IsSuperAdmin)</span>
         </div>
     </div>
 </div>
@@ -39,7 +39,7 @@
                 <div><dt>Họ và tên</dt><dd>@Model.FullName</dd></div>
                 <div><dt>Email</dt><dd>@Model.Email</dd></div>
                 <div><dt>Xác minh email</dt><dd>@if (Model.EmailVerified) { <span class="ad-pill ad-pill-ok">Đã xác minh</span> } else { <span class="ad-pill ad-pill-warn">Chưa xác minh</span> }</dd></div>
-                <div><dt>Vai trò hiện tại</dt><dd>@AdminUserText.RoleName(Model.Role)</dd></div>
+                <div><dt>Vai trò hiện tại</dt><dd>@AdminUserText.RoleName(Model.Role, Model.IsSuperAdmin)</dd></div>
                 <div><dt>Trạng thái tài khoản</dt><dd><span class="ad-pill ad-pill-@(Model.Active ? "ok" : "bad")">@(Model.Active ? "Đang hoạt động" : "Bị khóa")</span></dd></div>
                 <div><dt>Ngày đăng ký</dt><dd>@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
                 <div><dt>Cập nhật gần nhất</dt><dd>@(Model.UpdatedAt.HasValue ? Model.UpdatedAt.Value.ToString("dd/MM/yyyy HH:mm") : "—")</dd></div>
@@ -92,7 +92,15 @@
             <h2 class="ad-h-sm" id="actStatus">Trạng thái tài khoản</h2>
             @if (Model.IsSelf)
             {
-                <p class="ad-note">Đây là tài khoản của bạn nên không thể tự khóa hoặc tự đổi vai trò. Hãy nhờ một Admin khác nếu cần.</p>
+                <p class="ad-note">Đây là tài khoản của bạn nên không thể tự khóa hoặc tự đổi vai trò.</p>
+            }
+            else if (Model.IsSuperAdmin)
+            {
+                <p class="ad-note">Tài khoản Quản trị viên cấp cao được bảo vệ, không thể khóa hoặc hạ quyền.</p>
+            }
+            else if (Model.Role == UserRole.Admin && !Model.ViewerIsSuperAdmin)
+            {
+                <p class="ad-note">Chỉ Quản trị viên cấp cao mới có thể khóa hoặc mở khóa tài khoản Admin khác.</p>
             }
             else if (Model.Active)
             {
@@ -116,11 +124,11 @@
         </section>
 
         <!-- Vai trò -->
-        @if (!Model.IsSelf)
+        @if (!Model.IsSelf && !Model.IsSuperAdmin && Model.ViewerIsSuperAdmin)
         {
             <section class="ad-card" aria-labelledby="actRole">
                 <h2 class="ad-h-sm" id="actRole">Vai trò</h2>
-                <p class="ad-note">Hiện tại: <strong>@AdminUserText.RoleName(Model.Role)</strong>. Quản trị viên truy cập được khu vực quản trị này. Người dùng cần đăng nhập lại để áp dụng vai trò mới.</p>
+                <p class="ad-note">Hiện tại: <strong>@AdminUserText.RoleName(Model.Role, Model.IsSuperAdmin)</strong>. Người dùng cần đăng nhập lại để áp dụng vai trò mới. Để bật/tắt quyền chi tiết, truy cập trang Vai trò &amp; phân quyền.</p>
                 <form method="post" asp-controller="AdminUsers" asp-action="ChangeRole" asp-route-id="@Model.Id">
                     <input type="hidden" name="role" value="@otherRole" />
                     <button type="submit" class="ad-btn ad-btn-block @(otherRole == UserRole.Admin ? "" : "ad-btn-danger-o")"

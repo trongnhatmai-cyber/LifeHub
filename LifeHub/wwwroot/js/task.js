@@ -1270,9 +1270,20 @@ document.addEventListener("DOMContentLoaded", function () {
             const column = body.closest(".task-kanban-column");
             const columns = $$(".task-kanban-column", kanbanBoard);
 
-            return body.dataset.status ||
+            return body.dataset.dropzone ||
+                body.dataset.status ||
+                column?.dataset.column ||
                 column?.dataset.status ||
                 KANBAN_STATUS_ORDER[columns.indexOf(column)] || "";
+        };
+
+        const resolveColumnBody = target => {
+            const el = target && target.nodeType === 1 ? target : target?.parentElement;
+            if (!el) return null;
+            const body = el.closest?.(".task-kanban-column-body");
+            if (body) return body;
+            const col = el.closest?.(".task-kanban-column");
+            return col ? $(".task-kanban-column-body", col) : null;
         };
 
         const clearDragOver = () => {
@@ -1285,7 +1296,8 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         kanbanBoard.addEventListener("dragstart", event => {
-            const card = event.target.closest?.(".task-item");
+            const el = event.target && event.target.nodeType === 1 ? event.target : event.target?.parentElement;
+            const card = el?.closest?.(".task-item");
             if (!card) return;
 
             draggedCard = card;
@@ -1306,7 +1318,7 @@ document.addEventListener("DOMContentLoaded", function () {
         kanbanBoard.addEventListener("dragover", event => {
             if (!draggedCard) return;
 
-            const body = event.target.closest?.(".task-kanban-column-body");
+            const body = resolveColumnBody(event.target);
             if (!body) return;
 
             event.preventDefault();
@@ -1320,7 +1332,7 @@ document.addEventListener("DOMContentLoaded", function () {
         kanbanBoard.addEventListener("drop", async event => {
             if (!draggedCard) return;
 
-            const body = event.target.closest?.(".task-kanban-column-body");
+            const body = resolveColumnBody(event.target);
             if (!body) return;
 
             event.preventDefault();
@@ -1329,6 +1341,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const card = draggedCard;
             const newStatus = getColumnStatus(body);
             const oldStatus = card.dataset.status;
+            const oldLabel = card.dataset.statusLabel || "";
 
             if (body === originBody || !newStatus) return;
 
@@ -1355,6 +1368,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                        "X-Requested-With": "XMLHttpRequest",
                         "RequestVerificationToken": token
                     },
                     body: new URLSearchParams({
@@ -1373,7 +1387,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 originBody.insertBefore(card, originNext);
                 card.dataset.status = oldStatus;
-                if (record) record.dataset.status = oldStatus;
+                if (oldLabel) card.dataset.statusLabel = oldLabel;
+                if (record) {
+                    record.dataset.status = oldStatus;
+                    if (oldLabel) record.dataset.statusLabel = oldLabel;
+                }
                 refreshKanbanCounts();
                 if (window.LifeHub && window.LifeHub.toast) {
                     window.LifeHub.toast("Không thể cập nhật trạng thái công việc (lỗi kết nối hoặc máy chủ từ chối).", "error");

@@ -1,19 +1,39 @@
 ﻿@* Layout khu vực quản trị (Admin). View đặt: Layout = "_AdminLayout"; ViewData["Title"]; ViewData["AdminActive"] = "dashboard" *@
 @using System.Security.Claims
 @using Microsoft.EntityFrameworkCore
+@using LifeHub.Extensions
 @using LifeHub.Models.SystemManagement
 @inject LifeHub.DataAccessLayer.ApplicationDbContext Db
 @inject LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService SystemSettings
 @{
-    // Số góp ý chờ xử lý (huy hiệu ở menu) và trạng thái bảo trì (cảnh báo cho Admin). Lỗi DB không được làm hỏng layout.
+    // Số góp ý chờ xử lý, trạng thái bảo trì và quyền chi tiết của Admin hiện tại. Lỗi DB không được làm hỏng layout.
     var pendingFeedback = 0;
     var maintenanceOn = false;
+    var isSuperAdmin = false;
+    string? adminPermCsv = null;
     try
     {
+        var currentAdminId = User.GetUserId();
+        var adminAccess = await Db.Users.AsNoTracking()
+            .Where(u => u.Id == currentAdminId)
+            .Select(u => new { u.IsSuperAdmin, u.AdminPermissions })
+            .FirstOrDefaultAsync();
+        if (adminAccess != null)
+        {
+            isSuperAdmin = adminAccess.IsSuperAdmin;
+            adminPermCsv = adminAccess.AdminPermissions;
+        }
         pendingFeedback = await Db.Feedbacks.AsNoTracking().CountAsync(f => f.Status == FeedbackStatus.Pending);
         maintenanceOn = (await SystemSettings.GetAsync()).MaintenanceMode;
     }
     catch (Exception) { }
+
+    var canUsers = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Users);
+    var canFeedback = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Feedback);
+    var canRoles = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Roles);
+    var canActivity = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Activity);
+    var canLogs = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Logs);
+    var canSettings = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Settings);
 
     var active = ViewData["AdminActive"]?.ToString() ?? "dashboard";
     var name = User.FindFirstValue(ClaimTypes.Name) ?? "Quản trị viên";
@@ -43,7 +63,7 @@
         </button>
         <a class="ad-brand" asp-controller="Admin" asp-action="Index" aria-label="LifeHub Admin">
             <img src="~/images/lifehub-logo.png" alt="LifeHub" asp-append-version="true" />
-            <span class="ad-badge">Quản trị</span>
+            <span class="ad-badge">@(isSuperAdmin ? "Quản trị cấp cao" : "Quản trị")</span>
         </a>
         <div class="ad-top-right">
             <a class="ad-link" asp-controller="Dashboard" asp-action="Index">Xem ứng dụng</a>
@@ -65,33 +85,57 @@
                     <svg class="ad-ic" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>Dashboard
                 </a>
 
-                <p class="ad-side-title ad-side-gap">Quản lý</p>
-                <a class="ad-nav @(active == "users" ? "is-active" : "")" asp-controller="AdminUsers" asp-action="Index" aria-current="@(active == "users" ? "page" : null)">
-                    <svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>Người dùng
-                </a>
-                <a class="ad-nav @(active == "feedback" ? "is-active" : "")" asp-controller="AdminFeedback" asp-action="Index" aria-current="@(active == "feedback" ? "page" : null)">
-                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>Góp ý &amp; báo lỗi
-                    @if (pendingFeedback > 0)
+                @if (canUsers || canFeedback || canRoles)
+                {
+                    <p class="ad-side-title ad-side-gap">Quản lý</p>
+                    @if (canUsers)
                     {
-                        <b class="ad-nav-count" title="@pendingFeedback góp ý chờ xử lý">@(pendingFeedback > 99 ? "99+" : pendingFeedback.ToString())</b>
+                        <a class="ad-nav @(active == "users" ? "is-active" : "")" asp-controller="AdminUsers" asp-action="Index" aria-current="@(active == "users" ? "page" : null)">
+                            <svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>Người dùng
+                        </a>
                     }
-                </a>
-                <a class="ad-nav @(active == "roles" ? "is-active" : "")" asp-controller="AdminRoles" asp-action="Index" aria-current="@(active == "roles" ? "page" : null)">
-                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>Vai trò &amp; phân quyền
-                </a>
+                    @if (canFeedback)
+                    {
+                        <a class="ad-nav @(active == "feedback" ? "is-active" : "")" asp-controller="AdminFeedback" asp-action="Index" aria-current="@(active == "feedback" ? "page" : null)">
+                            <svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>Góp ý &amp; báo lỗi
+                            @if (pendingFeedback > 0)
+                            {
+                                <b class="ad-nav-count" title="@pendingFeedback góp ý chờ xử lý">@(pendingFeedback > 99 ? "99+" : pendingFeedback.ToString())</b>
+                            }
+                        </a>
+                    }
+                    @if (canRoles)
+                    {
+                        <a class="ad-nav @(active == "roles" ? "is-active" : "")" asp-controller="AdminRoles" asp-action="Index" aria-current="@(active == "roles" ? "page" : null)">
+                            <svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>Vai trò &amp; phân quyền
+                        </a>
+                    }
+                }
 
-                <p class="ad-side-title ad-side-gap">Giám sát</p>
-                <a class="ad-nav @(active == "activity" ? "is-active" : "")" asp-controller="AdminActivity" asp-action="Index" aria-current="@(active == "activity" ? "page" : null)">
-                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg>Hoạt động hệ thống
-                </a>
-                <a class="ad-nav @(active == "logs" ? "is-active" : "")" asp-controller="AdminLogs" asp-action="Index" aria-current="@(active == "logs" ? "page" : null)">
-                    <svg class="ad-ic" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" /></svg>Nhật ký hệ thống
-                </a>
+                @if (canActivity || canLogs)
+                {
+                    <p class="ad-side-title ad-side-gap">Giám sát</p>
+                    @if (canActivity)
+                    {
+                        <a class="ad-nav @(active == "activity" ? "is-active" : "")" asp-controller="AdminActivity" asp-action="Index" aria-current="@(active == "activity" ? "page" : null)">
+                            <svg class="ad-ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg>Hoạt động hệ thống
+                        </a>
+                    }
+                    @if (canLogs)
+                    {
+                        <a class="ad-nav @(active == "logs" ? "is-active" : "")" asp-controller="AdminLogs" asp-action="Index" aria-current="@(active == "logs" ? "page" : null)">
+                            <svg class="ad-ic" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" /></svg>Nhật ký hệ thống
+                        </a>
+                    }
+                }
 
-                <p class="ad-side-title ad-side-gap">Cấu hình</p>
-                <a class="ad-nav @(active == "settings" ? "is-active" : "")" asp-controller="AdminSettings" asp-action="Index" aria-current="@(active == "settings" ? "page" : null)">
-                    <svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Cài đặt hệ thống
-                </a>
+                @if (canSettings)
+                {
+                    <p class="ad-side-title ad-side-gap">Cấu hình</p>
+                    <a class="ad-nav @(active == "settings" ? "is-active" : "")" asp-controller="AdminSettings" asp-action="Index" aria-current="@(active == "settings" ? "page" : null)">
+                        <svg class="ad-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Cài đặt hệ thống
+                    </a>
+                }
 
             </nav>
 
@@ -106,7 +150,7 @@
         <main class="ad-main" id="adMain">
             @if (maintenanceOn)
             {
-                <div class="ad-flash is-warn" role="status">Chế độ bảo trì đang bật: người dùng thường không truy cập được hệ thống. <a class="ad-link-in" asp-controller="AdminSettings" asp-action="Index" asp-fragment="maintenance">Quản lý</a></div>
+                <div class="ad-flash is-warn" role="status">Chế độ bảo trì đang bật: người dùng thường không truy cập được hệ thống.@if (canSettings) { <text> <a class="ad-link-in" asp-controller="AdminSettings" asp-action="Index" asp-fragment="maintenance">Quản lý</a></text> }</div>
             }
             @if (TempData["SuccessMessage"] is string okMsg)
             {

@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using LifeHub.Models.SystemManagement;
 
 namespace LifeHub.Models.ViewModels.AdminManagement
 {
     /// <summary>
-    /// Trang Vai trò &amp; phân quyền (toàn hệ thống).
+    /// Trang Vai trò &amp; phân quyền (toàn hệ thống) - chỉ Quản trị viên cấp cao (Super Admin) truy cập.
     /// Lưu ý: đây KHÔNG phải ProjectRole. ProjectRole là quyền của thành viên trong từng dự án.
     /// </summary>
     public class AdminRolesViewModel
@@ -19,6 +20,7 @@ namespace LifeHub.Models.ViewModels.AdminManagement
         public string? Q { get; set; }
         public List<AdminAccountRow> Candidates { get; set; } = new();
 
+        public IReadOnlyList<AdminPermissionOption> ToggleableOptions => AdminPermissions.ToggleableOptions;
         public IReadOnlyList<AdminPermissionGroup> Permissions => AdminPermissionCatalog.Groups;
     }
 
@@ -32,6 +34,11 @@ namespace LifeHub.Models.ViewModels.AdminManagement
         public DateTime CreatedAt { get; set; }
         public DateTime? LastLoginAt { get; set; }
         public bool IsSelf { get; set; }
+        public bool IsSuperAdmin { get; set; }
+        public string? PermissionsCsv { get; set; }
+        public HashSet<string> Permissions => IsSuperAdmin
+            ? new HashSet<string>(AdminPermissions.ToggleableOptions.Select(o => o.Key), StringComparer.OrdinalIgnoreCase)
+            : AdminPermissions.Parse(PermissionsCsv);
     }
 
     public class AdminPermissionGroup

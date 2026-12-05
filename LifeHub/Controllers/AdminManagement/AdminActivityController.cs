@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using LifeHub.DataAccessLayer;
+using LifeHub.Filters;
 using LifeHub.Models.SystemManagement;
 using LifeHub.Models.ViewModels.AdminManagement;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +16,7 @@ namespace LifeHub.Controllers
     /// (tạo ghi chú, cập nhật hồ sơ, chia sẻ...) nằm ở Cài đặt → Nhật ký hoạt động của chính họ, không hiện ở đây.
     /// </summary>
     [Authorize(Policy = "AdminOnly")]
+    [RequireAdminPermission(AdminPermissions.Activity)]
     [Route("Admin/Activity")]
     public class AdminActivityController : Controller
     {
