@@ -190,15 +190,16 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();                  // GoogleDriveService cần IHttpClientFactory
 builder.Services.AddHttpClient<IAiChatService, AiChatService>(client =>
 {
-    // Model local có thể cần lâu hơn 100 giây để khởi động và sinh câu trả lời.
-    client.Timeout = TimeSpan.FromMinutes(5);
-});  // AiChatService nhận HttpClient
+    client.Timeout = TimeSpan.FromMinutes(2);
+});  // AiChatService gọi Google Gemini API
 builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
 builder.Services.AddSingleton<AppLogQueue>();
 builder.Services.AddSingleton<ILoggerProvider, DbLoggerProvider>();
 builder.Services.AddHostedService<AppLogWriter>();
 
 // Dịch vụ nghiệp vụ
+builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
+builder.Services.AddScoped<AiAssistantToolService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<AuthService>();

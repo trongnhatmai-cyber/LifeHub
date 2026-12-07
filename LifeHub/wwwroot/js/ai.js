@@ -276,7 +276,7 @@
                     sendButton.innerHTML = originalButtonText;
                 }
                 if (clientError) {
-                    clientError.textContent = "Không gửi được tin nhắn. Hãy kiểm tra kết nối với LifeHub/Ollama rồi thử lại.";
+                    clientError.textContent = "Không gửi được tin nhắn. Hãy kiểm tra kết nối mạng hoặc cấu hình Gemini API rồi thử lại.";
                     clientError.hidden = false;
                 }
             });
@@ -284,58 +284,69 @@
     }
 
     // Nếu trang được mở lại và SQL cho biết tin nhắn cuối chưa có phản hồi,
-    // gửi tiếp prompt đã lưu thay vì yêu cầu người dùng nhập lại.
-    if (stream && stream.dataset.pendingAiReply === "true" && composerForm && msgInput) {
+    // gửi tiếp prompt đã lưu (tối đa 1 lần cho mỗi tin nhắn để tránh vòng lặp tải trang khi API lỗi).
+    var isPausedQuery = window.location.search.indexOf("paused=true") !== -1;
+    if (stream && stream.dataset.pendingAiReply === "true" && !isPausedQuery && composerForm && msgInput) {
         var conversationId = stream.dataset.conversationId;
-        var resumeUrl = stream.dataset.resumeUrl;
-        var resumeThinking = createThinkingIndicator();
-        var resumeTimer = startThinkingTimer(resumeThinking.time);
-        var resumeButton = composerForm.querySelector('button[type="submit"]');
+        var latestMsgId = stream.dataset.latestMsgId || "0";
+        var resumeLockKey = "lifehub.ai.resumed." + conversationId + "." + latestMsgId;
+        var alreadyTried = false;
+        try {
+            alreadyTried = sessionStorage.getItem(resumeLockKey) === "1";
+            if (!alreadyTried) sessionStorage.setItem(resumeLockKey, "1");
+        } catch { /* bỏ qua nếu storage bị chặn */ }
 
-        stream.append(resumeThinking.element);
-        stream.scrollTop = stream.scrollHeight;
-        msgInput.disabled = true;
-        if (resumeButton) {
-            resumeButton.disabled = true;
-            resumeButton.textContent = "Đang nghĩ...";
-        }
+        if (!alreadyTried) {
+            var resumeUrl = stream.dataset.resumeUrl;
+            var resumeThinking = createThinkingIndicator();
+            var resumeTimer = startThinkingTimer(resumeThinking.time);
+            var resumeButton = composerForm.querySelector('button[type="submit"]');
 
-        var resumeData = new FormData(composerForm);
-        resumeData.set("ConversationId", conversationId);
-
-        fetch(resumeUrl, {
-            method: "POST",
-            body: resumeData,
-            credentials: "same-origin"
-        }).then(function (response) {
-            clearInterval(resumeTimer);
-            if (response.redirected) {
-                window.location.assign(response.url);
-                return;
-            }
-
-            if (!response.ok) {
-                throw new Error("HTTP " + response.status);
-            }
-
-            return response.text().then(function (html) {
-                document.open();
-                document.write(html);
-                document.close();
-            });
-        }).catch(function () {
-            clearInterval(resumeTimer);
-            resumeThinking.element.remove();
-            msgInput.disabled = false;
+            stream.append(resumeThinking.element);
+            stream.scrollTop = stream.scrollHeight;
+            msgInput.disabled = true;
             if (resumeButton) {
-                resumeButton.disabled = false;
-                resumeButton.textContent = "Gửi →";
+                resumeButton.disabled = true;
+                resumeButton.textContent = "Đang nghĩ...";
             }
-            if (clientError) {
-                clientError.textContent = "Chưa thể tiếp tục xử lý prompt đã lưu. Hãy kiểm tra LifeHub và Ollama rồi tải lại hội thoại.";
-                clientError.hidden = false;
-            }
-        });
+
+            var resumeData = new FormData(composerForm);
+            resumeData.set("ConversationId", conversationId);
+
+            fetch(resumeUrl, {
+                method: "POST",
+                body: resumeData,
+                credentials: "same-origin"
+            }).then(function (response) {
+                clearInterval(resumeTimer);
+                if (response.redirected) {
+                    window.location.assign(response.url);
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+
+                return response.text().then(function (html) {
+                    document.open();
+                    document.write(html);
+                    document.close();
+                });
+            }).catch(function () {
+                clearInterval(resumeTimer);
+                resumeThinking.element.remove();
+                msgInput.disabled = false;
+                if (resumeButton) {
+                    resumeButton.disabled = false;
+                    resumeButton.textContent = "Gửi →";
+                }
+                if (clientError) {
+                    clientError.textContent = "Chưa thể tiếp tục xử lý prompt đã lưu. Hãy kiểm tra kết nối Gemini API rồi tải lại hội thoại.";
+                    clientError.hidden = false;
+                }
+            });
+        }
     }
 
     // 6. Kiểm tra hợp lệ tiếng Việt cho form trong Modal qua helper dùng chung

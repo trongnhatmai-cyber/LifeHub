@@ -274,7 +274,7 @@ namespace LifeHub.Controllers
 
             var userId = User.GetUserId();
             if (!await _googleDriveService.ConsumeStateAsync(userId, state))
-                TempData["ErrorMessage"] = "Phiên kết nối Google Drive không hợp lệ hoặc đã hết hạn. Hãy thử kết nối lại.";
+                TempData["ErrorMessage"] = "Phiên kết nối Google Drive không hợp lệ hoặc đã hết hạn. Hãy thử kết nối lại.   ";
             else if (!string.IsNullOrWhiteSpace(error) || string.IsNullOrWhiteSpace(code))
                 TempData["ErrorMessage"] = "Bạn chưa cấp quyền kết nối Google Drive cho LifeHub.";
             else

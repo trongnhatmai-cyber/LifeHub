@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace LifeHub.Controllers
 {
@@ -24,21 +25,27 @@ namespace LifeHub.Controllers
         private static readonly ConcurrentDictionary<int, SemaphoreSlim> PendingReplyLocks = new();
         private readonly ApplicationDbContext _context;
         private readonly IAiChatService _aiChatService;
+        private readonly AiAssistantToolService _toolService;
         private readonly IMarkdownRenderer _markdownRenderer;
+        private readonly IOptionsMonitor<GeminiOptions> _geminiOptions;
 
         public AIController(
             ApplicationDbContext context,
             IAiChatService aiChatService,
-            IMarkdownRenderer markdownRenderer)
+            AiAssistantToolService toolService,
+            IMarkdownRenderer markdownRenderer,
+            IOptionsMonitor<GeminiOptions> geminiOptions)
         {
             _context = context;
             _aiChatService = aiChatService;
+            _toolService = toolService;
             _markdownRenderer = markdownRenderer;
+            _geminiOptions = geminiOptions;
         }
 
         // GET: /AI
         [HttpGet]
-        public async Task<IActionResult> Index(int? id = null, string? q = null, bool tooManyRequests = false)
+        public async Task<IActionResult> Index(int? id = null, string? q = null, bool tooManyRequests = false, bool paused = false)
         {
             ViewData["Title"] = "Trợ lý AI";
             ViewData["ActivePage"] = "AI";
@@ -50,7 +57,7 @@ namespace LifeHub.Controllers
 
             var model = await BuildOverviewModelAsync(User.GetUserId(), id, q);
             model.DraftMessage = TempData["DraftMessage"] as string ?? model.DraftMessage;
-            if (TempData["PausePendingAi"] is true || tooManyRequests)
+            if (paused || TempData["PausePendingAi"] is true || tooManyRequests)
             {
                 model.HasPendingAiReply = false;
             }
@@ -104,21 +111,9 @@ namespace LifeHub.Controllers
                 _context.AiMessages.Add(userMessage);
                 await _context.SaveChangesAsync();
 
-                try
+                if (!await TryProcessPendingMessageAsync(userId, conv.Id, userMessage.Id))
                 {
-                    await ProcessPendingUserMessageAsync(userId, conv.Id, userMessage.Id);
-                }
-                catch (TaskCanceledException)
-                {
-                    TempData["PausePendingAi"] = true;
-                    TempData["ErrorMessage"] = "AI phản hồi quá lâu. Hãy thử lại với câu hỏi ngắn hơn hoặc kiểm tra Ollama.";
-                    return RedirectToAction(nameof(Index), new { id = conv.Id });
-                }
-                catch (HttpRequestException)
-                {
-                    TempData["PausePendingAi"] = true;
-                    TempData["ErrorMessage"] = "Không kết nối được với Ollama (http://localhost:11434). Prompt đã lưu và sẽ thử lại khi mở hội thoại.";
-                    return RedirectToAction(nameof(Index), new { id = conv.Id });
+                    return RedirectToAction(nameof(Index), new { id = conv.Id, paused = true });
                 }
             }
             else
@@ -188,22 +183,8 @@ namespace LifeHub.Controllers
             _context.AiMessages.Add(userMsg);
             await _context.SaveChangesAsync();
 
-            try
-            {
-                await ProcessPendingUserMessageAsync(userId, conv.Id, userMsg.Id);
-            }
-            catch (TaskCanceledException)
-            {
-                TempData["PausePendingAi"] = true;
-                TempData["ErrorMessage"] = "AI phản hồi quá lâu. Hãy thử lại với câu hỏi ngắn hơn hoặc kiểm tra Ollama.";
-                return RedirectToAction(nameof(Index), new { id = conv.Id });
-            }
-            catch (HttpRequestException)
-            {
-                TempData["PausePendingAi"] = true;
-                TempData["ErrorMessage"] = "Không kết nối được với Ollama (http://localhost:11434). Prompt đã lưu và sẽ thử lại khi mở hội thoại.";
-            }
-            return RedirectToAction(nameof(Index), new { id = conv.Id });
+            var ok = await TryProcessPendingMessageAsync(userId, conv.Id, userMsg.Id);
+            return RedirectToAction(nameof(Index), ok ? new { id = conv.Id } : new { id = conv.Id, paused = true });
         }
 
         // POST: /AI/ResumePending
@@ -225,25 +206,13 @@ namespace LifeHub.Controllers
                 .OrderByDescending(m => m.Id)
                 .FirstOrDefaultAsync();
 
+            var ok = true;
             if (latestMessage?.Role == "user")
             {
-                try
-                {
-                    await ProcessPendingUserMessageAsync(userId, conversationId, latestMessage.Id);
-                }
-                catch (TaskCanceledException)
-                {
-                    TempData["PausePendingAi"] = true;
-                    TempData["ErrorMessage"] = "AI phản hồi quá lâu. Prompt vẫn được lưu; bạn có thể mở lại hội thoại để thử tiếp.";
-                }
-                catch (HttpRequestException)
-                {
-                    TempData["PausePendingAi"] = true;
-                    TempData["ErrorMessage"] = "Không kết nối được với Ollama (http://localhost:11434). Prompt vẫn được lưu; hãy bật Ollama rồi tải lại hội thoại.";
-                }
+                ok = await TryProcessPendingMessageAsync(userId, conversationId, latestMessage.Id);
             }
 
-            return RedirectToAction(nameof(Index), new { id = conversationId });
+            return RedirectToAction(nameof(Index), ok ? new { id = conversationId } : new { id = conversationId, paused = true });
         }
 
         // POST: /AI/RenameConversation
@@ -491,6 +460,39 @@ namespace LifeHub.Controllers
             };
         }
 
+        private async Task<bool> TryProcessPendingMessageAsync(int userId, int conversationId, int userMessageId)
+        {
+            try
+            {
+                await ProcessPendingUserMessageAsync(userId, conversationId, userMessageId);
+                return true;
+            }
+            catch (AiConfigurationException ex)
+            {
+                TempData["PausePendingAi"] = true;
+                TempData["ErrorMessage"] = ex.Message;
+                return false;
+            }
+            catch (AiServiceException ex)
+            {
+                TempData["PausePendingAi"] = true;
+                TempData["ErrorMessage"] = ex.Message;
+                return false;
+            }
+            catch (TaskCanceledException)
+            {
+                TempData["PausePendingAi"] = true;
+                TempData["ErrorMessage"] = "Gemini API phản hồi quá lâu. Prompt đã được lưu; bạn có thể mở lại hội thoại hoặc thử câu hỏi ngắn gọn hơn.";
+                return false;
+            }
+            catch (HttpRequestException)
+            {
+                TempData["PausePendingAi"] = true;
+                TempData["ErrorMessage"] = "Không kết nối được tới máy chủ Google Gemini API. Hãy kiểm tra kết nối mạng rồi thử lại.";
+                return false;
+            }
+        }
+
         private async Task ProcessPendingUserMessageAsync(int userId, int conversationId, int userMessageId)
         {
             var messageLock = PendingReplyLocks.GetOrAdd(userMessageId, _ => new SemaphoreSlim(1, 1));
@@ -524,10 +526,11 @@ namespace LifeHub.Controllers
                 }
 
                 var systemPrompt = await BuildPersonalContextPromptAsync(userId);
+                var maxHistory = Math.Clamp(_geminiOptions.CurrentValue.MaxHistoryMessages, 2, 40);
                 var history = await _context.AiMessages.AsNoTracking()
                     .Where(m => m.ConversationId == conversationId && m.Id <= userMessageId)
                     .OrderByDescending(m => m.Id)
-                    .Take(12)
+                    .Take(maxHistory)
                     .ToListAsync();
                 history.Reverse();
 
@@ -543,7 +546,11 @@ namespace LifeHub.Controllers
                     promptMessages.Add(new AiChatPromptMessage(role, msg.Content));
                 }
 
-                var reply = await _aiChatService.GenerateReplyAsync(promptMessages);
+                var tools = _toolService.GetToolDeclarations();
+                var reply = await _aiChatService.GenerateReplyAsync(
+                    promptMessages,
+                    tools,
+                    (toolName, args) => _toolService.ExecuteToolAsync(userId, toolName, args));
                 _context.AiMessages.Add(new AiMessage
                 {
                     ConversationId = conversationId,
@@ -617,6 +624,21 @@ namespace LifeHub.Controllers
                 .OrderBy(p => p.DueDate ?? DateOnly.MaxValue)
                 .Take(8)
                 .ToListAsync();
+            var activeProjectIds = activeProjects.Select(p => p.Id).ToArray();
+            var projectMemberLookup = activeProjectIds.Length == 0
+                ? new Dictionary<int, HashSet<int>>()
+                : (await _context.ProjectMembers.AsNoTracking()
+                    .Where(m => activeProjectIds.Contains(m.ProjectId))
+                    .Select(m => new { m.ProjectId, m.UserId })
+                    .ToListAsync())
+                    .GroupBy(x => x.ProjectId)
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.UserId).ToHashSet());
+            var projectMilestoneCounts = activeProjectIds.Length == 0
+                ? new Dictionary<int, int>()
+                : await _context.ProjectMilestones.AsNoTracking()
+                    .Where(m => activeProjectIds.Contains(m.ProjectId))
+                    .GroupBy(m => m.ProjectId)
+                    .ToDictionaryAsync(g => g.Key, g => g.Count());
 
             var activeGoals = await _context.Goals.AsNoTracking()
                 .Where(g => g.UserId == userId && !g.IsCompleted)
@@ -662,12 +684,29 @@ namespace LifeHub.Controllers
                 .Take(5)
                 .ToListAsync();
 
+            var monthBudgetCount = await _context.Budgets.AsNoTracking()
+                .CountAsync(b => b.UserId == userId && b.Month == today.Month && b.Year == today.Year);
+
+            var lifeLogs7d = await _context.LifestyleLogs.AsNoTracking()
+                .Where(l => l.UserId == userId && l.LogDate >= todayDate.AddDays(-6) && l.LogDate <= todayDate)
+                .ToListAsync();
+            var todayLife = lifeLogs7d.FirstOrDefault(l => l.LogDate == todayDate);
+            var activePlansCount = await _context.LifestylePlans.AsNoTracking()
+                .CountAsync(lp => lp.UserId == userId && lp.IsActive);
+
+            var notesCount = await _context.Notes.AsNoTracking().CountAsync(n => n.UserId == userId);
+            var docsCount = await _context.Documents.AsNoTracking().CountAsync(d => d.UserId == userId);
+
             var sb = new StringBuilder();
             sb.AppendLine("Bạn là Trợ lý AI cá nhân của hệ thống quản lý cuộc sống LifeHub.");
-            sb.AppendLine($"Thời gian hiện tại: {dayOfWeekVi}, ngày {now:dd/MM/yyyy}, lúc {now:HH:mm}.");
+            sb.AppendLine($"Thời gian hiện tại: {dayOfWeekVi}, ngày {now:dd/MM/yyyy} (ISO: {now:yyyy-MM-dd}), lúc {now:HH:mm}.");
             sb.AppendLine("Quy tắc bắt buộc:");
-            sb.AppendLine("- Trả lời bằng tiếng Việt rõ ràng, súc tích, thân thiện, trình bày Markdown gọn gàng.");
-            sb.AppendLine("- Sử dụng CHÍNH XÁC ngày giờ hiện tại và dữ liệu cá nhân dưới đây; nếu mục nào ghi 'Không có' hoặc '0', hãy nói rõ người dùng chưa có dữ liệu ở mục đó, TUYỆT ĐỐI không tự bịa công việc, môn học hay số tiền.");
+            sb.AppendLine("- Trò chuyện tự nhiên, thân thiện, rõ ràng bằng tiếng Việt; trình bày Markdown gọn gàng.");
+            sb.AppendLine("- Sử dụng CHÍNH XÁC ngày giờ hiện tại và dữ liệu cá nhân dưới đây; TUYỆT ĐỐI không tự bịa số liệu hay nội dung chưa có.");
+            sb.AppendLine("- Khi người dùng yêu cầu xem chi tiết, tạo mới, sửa, cập nhật tiến độ, check-in, đánh dấu xong hoặc ghi nhận dữ liệu ở bất kỳ phân hệ nào của LifeHub (Dự án & thành viên/milestone, Task/Subtask/bình luận, Lịch trình/Sự kiện, Học kỳ/Môn học/Thời khóa biểu/Bài tập/Điểm, Mục tiêu OKR/Key Result, Thói quen, Lối sống/giấc ngủ/vận động/nước uống, Tài chính/Ví/Ngân sách/Tiết kiệm, Ghi chú & Tài liệu), BẮT BUỘC gọi công cụ (function calling) tương ứng — không bao giờ tự bịa là đã tạo/cập nhật khi chưa gọi công cụ.");
+            sb.AppendLine("- Trước khi đọc sâu hoặc sửa/xóa trạng thái dữ liệu có sẵn (ví dụ xem số thành viên dự án, sửa task/event, cập nhật Key Result, kiểm tra ngân sách, tìm ghi chú/tài liệu Drive), hãy gọi `get_project_details`, `list_user_items`, `get_study_summary`, `get_budget_status`, `get_lifestyle_summary` hoặc `search_notes_and_documents` để lấy đúng ID và số liệu thật.");
+            sb.AppendLine("- Nếu trong cùng một câu có CẢ phần làm được lẫn phần KHÔNG làm được (do ngoài phạm vi LifeHub, vượt giới hạn hệ thống hoặc không thuộc quyền khách hàng như chỉnh cấu hình Admin/dữ liệu người khác): HÃY làm trọn vẹn phần hợp lệ trước bằng công cụ, rồi từ chối phần còn lại thật tự nhiên kèm lý do cụ thể.");
+            sb.AppendLine("- Khi công cụ trả về `url`, hãy gắn đường dẫn Markdown ngắn gọn để người dùng bấm xem ngay (ví dụ: `[Xem chi tiết](/Project/Details/5)`).");
             sb.AppendLine();
             sb.AppendLine("=== DỮ LIỆU THỰC TẾ CỦA NGƯỜI DÙNG ===");
             sb.AppendLine($"1) Công việc đang mở: {openTasks.Count} (quá hạn: {overdueTasks.Count}, hạn hôm nay: {todayTasks.Count}).");
@@ -703,7 +742,10 @@ namespace LifeHub.Controllers
             foreach (var p in activeProjects)
             {
                 var due = p.DueDate.HasValue ? p.DueDate.Value.ToString("dd/MM/yyyy") : "chưa đặt";
-                sb.AppendLine($"   - {p.Name} ({p.Status}, tiến độ {p.ProgressPercent}%, hạn: {due})");
+                var mIds = projectMemberLookup.TryGetValue(p.Id, out var mSet) ? new HashSet<int>(mSet) : new HashSet<int>();
+                mIds.Add(p.CreatedBy);
+                var msCount = projectMilestoneCounts.GetValueOrDefault(p.Id, 0);
+                sb.AppendLine($"   - [ID {p.Id}] {p.Name} ({p.Status}, tiến độ {p.ProgressPercent}%, {mIds.Count} thành viên, {msCount} cột mốc, hạn: {due})");
             }
 
             var uncheckedHabits = activeHabits.Where(h => !checkedTodayIds.Contains(h.Id)).ToList();
@@ -719,11 +761,16 @@ namespace LifeHub.Controllers
             }
 
             sb.AppendLine($"6) Pomodoro: hôm nay tập trung {todayFocusMinutes} phút; 7 ngày qua {weekFocusMinutes} phút.");
-            sb.AppendLine($"7) Tài chính tháng {today:MM/yyyy}: Thu {monthlyIncome.ToString("N0", vi)} ₫, Chi {monthlyExpense.ToString("N0", vi)} ₫, Chênh lệch {(monthlyIncome - monthlyExpense).ToString("N0", vi)} ₫; Tổng số dư ví đang bật: {totalWalletBalance.ToString("N0", vi)} ₫.");
+            sb.AppendLine($"7) Tài chính tháng {today:MM/yyyy}: Thu {monthlyIncome.ToString("N0", vi)} ₫, Chi {monthlyExpense.ToString("N0", vi)} ₫, Chênh lệch {(monthlyIncome - monthlyExpense).ToString("N0", vi)} ₫; Tổng số dư ví đang bật: {totalWalletBalance.ToString("N0", vi)} ₫; Ngân sách tháng đang đặt: {monthBudgetCount} danh mục.");
             foreach (var sg in savingGoals)
             {
                 sb.AppendLine($"   - Mục tiêu tiết kiệm: {sg.Title} ({(sg.CurrentAmount ?? 0m).ToString("N0", vi)} / {sg.TargetAmount.ToString("N0", vi)} ₫)");
             }
+
+            var avgSleep7d = lifeLogs7d.Where(l => l.SleepHours.HasValue).Select(l => l.SleepHours!.Value).DefaultIfEmpty(0m).Average();
+            var act7d = lifeLogs7d.Sum(l => l.PhysicalActivityMinutes ?? 0);
+            sb.AppendLine($"8) Lối sống: Hôm nay nước {(todayLife?.WaterMl ?? 0)} ml, ngủ {(todayLife?.SleepHours?.ToString("0.0") ?? "chưa ghi")} giờ, vận động {(todayLife?.PhysicalActivityMinutes ?? 0)} phút; Trung bình ngủ 7 ngày: {(avgSleep7d > 0 ? avgSleep7d.ToString("0.0") + " giờ" : "chưa có")}, tổng vận động 7 ngày: {act7d} phút; Kế hoạch sinh hoạt đang bật: {activePlansCount}.");
+            sb.AppendLine($"9) Kiến thức & Tài liệu: {notesCount} ghi chú và {docsCount} tài liệu.");
 
             return sb.ToString();
         }
@@ -732,31 +779,31 @@ namespace LifeHub.Controllers
         {
             new()
             {
-                Category = "KẾ HOẠCH NGÀY",
+                Category = "DỰ ÁN & TASK",
                 AccentColor = "#ea580c",
-                Title = "Sắp xếp việc ưu tiên hôm nay",
-                Prompt = "Tổng hợp các công việc cần ưu tiên và gợi ý kế hoạch làm việc hôm nay cho mình."
+                Title = "Tạo dự án & chia việc tự động",
+                Prompt = "Xem các dự án hiện có (kèm số lượng thành viên), hoặc giúp mình tạo 1 dự án mới kèm cột mốc và các task ưu tiên."
             },
             new()
             {
-                Category = "HỌC TẬP",
+                Category = "LỊCH TRÌNH & LỐI SỐNG",
+                AccentColor = "#0d9488",
+                Title = "Lên lịch ôn tập & ghi sinh hoạt",
+                Prompt = "Tạo lịch trình ôn tập 2 tiếng vào tối mai lúc 19:30 và ghi nhận hôm nay mình đã uống 500 ml nước, chạy bộ 30 phút."
+            },
+            new()
+            {
+                Category = "HỌC TẬP & OKR",
                 AccentColor = "#2563eb",
-                Title = "Kiểm tra bài tập & kỳ thi sắp tới",
-                Prompt = "Cho mình biết tiến độ học tập và các bài tập, lịch thi nào sắp đến hạn nộp?"
+                Title = "Kiểm tra điểm mục tiêu & bài tập",
+                Prompt = "Tổng hợp tiến độ học tập, điểm số các môn, bài tập sắp đến hạn và các mục tiêu OKR của mình."
             },
             new()
             {
-                Category = "TÀI CHÍNH",
-                AccentColor = "#e11d48",
-                Title = "Phân tích thu chi tháng này",
-                Prompt = "Phân tích tình hình thu chi, số dư ví và tiến độ tiết kiệm tháng này của mình."
-            },
-            new()
-            {
-                Category = "MỤC TIÊU & HABIT",
+                Category = "TÀI CHÍNH & GHI CHÚ",
                 AccentColor = "#4f46e5",
-                Title = "Rà soát OKR & chuỗi thói quen",
-                Prompt = "Kiểm tra tiến độ mục tiêu và các thói quen nào hôm nay mình chưa check-in?"
+                Title = "Soát ngân sách & tìm tài liệu",
+                Prompt = "Kiểm tra tình hình thu chi, ngân sách tháng này, các thói quen chưa check-in và tìm giúp mình các ghi chú/tài liệu gần đây."
             }
         };
 

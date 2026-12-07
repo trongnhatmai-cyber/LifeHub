@@ -233,6 +233,7 @@
                  id="aiChatStream"
                  data-pending-ai-reply="@Model.HasPendingAiReply.ToString().ToLowerInvariant()"
                  data-conversation-id="@(activeConv?.Id ?? 0)"
+                 data-latest-msg-id="@(Model.Messages.LastOrDefault()?.Id ?? 0)"
                  data-resume-url="@Url.Action("ResumePending", "AI")">
                 @if (Model.Messages.Count == 0)
                 {
