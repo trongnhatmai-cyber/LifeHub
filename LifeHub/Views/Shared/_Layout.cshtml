@@ -1,6 +1,24 @@
 @using System.Globalization
 @using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@using LifeHub.Extensions
+@using LifeHub.Controllers
+@inject LifeHub.DataAccessLayer.ApplicationDbContext TourDb
 @{
+    // Đọc tiến độ hướng dẫn Onboarding của User từ DB (lỗi DB không được làm hỏng layout)
+    string? tourCsv = null;
+    try
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            var tourUid = User.GetUserId();
+            tourCsv = await TourDb.UserSettings.AsNoTracking()
+                .Where(s => s.UserId == tourUid)
+                .Select(s => s.TourCompletedParts)
+                .FirstOrDefaultAsync();
+        }
+    }
+    catch (Exception) { }
     var active = ViewData["ActivePage"] as string;
 
     // Dự phòng: nếu không có ActivePage thì lấy giá trị từ URL.
@@ -152,6 +170,7 @@
           rel="stylesheet" />
 
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/onboarding-tour.css" asp-append-version="true" />
 
     @await RenderSectionAsync("Styles", required: false)
 </head>
@@ -375,7 +394,8 @@
                     data-url-recent="@Url.Action("Recent", "Notification")"
                     data-url-markread="@Url.Action("MarkRead", "Notification")"
                     data-url-markall="@Url.Action("MarkAllRead", "Notification")"
-                    data-url-search="@Url.Action("Query", "Search")">
+                    data-url-search="@Url.Action("Query", "Search")"
+                    data-url-theme="@Url.Action("SetTheme", "Settings")">
 
                 <!-- TÌM KIẾM TOÀN HỆ THỐNG -->
                 <button type="button"
@@ -445,6 +465,16 @@
                         </div>
                     </div>
 
+                    <!-- HƯỚNG DẪN SỬ DỤNG (13 PHẦN) -->
+                    <button type="button"
+                            class="lh-icon-btn"
+                            id="lhHelpTourBtn"
+                            data-tour-open
+                            aria-label="Hướng dẫn sử dụng LifeHub (13 phần)"
+                            title="Hướng dẫn sử dụng (13 phần)">
+                        <svg class="lh-ico"><use href="#i-help"></use></svg>
+                    </button>
+
                     <!-- CHUYỂN GIAO DIỆN SÁNG / TỐI -->
                     <button type="button"
                             class="lh-icon-btn"
@@ -509,6 +539,14 @@
                             </a>
 
                             <div class="lh-pop-sep"></div>
+
+                            <a href="#"
+                               class="lh-pop-item"
+                               data-tour-open>
+
+                                <svg class="lh-ico"><use href="#i-book"></use></svg>
+                                Hướng dẫn sử dụng (13 phần)
+                            </a>
 
                             <a asp-controller="Settings"
                                asp-action="Help"
@@ -655,7 +693,20 @@
         }
     </div>
 
+    @* Cấu hình & nạp Engine Hướng dẫn tương tác (Spotlight Tour) cho User *@
+    <div id="lhTourConfig"
+         hidden
+         data-tour-scope="user"
+         data-tour-home="/Dashboard"
+         data-tour-save-url="@Url.Action("Save", "Onboarding")"
+         data-tour-reset-url="@Url.Action("Reset", "Onboarding")"
+         data-tour-autoprompt="@(string.Equals(active, "Dashboard", StringComparison.OrdinalIgnoreCase) ? "true" : "false")"
+         data-tour-prompted="@(OnboardingController.HasPrompted(tourCsv) ? "true" : "false")"
+         data-tour-completed="@string.Join(",", OnboardingController.GetCompletedPartIds(tourCsv))"></div>
+
     <script src="~/js/lifehub.js" asp-append-version="true"></script>
+    <script src="~/js/onboarding-tours-data.js" asp-append-version="true"></script>
+    <script src="~/js/onboarding-tour.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
 

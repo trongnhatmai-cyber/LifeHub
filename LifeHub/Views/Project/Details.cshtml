@@ -36,6 +36,17 @@
 
     <partial name="_Flash" />
 
+    @if (ViewBag.IsTourPreview == true)
+    {
+        <div class="lh-project-tour-banner" role="status">
+            <div>
+                <strong>Chế độ xem minh họa (Dữ liệu mẫu)</strong>
+                <span>Bạn chưa có dự án nào nên hệ thống hiển thị sẵn dữ liệu mẫu để giới thiệu đầy đủ Bảng Kanban, Cột mốc và Thành viên (không lưu vào DB).</span>
+            </div>
+            <a asp-action="Index" class="project-btn primary small">← Quay lại tạo dự án thật</a>
+        </div>
+    }
+
     <nav class="project-breadcrumb" aria-label="Điều hướng">
         <a asp-action="Index">Dự án</a><span>/</span><span>@d.Name</span>
     </nav>

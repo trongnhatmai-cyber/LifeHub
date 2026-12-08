@@ -2,6 +2,7 @@
    Dữ liệu luôn do server render sẵn; JS chỉ ẩn/hiện, nên không phát sinh số liệu nào ở phía trình duyệt. */
 (function () {
     var d = document;
+    var $ = function (s, r) { return (r || d).querySelector(s); };
     var $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
 
     /* Nhóm nút chuyển: [data-seg="nhom"] > button[data-val]  ↔  [data-pane="nhom:giatri"] */
@@ -15,6 +16,12 @@
                 $$('[data-pane^="' + group + ':"]').forEach(function (p) {
                     p.hidden = p.getAttribute('data-pane') !== group + ':' + val;
                 });
+                var stat = seg.closest ? seg.closest('.ad-stat') : null;
+                var link = stat ? $('[data-seg-link]', stat) : null;
+                if (link) {
+                    var nextHref = link.getAttribute('data-href-' + val);
+                    if (nextHref) link.setAttribute('href', nextHref);
+                }
             });
         });
     });
@@ -129,6 +136,7 @@
                 var val = reasonInput.value.trim();
                 if (!val) {
                     errEl.hidden = false;
+                    errEl.style.display = '';
                     reasonInput.focus();
                     return;
                 }
@@ -161,7 +169,9 @@
         var reasonInput = $('[data-dlg-reason]', dEl);
         var errEl = $('[data-dlg-err]', dEl);
         reasonBox.hidden = !pendingNeedsReason;
+        reasonBox.style.display = pendingNeedsReason ? '' : 'none';
         errEl.hidden = true;
+        errEl.style.display = 'none';
         if (pendingNeedsReason) {
             reasonInput.value = '';
             $$('.ad-preset-chip', dEl).forEach(function (x) { x.classList.remove('is-selected'); });
@@ -250,6 +260,19 @@
         var wrap = chip.closest('.ad-preset-grid');
         if (wrap) $$('[data-maint-preset]', wrap).forEach(function (c) { c.classList.remove('is-selected'); });
         chip.classList.add('is-selected');
+    });
+
+    /* Mẫu phản hồi nhanh ở trang Chi tiết góp ý / báo lỗi */
+    document.addEventListener('click', function (e) {
+        var chip = e.target && e.target.closest ? e.target.closest('[data-reply-preset]') : null;
+        if (!chip) return;
+        var replyEl = $('#replyText');
+        if (!replyEl) return;
+        replyEl.value = chip.getAttribute('data-reply-preset') || '';
+        var box = chip.closest('.ad-preset-box') || chip.closest('.ad-preset-grid');
+        if (box) $$('[data-reply-preset]', box).forEach(function (c) { c.classList.remove('is-selected'); });
+        chip.classList.add('is-selected');
+        replyEl.focus();
     });
 
     /* Bảng danh sách admin: nhấp vào dòng để mở trang chi tiết */

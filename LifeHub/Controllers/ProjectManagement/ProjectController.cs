@@ -99,6 +99,123 @@ namespace LifeHub.Controllers
             };
         }
 
+        // GET /Project/TourPreview — Chế độ xem trước trang Chi tiết bằng dữ liệu mẫu (không lưu DB)
+        // Dùng cho Onboarding Tour khi tài khoản hiện tại chưa tạo dự án nào.
+        [HttpGet]
+        public async Task<IActionResult> TourPreview()
+        {
+            var uid = User.GetUserId();
+            var me = await _context.Users.AsNoTracking()
+                .Where(u => u.Id == uid)
+                .Select(u => new { u.FullName, u.Email })
+                .FirstOrDefaultAsync();
+
+            var myName = string.IsNullOrWhiteSpace(me?.FullName) ? "Bạn (Trưởng nhóm mẫu)" : me!.FullName;
+            var myEmail = string.IsNullOrWhiteSpace(me?.Email) ? "ban@gmail.com" : me!.Email;
+            var myInitial = myName.Substring(0, 1).ToUpperInvariant();
+            var now = DateTime.Now;
+
+            var t1 = new TaskCardItem
+            {
+                Id = 9001, ProjectId = 0, Key = "DEMO-1",
+                Title = "Khảo sát yêu cầu & chốt phạm vi",
+                Description = "Thống nhất danh sách tính năng cốt lõi cho giai đoạn 1.",
+                StatusKey = "done", StatusLabel = "Hoàn thành",
+                PriorityKey = "high", PriorityLabel = "Cao",
+                AssigneeId = uid, AssigneeName = myName, AssigneeInitial = myInitial,
+                ReporterName = myName, DueDate = now.AddDays(-1), IsOverdue = false,
+                AssignedAt = now.AddDays(-6), CreatedAt = now.AddDays(-6), UpdatedAt = now.AddDays(-1), CompletedAt = now.AddDays(-1),
+                SubTasks = new List<SubTaskItem>
+                {
+                    new() { Id = 1, Title = "Ghi nhận nhu cầu người dùng", IsDone = true },
+                    new() { Id = 2, Title = "Chốt danh sách màn hình", IsDone = true }
+                }
+            };
+            var t2 = new TaskCardItem
+            {
+                Id = 9002, ProjectId = 0, Key = "DEMO-2",
+                Title = "Thiết kế giao diện bảng Kanban",
+                Description = "Hoàn thiện bộ thẻ công việc và luồng kéo thả 4 trạng thái.",
+                StatusKey = "review", StatusLabel = "Chờ duyệt",
+                PriorityKey = "urgent", PriorityLabel = "Khẩn cấp",
+                AssigneeId = -101, AssigneeName = "Minh Anh", AssigneeInitial = "M",
+                ReporterName = myName, DueDate = now.AddDays(2), IsOverdue = false,
+                AssignedAt = now.AddDays(-4), CreatedAt = now.AddDays(-4), UpdatedAt = now.AddHours(-3),
+                Comments = new List<TaskCommentItem>
+                {
+                    new() { Id = 1, AuthorName = "Minh Anh", Text = "Đã hoàn thiện giao diện cột Kanban, nhờ trưởng nhóm duyệt giúp.", CreatedAt = now.AddHours(-3) }
+                }
+            };
+            var t3 = new TaskCardItem
+            {
+                Id = 9003, ProjectId = 0, Key = "DEMO-3",
+                Title = "Xây dựng API thông báo tiến độ",
+                Description = "Gửi thông báo tự động khi cột mốc sắp đến hạn.",
+                StatusKey = "in_progress", StatusLabel = "Đang làm",
+                PriorityKey = "medium", PriorityLabel = "Trung bình",
+                AssigneeId = -102, AssigneeName = "Hoàng Nam", AssigneeInitial = "H",
+                ReporterName = myName, DueDate = now.AddDays(5), IsOverdue = false,
+                AssignedAt = now.AddDays(-3), CreatedAt = now.AddDays(-3), UpdatedAt = now.AddHours(-6)
+            };
+            var t4 = new TaskCardItem
+            {
+                Id = 9004, ProjectId = 0, Key = "DEMO-4",
+                Title = "Kiểm thử & chuẩn bị phát hành",
+                Description = "Kiểm tra phân quyền thành viên và hiệu năng trước ngày bàn giao.",
+                StatusKey = "todo", StatusLabel = "Cần làm",
+                PriorityKey = "low", PriorityLabel = "Thấp",
+                AssigneeId = uid, AssigneeName = myName, AssigneeInitial = myInitial,
+                ReporterName = myName, DueDate = now.AddDays(10), IsOverdue = false,
+                AssignedAt = now.AddDays(-2), CreatedAt = now.AddDays(-2), UpdatedAt = now.AddDays(-2)
+            };
+
+            var vm = new ProjectDetailViewModel
+            {
+                Id = 0,
+                Key = "DEMO-01",
+                Name = "Dự án mẫu: Ra mắt LifeHub (Minh họa)",
+                Description = "Dữ liệu minh họa tự động cho hướng dẫn (không lưu vào tài khoản của bạn).",
+                Status = ProjectStatuses.Running,
+                StartDate = DateTime.Today.AddDays(-7),
+                DueDate = DateTime.Today.AddDays(14),
+                ProgressPercent = 38,
+                TotalTasks = 4,
+                CompletedTasks = 1,
+                CurrentUserId = uid,
+                CurrentUserName = myName,
+                CurrentRole = "Minh họa",
+                CanManage = false,
+                CanEdit = false,
+                Columns = new List<BoardColumnItem>
+                {
+                    new() { Key = "todo", Title = "Cần làm", Tasks = new List<TaskCardItem> { t4 } },
+                    new() { Key = "in_progress", Title = "Đang làm", Tasks = new List<TaskCardItem> { t3 } },
+                    new() { Key = "review", Title = "Chờ duyệt", Tasks = new List<TaskCardItem> { t2 } },
+                    new() { Key = "done", Title = "Hoàn thành", Tasks = new List<TaskCardItem> { t1 } }
+                },
+                Members = new List<ProjectMemberItem>
+                {
+                    new() { UserId = uid, Name = myName, Email = myEmail, Role = "Manager", IsCurrentUser = true, OpenTaskCount = 1 },
+                    new() { UserId = -101, Name = "Minh Anh", Email = "minhanh.demo@gmail.com", Role = "Member", IsCurrentUser = false, OpenTaskCount = 1 },
+                    new() { UserId = -102, Name = "Hoàng Nam", Email = "hoangnam.demo@gmail.com", Role = "Member", IsCurrentUser = false, OpenTaskCount = 1 }
+                },
+                Milestones = new List<ProjectMilestoneItem>
+                {
+                    new() { Id = 9101, ProjectId = 0, ProjectName = "Dự án mẫu", Title = "Hoàn tất phân tích & thiết kế", DueDate = DateTime.Today.AddDays(-1), IsCompleted = true, CanToggle = false },
+                    new() { Id = 9102, ProjectId = 0, ProjectName = "Dự án mẫu", Title = "Nghiệm thu tính năng & chạy thử", DueDate = DateTime.Today.AddDays(7), IsCompleted = false, CanToggle = false }
+                },
+                Activities = new List<ProjectActivityItem>
+                {
+                    new() { ProjectId = 0, ProjectName = "Dự án mẫu", ActorName = "Minh Anh", Text = "đã chuyển DEMO-2 sang Chờ duyệt", CreatedAt = now.AddHours(-3) },
+                    new() { ProjectId = 0, ProjectName = "Dự án mẫu", ActorName = "Hoàng Nam", Text = "đang thực hiện nhiệm vụ DEMO-3", CreatedAt = now.AddHours(-6) },
+                    new() { ProjectId = 0, ProjectName = "Dự án mẫu", ActorName = myName, Text = "đã hoàn thành cột mốc đầu tiên", CreatedAt = now.AddDays(-1) }
+                }
+            };
+
+            ViewBag.IsTourPreview = true;
+            return View("Details", vm);
+        }
+
         // GET /Project/Details/3
         [HttpGet]
         public async Task<IActionResult> Details(int id)

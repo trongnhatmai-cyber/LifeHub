@@ -28,4 +28,15 @@ public class UserSettings
     public bool NotifyEmail { get; set; } = true;
 
     public bool NotifyPush { get; set; } = true;
+
+    /// <summary>
+    /// Chuỗi CSV lưu tiến độ các phần hướng dẫn (Onboarding Tour) của User (VD: "_prompted,overview,study").
+    /// Có token "_prompted" nghĩa là đã hiện hộp thoại chào lần đầu.
+    /// </summary>
+    public string? TourCompletedParts { get; set; }
+
+    /// <summary>
+    /// Chuỗi CSV lưu tiến độ các phần hướng dẫn (Onboarding Tour) của Admin (VD: "_prompted,admin_overview,admin_users").
+    /// </summary>
+    public string? AdminTourCompletedParts { get; set; }
 }

@@ -65,6 +65,82 @@
                 <div class="ad-prose is-reply" style="margin-bottom:16px">@Model.AdminReply</div>
             }
 
+            <div class="ad-preset-box" aria-label="Mẫu phản hồi nhanh">
+                <div class="ad-preset-cat">
+                    <span class="ad-preset-cat-label">Theo đánh giá (Tốt / Xấu)</span>
+                    <div class="ad-preset-grid">
+                        <button type="button" class="ad-preset-chip is-ok"
+                                data-reply-preset="LifeHub rất vui khi nhận được đánh giá tích cực từ bạn! Cảm ơn bạn đã tin tưởng, sử dụng và đồng hành cùng đội ngũ phát triển.">Đánh giá tốt · Cảm ơn</button>
+                        <button type="button" class="ad-preset-chip is-ok"
+                                data-reply-preset="Cảm ơn bạn rất nhiều vì những nhận xét tích cực và chi tiết! Đây là động lực lớn để LifeHub tiếp tục phát triển thêm nhiều tính năng hữu ích.">Đánh giá tốt · Tri ân</button>
+                        <button type="button" class="ad-preset-chip is-warn"
+                                data-reply-preset="LifeHub thành thật xin lỗi vì trải nghiệm vừa qua chưa đáp ứng được kỳ vọng của bạn. Đội ngũ đã ghi nhận nghiêm túc phản ánh này và đang rà soát để cải thiện ngay.">Đánh giá xấu · Xin lỗi &amp; tiếp thu</button>
+                        <button type="button" class="ad-preset-chip is-warn"
+                                data-reply-preset="Rất xin lỗi bạn vì sự bất tiện trong quá trình sử dụng. Vấn đề bạn phản ánh đã được đội ngũ kỹ thuật kiểm tra và xử lý, bạn vui lòng thử lại và phản hồi nếu vẫn gặp sự cố nhé.">Đánh giá xấu · Xin lỗi &amp; khắc phục</button>
+                    </div>
+                </div>
+
+                <div class="ad-preset-cat">
+                    <span class="ad-preset-cat-label">Theo loại: @FeedbackLabels.TypeLabel(Model.Type)</span>
+                    <div class="ad-preset-grid">
+                        @if (Model.Type == FeedbackType.Suggestion)
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã đề xuất tính năng mới cho LifeHub! Đội ngũ sản phẩm đã ghi nhận ý tưởng này để xem xét đưa vào các bản cập nhật sắp tới.">Ghi nhận đề xuất</button>
+                            <button type="button" class="ad-preset-chip is-ok"
+                                    data-reply-preset="Đề xuất tính năng của bạn rất thiết thực với người dùng LifeHub. Chúng tôi đã bổ sung ý tưởng này vào danh sách cải tiến ưu tiên và sẽ thông báo khi ra mắt.">Đưa vào lộ trình</button>
+                        }
+                        else if (Model.Type == FeedbackType.BugReport)
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã báo lỗi giúp LifeHub hoàn thiện hơn. Đội ngũ kỹ thuật đã tiếp nhận thông tin và đang kiểm tra nguyên nhân để xử lý sớm nhất.">Đang kiểm tra lỗi</button>
+                            <button type="button" class="ad-preset-chip is-ok"
+                                    data-reply-preset="Lỗi bạn phản ánh đã được đội ngũ kỹ thuật khắc phục xong. Bạn vui lòng tải lại trang (Ctrl+F5) và kiểm tra lại nhé!">Đã sửa lỗi</button>
+                            <button type="button" class="ad-preset-chip is-warn"
+                                    data-reply-preset="Cảm ơn bạn đã thông báo sự cố. Để xử lý chính xác hơn, bạn vui lòng cung cấp thêm thông tin về thiết bị, trình duyệt hoặc các bước thao tác dẫn đến lỗi giúp LifeHub nhé.">Cần thêm thông tin</button>
+                        }
+                        else if (Model.Type == FeedbackType.Experience)
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã dành thời gian chia sẻ trải nghiệm thực tế khi sử dụng LifeHub! Đội ngũ luôn lắng nghe để tối ưu giao diện và hiệu năng tốt hơn mỗi ngày.">Cảm ơn chia sẻ</button>
+                            <button type="button" class="ad-preset-chip is-warn"
+                                    data-reply-preset="Cảm ơn bạn đã góp ý thẳng thắn về trải nghiệm sử dụng. Đội ngũ thiết kế đã ghi nhận điểm chưa thuận tiện này để điều chỉnh phù hợp hơn trong bản cập nhật tới.">Ghi nhận cải thiện UX</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã liên hệ với bộ phận hỗ trợ LifeHub. Chúng tôi đã tiếp nhận nội dung của bạn và sẵn sàng hỗ trợ thêm nếu bạn cần giải đáp chi tiết hơn.">Tiếp nhận &amp; hỗ trợ</button>
+                        }
+                    </div>
+                </div>
+
+                <div class="ad-preset-cat">
+                    <span class="ad-preset-cat-label">Các loại khác</span>
+                    <div class="ad-preset-grid">
+                        @if (Model.Type != FeedbackType.Suggestion)
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã đóng góp ý tưởng cho LifeHub! Đội ngũ phát triển đã ghi nhận đề xuất của bạn để xem xét trong các bản cập nhật tới.">Góp ý tính năng</button>
+                        }
+                        @if (Model.Type != FeedbackType.BugReport)
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã báo lỗi cho LifeHub. Đội ngũ kỹ thuật đã tiếp nhận và đang kiểm tra xử lý vấn đề bạn nêu trong thời gian sớm nhất.">Báo lỗi · Đang xử lý</button>
+                        }
+                        @if (Model.Type != FeedbackType.Experience)
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã chia sẻ trải nghiệm sử dụng LifeHub! Mọi nhận xét của bạn đều giúp chúng tôi hoàn thiện sản phẩm tốt hơn.">Chia sẻ trải nghiệm</button>
+                        }
+                        @if (Model.Type != FeedbackType.Other)
+                        {
+                            <button type="button" class="ad-preset-chip"
+                                    data-reply-preset="Cảm ơn bạn đã liên hệ với đội ngũ hỗ trợ LifeHub. Nếu cần hỗ trợ thêm, bạn có thể gửi phản hồi mới bất cứ lúc nào.">Hỗ trợ chung</button>
+                        }
+                    </div>
+                </div>
+            </div>
+
             <form class="ad-form" method="post" asp-action="Reply" asp-route-id="@Model.Id" data-once>
                 <div class="ad-field">
                     <label for="replyText">@(string.IsNullOrWhiteSpace(Model.AdminReply) ? "Viết phản hồi" : "Viết phản hồi mới (thay thế nội dung hiển thị cho người dùng)") <span class="ad-req">*</span></label>
