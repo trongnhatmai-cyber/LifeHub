@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using LifeHub.Models;
@@ -45,30 +46,42 @@ public class HomeController : Controller
     {
         return View();
     }
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Error()
+    {
+        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+    }
+
     // Xử lý trang lỗi HTTP thân thiện (404, 403...) khi truy cập nhầm đường dẫn
+    [AllowAnonymous]
     [HttpGet]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult HttpStatus(int code = 404)
+    public IActionResult HttpStatus(int? code)
     {
-        var safeCode = code is >= 400 and <= 599 ? code : 404;
-        Response.StatusCode = safeCode;
+        var rawCode = code ?? StatusCodes.Status404NotFound;
+        var statusCode = rawCode is >= 400 and <= 599 ? rawCode : StatusCodes.Status404NotFound;
+        Response.StatusCode = statusCode;
+
+        var feature = HttpContext.Features.Get<IStatusCodeReExecuteFeature>();
+        var originalPath = feature?.OriginalPath;
 
         var isAjax = string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
         var accept = Request.Headers.Accept.ToString();
         if (isAjax || (accept.Contains("application/json", StringComparison.OrdinalIgnoreCase) && !accept.Contains("text/html", StringComparison.OrdinalIgnoreCase)))
         {
-            return Json(new { ok = false, statusCode = safeCode });
+            return Json(new
+            {
+                ok = false,
+                success = false,
+                statusCode,
+                message = statusCode == StatusCodes.Status404NotFound
+                    ? "Không tìm thấy đường dẫn yêu cầu."
+                    : "Không thể xử lý yêu cầu này."
+            });
         }
 
-        var feature = HttpContext.Features.Get<IStatusCodeReExecuteFeature>();
-        ViewBag.StatusCode = safeCode;
-        ViewBag.RequestedPath = feature?.OriginalPath;
+        ViewData["StatusCode"] = statusCode;
+        ViewData["RequestedPath"] = originalPath;
         return View("~/Views/Home/NotFound.cshtml");
-    }
-
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
     }
 }

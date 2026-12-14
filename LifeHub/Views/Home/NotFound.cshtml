@@ -1,73 +1,75 @@
 @{
-    Layout = null;
-    var code = ViewBag.StatusCode is int c ? c : 404;
-    var requestedPath = ViewBag.RequestedPath as string;
-    var signedIn = User.Identity?.IsAuthenticated == true;
+    Layout = "_LandingLayout";
+    var statusCode = ViewData["StatusCode"] is int c ? c : 404;
+    var requestedPath = ViewData["RequestedPath"]?.ToString();
+    var isNotFound = statusCode == 404;
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    var isAdmin = isSignedIn && User.IsInRole("Admin");
 
-    var title = code switch
-    {
-        403 => "Bạn chưa có quyền truy cập trang này",
-        404 => "Không tìm thấy trang bạn yêu cầu",
-        _ => "Đã có lỗi xảy ra khi tải trang"
-    };
-
-    var description = code switch
-    {
-        403 => "Tài khoản hiện tại không đủ quyền để mở đường dẫn này.",
-        404 => "Đường dẫn bạn nhập có thể bị sai chính tả, đã bị di chuyển hoặc nội dung không còn tồn tại.",
-        _ => "Yêu cầu chưa thể xử lý lúc này. Vui lòng thử quay lại trang chủ."
-    };
+    ViewData["Title"] = isNotFound
+        ? "404 – Không tìm thấy trang | LifeHub"
+        : $"Lỗi {statusCode} – LifeHub";
+    ViewData["LandingPage"] = "home";
 }
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>@code · @title – LifeHub</title>
-    <link rel="icon" type="image/png" href="~/images/lifehub-icon.png" asp-append-version="true" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="~/css/system-notice.css" asp-append-version="true" />
-</head>
-<body class="maint-body">
-    <main class="maint-wrap" role="main">
-        <span class="maint-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="56" height="56" fill="none">
-                <circle cx="32" cy="32" r="28" stroke="#BFDBFE" stroke-width="1.6" stroke-dasharray="4 4" />
-                <circle cx="29" cy="29" r="10" stroke="#2563EB" stroke-width="2.2" />
-                <path d="M36.5 36.5L44 44" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" />
-            </svg>
-        </span>
 
-        <p class="maint-eyebrow">
-            <i class="maint-pulse" aria-hidden="true"></i>
-            LIFEHUB · MÃ LỖI @code
-        </p>
+<main>
+    <section class="lp-sec" style="min-height:68vh;display:grid;align-items:center;padding:56px 0">
+        <div class="lp-wrap" style="text-align:center;max-width:680px;margin:0 auto">
+            <span class="lp-kicker" style="display:inline-flex;align-items:center;gap:8px">
+                @(isNotFound ? "Lỗi 404 · Không tìm thấy trang" : $"Lỗi HTTP {statusCode}")
+            </span>
 
-        <h1>@title</h1>
+            <div style="font-size:clamp(3.2rem,9vw,5.5rem);font-weight:800;line-height:1;letter-spacing:-0.04em;margin:14px 0 12px;color:var(--lp-primary, #2563EB)">
+                @statusCode
+            </div>
 
-        <p class="maint-msg">@description</p>
+            <h1 style="font-size:clamp(1.5rem,3vw,2.1rem);margin:0 0 14px;font-weight:700">
+                @(isNotFound ? "Ôi! Trang bạn tìm không tồn tại." : "Đã có sự cố khi truy cập trang này.")
+            </h1>
 
-        @if (!string.IsNullOrWhiteSpace(requestedPath))
-        {
-            <p class="maint-time">Đường dẫn: <code>@requestedPath</code></p>
-        }
+            <p class="lp-lead" style="margin:0 auto 20px;max-width:540px">
+                @(isNotFound
+                    ? "Đường dẫn có thể đã bị gõ nhầm, thay đổi hoặc nội dung không còn tồn tại trên hệ thống."
+                    : "Hệ thống không thể hoàn tất yêu cầu cho đường dẫn này. Vui lòng kiểm tra lại hoặc quay về trang chính.")
+            </p>
 
-        <hr class="maint-divider" aria-hidden="true" />
-
-        <nav class="maint-actions" aria-label="Điều hướng">
-            @if (signedIn)
+            @if (!string.IsNullOrWhiteSpace(requestedPath))
             {
-                <a class="maint-btn" asp-controller="Dashboard" asp-action="Index">Về Dashboard</a>
+                <div style="margin:0 auto 28px;display:inline-block;padding:8px 14px;border-radius:10px;border:1px solid var(--lp-line, rgba(148,163,184,.35));background:var(--lp-surface, rgba(148,163,184,.08));font-size:.9rem;word-break:break-all">
+                    Đường dẫn: <code>@requestedPath</code>
+                </div>
             }
-            else
-            {
-                <a class="maint-btn" asp-controller="Home" asp-action="Index">Về trang chủ</a>
-            }
-            <a class="maint-link" href="javascript:history.back()">← Quay lại trang trước</a>
-        </nav>
-    </main>
-</body>
-</html>
+
+            <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;margin-top:8px">
+                @if (isAdmin)
+                {
+                    <a class="lp-btn lp-btn-primary lp-btn-lg" asp-controller="Admin" asp-action="Index">
+                        Về trang Quản trị
+                    </a>
+                    <a class="lp-btn lp-btn-lg" asp-controller="Dashboard" asp-action="Index">
+                        Về Bảng điều khiển
+                    </a>
+                }
+                else if (isSignedIn)
+                {
+                    <a class="lp-btn lp-btn-primary lp-btn-lg" asp-controller="Dashboard" asp-action="Index">
+                        Về Bảng điều khiển
+                    </a>
+                }
+                else
+                {
+                    <a class="lp-btn lp-btn-primary lp-btn-lg" asp-controller="Home" asp-action="Index">
+                        Về trang chủ
+                    </a>
+                    <a class="lp-btn lp-btn-lg" asp-controller="Auth" asp-action="Login">
+                        Đăng nhập
+                    </a>
+                }
+
+                <button type="button" class="lp-btn lp-btn-lg" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '@Url.Action("Index", "Home")'; }">
+                    Quay lại trang trước
+                </button>
+            </div>
+        </div>
+    </section>
+</main>

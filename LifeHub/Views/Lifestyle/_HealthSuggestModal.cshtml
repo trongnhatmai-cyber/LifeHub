@@ -1,0 +1,129 @@
+@model LifeHub.Models.ViewModels.LifestyleManagement.HealthSuggestionContext
+@using System.Globalization
+@{
+    var vi = new CultureInfo("vi-VN");
+    var defaultBudget = Math.Round(Model.SuggestedDailyFoodBudget, 0);
+    var defaultWeight = Model.LatestWeightKg?.ToString("0.#", CultureInfo.InvariantCulture) ?? "";
+}
+
+<div class="life-modal" id="healthSuggestModal" role="dialog" aria-modal="true" aria-labelledby="healthSuggestTitle" hidden>
+    <div class="life-modal-backdrop" data-close></div>
+
+    <div class="life-modal-box life-suggest-modal-box">
+        <header class="life-modal-head">
+            <div>
+                <span class="life-label">AI NUTRITION &amp; LIFESTYLE · THAM KHẢO</span>
+                <h2 id="healthSuggestTitle">Gợi ý Thực đơn &amp; Sinh hoạt theo Ngân sách</h2>
+            </div>
+            <button type="button" class="life-modal-close" data-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <!-- Tóm tắt ngữ cảnh từ Sinh hoạt & Tài chính -->
+        <div class="life-suggest-ctx">
+            <div class="life-suggest-ctx-grid">
+                <div>
+                    <small>Cân nặng gần nhất</small>
+                    <strong>@(Model.LatestWeightKg.HasValue ? $"{Model.LatestWeightKg.Value:0.0} kg" : "Chưa ghi")</strong>
+                </div>
+                <div>
+                    <small>Ngủ TB (7 ngày)</small>
+                    <strong>@(Model.AvgSleepHours7d.HasValue ? $"{Model.AvgSleepHours7d.Value:0.0} giờ" : "Chưa ghi")</strong>
+                </div>
+                <div>
+                    <small>Ngân sách ăn uống gợi ý</small>
+                    <strong>@defaultBudget.ToString("N0", vi) ₫/ngày</strong>
+                </div>
+            </div>
+            <p class="life-suggest-source">@Model.BudgetSourceLabel</p>
+        </div>
+
+        <!-- Form yêu cầu gợi ý -->
+        <form id="healthSuggestForm" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="life-form-grid">
+                <div class="field">
+                    <label for="hsGoalType">Mục tiêu sức khỏe <span class="required">*</span></label>
+                    <select id="hsGoalType" name="GoalType" required>
+                        <option value="lose_weight">Giảm cân lành mạnh</option>
+                        <option value="maintain" selected>Giữ cân &amp; Cân bằng</option>
+                        <option value="gain_muscle">Tăng cân / Tăng cơ</option>
+                        <option value="healthy_living">Ngủ ngon &amp; Phục hồi</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="hsBudget">Ngân sách ăn uống/ngày (VNĐ) <span class="required">*</span></label>
+                    <input id="hsBudget" name="DailyFoodBudgetVnd" type="number" min="10000" max="5000000" step="1000" value="@defaultBudget.ToString("0", CultureInfo.InvariantCulture)" required />
+                </div>
+
+                <div class="field">
+                    <label for="hsHeight">Chiều cao (cm)</label>
+                    <input id="hsHeight" name="HeightCm" type="number" min="100" max="250" step="0.5" placeholder="VD: 168" />
+                </div>
+
+                <div class="field">
+                    <label for="hsCurrentWeight">Cân nặng hiện tại (kg)</label>
+                    <input id="hsCurrentWeight" name="CurrentWeightKg" type="number" min="25" max="300" step="0.1" value="@defaultWeight" placeholder="VD: 62.5" />
+                </div>
+
+                <div class="field">
+                    <label for="hsTargetWeight">Cân nặng mục tiêu (kg)</label>
+                    <input id="hsTargetWeight" name="TargetWeightKg" type="number" min="25" max="300" step="0.1" placeholder="VD: 58.0" />
+                </div>
+
+                <div class="field">
+                    <label for="hsNotes">Dị ứng / Thói quen ăn uống</label>
+                    <input id="hsNotes" name="NotesOrAllergies" type="text" maxlength="500" placeholder="VD: Không ăn hải sản, ăn chay thứ 2..." />
+                </div>
+            </div>
+
+            <p class="form-error" id="hsFormError" role="alert" hidden></p>
+
+            <div class="life-suggest-actions">
+                <button type="submit" class="life-btn primary" id="hsSubmitBtn">
+                    ✦ Nhờ AI gợi ý thực đơn &amp; lịch
+                </button>
+            </div>
+        </form>
+
+        <!-- Vùng hiển thị kết quả AI gợi ý (chỉ gợi ý, user tự chọn để áp dụng) -->
+        <div id="hsResultBox" class="life-suggest-result" hidden>
+            <div class="life-suggest-kpis">
+                <div class="life-suggest-kpi">
+                    <small>Năng lượng tham khảo</small>
+                    <strong id="hsResKcal">—</strong>
+                </div>
+                <div class="life-suggest-kpi">
+                    <small>Chi phí dự kiến/ngày</small>
+                    <strong id="hsResCost">—</strong>
+                </div>
+            </div>
+            <p class="life-note" id="hsResBudgetNote"></p>
+
+            <div class="life-suggest-section">
+                <h4>Thực đơn gợi ý trong ngày</h4>
+                <div id="hsMealsList" class="life-suggest-meals"></div>
+            </div>
+
+            <div class="life-suggest-section">
+                <h4>Hoạt động sinh hoạt / vận động gợi ý (tick mục muốn lưu)</h4>
+                <div id="hsActivitiesList" class="life-suggest-acts"></div>
+            </div>
+
+            <label class="life-suggest-goal-check" id="hsGoalOptWrap" hidden>
+                <input type="checkbox" id="hsCreateWeightGoal" />
+                <span>Tạo thêm <strong>Mục tiêu cân nặng</strong> bên phân hệ Mục tiêu (Goals)</span>
+            </label>
+
+            <p class="life-suggest-disclaimer" id="hsResDisclaimer"></p>
+            <p class="form-error" id="hsApplyError" role="alert" hidden></p>
+
+            <footer class="life-modal-foot">
+                <button type="button" class="life-btn" data-close>Đóng</button>
+                <button type="button" class="life-btn primary" id="hsApplyBtn">
+                    Áp dụng vào Kế hoạch sinh hoạt
+                </button>
+            </footer>
+        </div>
+    </div>
+</div>

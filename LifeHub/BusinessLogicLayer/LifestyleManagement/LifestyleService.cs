@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LifeHub.BusinessLogicLayer.LifestyleManagement;
 
-public sealed class LifestyleService
+public sealed partial class LifestyleService
 {
     private readonly ApplicationDbContext _context;
 
@@ -40,7 +40,8 @@ public sealed class LifestyleService
             Metrics = metrics,
             Recent = logs.Where(l => (l.PhysicalActivityMinutes ?? 0) > 0)
                 .OrderByDescending(l => l.LogDate).Take(5).Select(ActivityItem).ToList(),
-            PlanOptions = planOptions
+            PlanOptions = planOptions,
+            HealthSuggestion = await GetHealthSuggestionContextAsync(userId, today, metrics, sleep, activity)
         };
     }
 
