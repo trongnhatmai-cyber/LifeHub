@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using LifeHub.Models.ViewModels.TaskManagement;
 
 namespace LifeHub.Models.ViewModels.AIManagement
 {
@@ -35,6 +36,10 @@ namespace LifeHub.Models.ViewModels.AIManagement
         // Giữ lại nội dung đang nhập nếu form gửi tin nhắn báo lỗi validation
         public string DraftMessage { get; set; } = string.Empty;
         public bool HasPendingAiReply { get; set; }
+
+        // Danh sách dự án & danh mục cho modal nhập việc từ Zalo
+        public List<TaskProjectOption> Projects { get; set; } = new();
+        public List<TaskCategoryOption> Categories { get; set; } = new();
     }
 
     public class AIConversationItem

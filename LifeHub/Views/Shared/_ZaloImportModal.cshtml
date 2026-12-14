@@ -1,0 +1,184 @@
+@using LifeHub.Models.ViewModels.TaskManagement
+@{
+    var projects = ViewData["ZaloProjects"] as List<TaskProjectOption> ?? new List<TaskProjectOption>();
+    var categories = ViewData["ZaloCategories"] as List<TaskCategoryOption> ?? new List<TaskCategoryOption>();
+}
+
+<div class="zi-modal" id="zaloImportModal" role="dialog" aria-modal="true" aria-labelledby="zaloImportTitle" hidden>
+    <div class="zi-backdrop" data-zi-close></div>
+
+    <div class="zi-box">
+        <header class="zi-head">
+            <div>
+                <span class="zi-eyebrow">AI ZALO / MESSAGE IMPORTER</span>
+                <h2 id="zaloImportTitle">Nhập việc từ Zalo / Tin nhắn</h2>
+                <p>Dán đoạn tin nhắn giao việc để AI bóc tách đầu việc, thời hạn và mức ưu tiên trước khi lưu.</p>
+            </div>
+            <button type="button" class="zi-close" data-zi-close aria-label="Đóng">&times;</button>
+        </header>
+
+        <!-- BƯỚC 1: DÁN TIN NHẮN & PHÂN TÍCH -->
+        <div id="ziStepPaste" class="zi-body">
+            <form id="ziParseForm" novalidate>
+                @Html.AntiForgeryToken()
+
+                <div class="zi-field">
+                    <label for="ziRawText">Nội dung tin nhắn Zalo / Messenger <span class="zi-req">*</span></label>
+                    <textarea id="ziRawText"
+                              name="RawText"
+                              rows="6"
+                              maxlength="4000"
+                              required
+                              placeholder="VD: Chào mọi người, sáng mai 9h họp chốt giao diện trên Meet nhé. Anh An nhớ gửi báo cáo tiến độ trước 17h thứ 6, còn Bình rà soát lại API thanh toán trong tuần này giúp mình. Cảm ơn team!"></textarea>
+                    <small class="zi-hint">AI sẽ tự động bỏ qua câu chào hỏi xã giao và quy đổi "hôm nay", "ngày mai", "thứ 6"... theo ngày giờ hiện tại.</small>
+                </div>
+
+                <div class="zi-row-2">
+                    <div class="zi-field">
+                        <label for="ziDefaultProject">Gắn mặc định vào Dự án (tùy chọn)</label>
+                        <select id="ziDefaultProject" name="DefaultProjectId">
+                            <option value="">Việc cá nhân (không gắn dự án)</option>
+                            @foreach (var p in projects)
+                            {
+                                <option value="@p.Id">@p.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="zi-field">
+                        <label for="ziDefaultCategory">Danh mục mặc định (khi là Việc cá nhân)</label>
+                        <select id="ziDefaultCategory">
+                            <option value="">Không chọn danh mục</option>
+                            @foreach (var c in categories)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <p class="zi-error" id="ziParseError" role="alert" hidden></p>
+
+                <footer class="zi-foot">
+                    <button type="button" class="zi-btn" data-zi-close>Hủy</button>
+                    <button type="submit" class="zi-btn primary" id="ziParseBtn">✦ Phân tích tin nhắn</button>
+                </footer>
+            </form>
+        </div>
+
+        <!-- BƯỚC 2: XEM TRƯỚC & CHỈNH SỬA HÀNG LOẠT -->
+        <div id="ziStepPreview" class="zi-body" hidden>
+            <div class="zi-preview-bar">
+                <span id="ziPreviewSummary">Đã tách được 0 mục</span>
+                <div class="zi-preview-tools">
+                    <button type="button" class="zi-link-btn" id="ziSelectAllBtn">Chọn tất cả</button>
+                    <button type="button" class="zi-link-btn" id="ziUnselectAllBtn">Bỏ chọn hết</button>
+                </div>
+            </div>
+
+            <div id="ziPreviewList" class="zi-preview-list"></div>
+
+            <p class="zi-error" id="ziSaveError" role="alert" hidden></p>
+
+            <footer class="zi-foot">
+                <button type="button" class="zi-btn" id="ziBackBtn">← Sửa tin nhắn</button>
+                <button type="button" class="zi-btn primary" id="ziSaveBtn">Lưu các mục đã chọn</button>
+            </footer>
+        </div>
+    </div>
+</div>
+
+<style>
+    .zi-modal[hidden] { display: none !important; }
+    .zi-modal {
+        position: fixed; inset: 0; z-index: 95;
+        display: grid; place-items: center; padding: 18px;
+    }
+    .zi-backdrop {
+        position: fixed; inset: 0;
+        background: var(--sys-overlay, rgba(15, 23, 42, .52));
+        backdrop-filter: blur(4px);
+    }
+    .zi-box {
+        position: relative; z-index: 1;
+        width: 100%; max-width: 820px; max-height: 90vh;
+        display: flex; flex-direction: column;
+        border-radius: 20px; border: 1px solid var(--sys-border, #e2e8f0);
+        background: var(--sys-bg, #ffffff); color: var(--sys-text, #1e293b);
+        box-shadow: var(--sys-pop-shadow, 0 24px 60px rgba(0,0,0,.22));
+        overflow: hidden;
+    }
+    .zi-head {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+        padding: 20px 24px 16px; border-bottom: 1px solid var(--sys-border, #e2e8f0);
+        background: var(--sys-card, #f8fafc);
+    }
+    .zi-eyebrow {
+        display: inline-block; margin-bottom: 4px; font-size: 11px; font-weight: 800;
+        letter-spacing: 1.2px; color: var(--sys-accent, #2563eb);
+    }
+    .zi-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--sys-text, #1e293b); }
+    .zi-head p { margin: 0; font-size: 13px; color: var(--sys-muted, #64748b); }
+    .zi-close {
+        width: 34px; height: 34px; border-radius: 10px;
+        border: 1px solid var(--sys-border, #e2e8f0); background: var(--sys-bg, #ffffff);
+        color: var(--sys-muted, #64748b); font-size: 20px; line-height: 1; cursor: pointer; flex-shrink: 0;
+    }
+    .zi-body { padding: 20px 24px; overflow-y: auto; }
+    .zi-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .zi-field label { font-size: 13px; font-weight: 700; color: var(--sys-text, #1e293b); }
+    .zi-req { color: #dc2626; }
+    .zi-field textarea, .zi-field select, .zi-item input, .zi-item select {
+        width: 100%; padding: 9px 12px; border-radius: 10px;
+        border: 1px solid var(--sys-border, #e2e8f0);
+        background: var(--sys-card, #f8fafc); color: var(--sys-text, #1e293b);
+        font: inherit; font-size: 13.5px; outline: none;
+    }
+    .zi-field textarea:focus, .zi-field select:focus, .zi-item input:focus, .zi-item select:focus {
+        border-color: var(--sys-accent, #2563eb); background: var(--sys-bg, #ffffff);
+    }
+    .zi-hint { font-size: 12px; color: var(--sys-muted, #64748b); }
+    .zi-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .zi-error {
+        margin: 10px 0 0; padding: 9px 12px; border-radius: 10px;
+        background: var(--sys-danger-bg, #fef2f2); color: var(--sys-danger, #dc2626);
+        font-size: 13px; font-weight: 600;
+    }
+    .zi-foot {
+        display: flex; justify-content: flex-end; gap: 10px;
+        margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sys-border, #e2e8f0);
+    }
+    .zi-btn {
+        min-height: 40px; padding: 0 18px; border-radius: 11px;
+        border: 1px solid var(--sys-border, #e2e8f0);
+        background: var(--sys-card, #f1f5f9); color: var(--sys-text, #1e293b);
+        font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+    .zi-btn.primary {
+        border-color: var(--sys-accent, #2563eb);
+        background: var(--sys-accent, #2563eb); color: var(--sys-on-accent, #ffffff);
+    }
+    .zi-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .zi-preview-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--sys-text, #1e293b);
+    }
+    .zi-preview-tools { display: flex; gap: 12px; }
+    .zi-link-btn {
+        border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px;
+        font-weight: 700; color: var(--sys-accent, #2563eb); cursor: pointer;
+    }
+    .zi-preview-list { display: grid; gap: 10px; }
+    .zi-item {
+        display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start;
+        padding: 12px 14px; border-radius: 14px;
+        border: 1px solid var(--sys-border, #e2e8f0); background: var(--sys-card, #f8fafc);
+    }
+    .zi-item.is-unchecked { opacity: .55; }
+    .zi-item input[type="checkbox"] { width: 17px; height: 17px; margin-top: 8px; accent-color: var(--sys-accent, #2563eb); cursor: pointer; }
+    .zi-item-grid { display: grid; grid-template-columns: 2fr 1fr 1.2fr 1fr; gap: 8px; }
+    .zi-item-sub { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .zi-mini-lbl { display: block; font-size: 11px; font-weight: 700; color: var(--sys-muted, #64748b); margin-bottom: 3px; }
+    @@media (max-width: 720px) {
+        .zi-row-2, .zi-item-grid, .zi-item-sub { grid-template-columns: 1fr; }
+    }
+</style>

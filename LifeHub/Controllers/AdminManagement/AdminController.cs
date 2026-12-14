@@ -17,7 +17,8 @@ namespace LifeHub.Controllers
         public AdminController(ApplicationDbContext context) => _context = context;
 
         // GET: /Admin
-        [HttpGet]
+        [HttpGet("/Admin")]
+        [HttpGet("/Admin/Index")]
         public async Task<IActionResult> Index()
         {
             var now = DateTime.Now;

@@ -297,6 +297,7 @@ namespace LifeHub.Models.ViewModels.LifestyleManagement
         /// <summary>Bản ghi vận động thực tế (khác với hoạt động được lên kế hoạch).</summary>
         public List<LifeActivityItem> Recent { get; set; } = new();
         public List<LifePlanOption> PlanOptions { get; set; } = new();
+        public HealthSuggestionContext HealthSuggestion { get; set; } = new();
     }
 
     public class LifeHealthMetrics

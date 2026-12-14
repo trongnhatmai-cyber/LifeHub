@@ -28,6 +28,7 @@
                 @if (Model.NextKey != null) { <a class="life-btn small" asp-action="Index" asp-route-date="@Model.NextKey" aria-label="Ngày sau">&rsaquo;</a> }
                 @if (!Model.IsToday) { <a class="life-btn small" asp-action="Index">Hôm nay</a> }
             </form>
+            <button type="button" class="life-btn" data-open="healthSuggestModal">✦ Gợi ý Thực đơn &amp; Sinh hoạt</button>
             <button type="button" class="life-btn primary" data-open="activityModal" data-mode="create" data-title="Ghi nhận hoạt động" data-activitydate="@Model.DateKey">+ Ghi nhận hoạt động</button>
         </div>
     </header>
@@ -234,8 +235,10 @@
 
     <partial name="_ActivityModal" model="Model.PlanOptions" />
     <partial name="_MetricsModal" />
+    <partial name="_HealthSuggestModal" model="Model.HealthSuggestion" />
 </div>
 
 @section Scripts {
     <script src="~/js/lifestyle.js" asp-append-version="true"></script>
+    <script src="~/js/lifestyle-suggest.js" asp-append-version="true"></script>
 }

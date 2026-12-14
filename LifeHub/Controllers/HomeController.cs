@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using LifeHub.Models;
 using LifeHub.BusinessLogicLayer.SystemManagement;
@@ -48,5 +50,34 @@ public class HomeController : Controller
     public IActionResult Error()
     {
         return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+    }
+
+    [AllowAnonymous]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult HttpStatus(int? code)
+    {
+        var statusCode = code ?? StatusCodes.Status404NotFound;
+        Response.StatusCode = statusCode;
+
+        var feature = HttpContext.Features.Get<IStatusCodeReExecuteFeature>();
+        var originalPath = feature?.OriginalPath;
+
+        var isAjax = string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase)
+            || Request.Headers.Accept.Any(a => a != null && a.Contains("application/json", StringComparison.OrdinalIgnoreCase));
+        if (isAjax)
+        {
+            return Json(new
+            {
+                success = false,
+                statusCode,
+                message = statusCode == StatusCodes.Status404NotFound
+                    ? "Không tìm thấy đường dẫn yêu cầu."
+                    : "Không thể xử lý yêu cầu này."
+            });
+        }
+
+        ViewData["StatusCode"] = statusCode;
+        ViewData["RequestedPath"] = originalPath;
+        return View("~/Views/Home/NotFound.cshtml");
     }
 }

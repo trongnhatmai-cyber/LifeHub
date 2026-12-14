@@ -26,6 +26,9 @@
         </div>
 
         <div class="heading-actions">
+            <button type="button" class="ai-btn" data-open-zalo-import>
+                ✦ Nhập việc từ Zalo
+            </button>
             <a asp-controller="Report" asp-action="Index" class="ai-btn">
                 Xem thống kê
             </a>
@@ -323,8 +326,17 @@
     </div>
 
     <partial name="_AIModals" />
+    @await Html.PartialAsync(
+        "_ZaloImportModal",
+        null,
+        new ViewDataDictionary(ViewData)
+        {
+            ["ZaloProjects"] = Model.Projects,
+            ["ZaloCategories"] = Model.Categories
+        })
 </div>
 
 @section Scripts {
     <script src="~/js/ai.js" asp-append-version="true"></script>
+    <script src="~/js/zalo-import.js" asp-append-version="true"></script>
 }

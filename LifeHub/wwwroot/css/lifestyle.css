@@ -614,3 +614,216 @@ html[data-theme="dark"] .life-page .compare-delta.down { color: #fbbf24; }
 @media (prefers-reduced-motion: reduce) {
     .life-page * { transition: none !important; }
 }
+
+
+/* =====================================================================
+   20. GỢI Ý THỰC ĐƠN & SINH HOẠT THEO NGÂN SÁCH (#healthSuggestModal)
+   ===================================================================== */
+.life-page .life-suggest-modal-box {
+    max-width: 700px;
+}
+
+.life-page .life-suggest-ctx {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--life-card);
+    border: 1px solid var(--life-border);
+    margin-bottom: 16px;
+}
+
+.life-page .life-suggest-ctx-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.life-page .life-suggest-ctx-grid small {
+    display: block;
+    font-size: var(--fs-xs);
+    color: var(--life-muted);
+    margin-bottom: 2px;
+}
+
+.life-page .life-suggest-ctx-grid strong {
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    color: var(--life-text);
+}
+
+.life-page .life-suggest-source {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--life-muted);
+    line-height: 1.5;
+}
+
+.life-page .life-suggest-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
+.life-page .life-suggest-result {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--life-border);
+}
+
+.life-page .life-suggest-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.life-page .life-suggest-kpi {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--life-card);
+    border: 1px solid var(--life-border);
+}
+
+.life-page .life-suggest-kpi small {
+    display: block;
+    font-size: var(--fs-xs);
+    color: var(--life-muted);
+}
+
+.life-page .life-suggest-kpi strong {
+    font-size: var(--fs-xl);
+    font-weight: 800;
+    color: var(--life-accent-dark);
+}
+
+html[data-theme="dark"] .life-page .life-suggest-kpi strong {
+    color: var(--life-accent);
+}
+
+.life-page .life-suggest-section {
+    margin-top: 16px;
+}
+
+.life-page .life-suggest-section h4 {
+    margin: 0 0 10px;
+    font-size: var(--fs-card-title);
+    font-weight: 800;
+    color: var(--life-text);
+}
+
+.life-page .life-suggest-meals,
+.life-page .life-suggest-acts {
+    display: grid;
+    gap: 8px;
+}
+
+.life-page .life-meal-row,
+.life-page .life-act-pick {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 13px;
+    border-radius: 12px;
+    background: var(--life-card);
+    border: 1px solid var(--life-border);
+}
+
+.life-page .life-act-pick {
+    justify-content: flex-start;
+    cursor: pointer;
+}
+
+.life-page .life-act-pick input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--life-accent);
+    flex-shrink: 0;
+}
+
+.life-page .life-meal-main,
+.life-page .life-act-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.life-page .life-meal-main strong,
+.life-page .life-act-main strong {
+    display: block;
+    font-size: var(--fs-base);
+    color: var(--life-text);
+}
+
+.life-page .life-meal-main small,
+.life-page .life-act-main small {
+    display: block;
+    font-size: var(--fs-xs);
+    color: var(--life-muted);
+    margin-top: 2px;
+}
+
+.life-page .life-meal-meta {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.life-page .life-meal-meta b {
+    display: block;
+    font-size: var(--fs-base);
+    color: var(--life-accent-dark);
+}
+
+html[data-theme="dark"] .life-page .life-meal-meta b {
+    color: var(--life-accent);
+}
+
+.life-page .life-meal-meta span {
+    font-size: var(--fs-xs);
+    color: var(--life-muted);
+}
+
+.life-page .life-suggest-goal-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: var(--life-card);
+    border: 1px dashed var(--life-border);
+    font-size: var(--fs-sm);
+    color: var(--life-text);
+    cursor: pointer;
+}
+
+.life-page .life-suggest-goal-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--life-accent);
+}
+
+.life-page .life-suggest-disclaimer {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--life-card-strong);
+    font-size: var(--fs-xs);
+    color: var(--life-muted);
+    line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+    .life-page .life-suggest-ctx-grid,
+    .life-page .life-suggest-kpis {
+        grid-template-columns: 1fr;
+    }
+
+    .life-page .life-meal-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .life-page .life-meal-meta {
+        text-align: left;
+    }
+}

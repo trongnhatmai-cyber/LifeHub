@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Text.Json;
+using LifeHub.BusinessLogicLayer.AI;
 using LifeHub.BusinessLogicLayer.SystemManagement;
 using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
+using LifeHub.Models.TimeManagement;
 using LifeHub.Models.ViewModels.TaskManagement;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -13,11 +17,16 @@ namespace LifeHub.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly AchievementService _achievements;
+        private readonly IAiChatService _aiChatService;
 
-        public TaskController(ApplicationDbContext context, AchievementService achievements)
+        public TaskController(
+            ApplicationDbContext context,
+            AchievementService achievements,
+            IAiChatService aiChatService)
         {
             _context = context;
             _achievements = achievements;
+            _aiChatService = aiChatService;
         }
         // GET /Task
         public async Task<IActionResult> Index()
@@ -462,5 +471,277 @@ namespace LifeHub.Controllers
         }
         private static bool AllowedStatus(string? status)=>status is "todo" or "in_progress" or "review" or "done";
         private static bool AllowedPriority(string? priority)=>priority is "urgent" or "high" or "medium" or "low";
+
+        // =====================================================================
+        // TÍNH NĂNG: COPY TIN NHẮN ZALO -> AI TÁCH & THÊM CÔNG VIỆC HÀNG LOẠT
+        // =====================================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ParseZaloText([FromBody] ZaloParseInput? input)
+        {
+            if (input == null)
+            {
+                return BadRequest(new { success = false, message = "Dữ liệu phân tích không hợp lệ." });
+            }
+
+            input.RawText = input.RawText?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(input.RawText))
+            {
+                return BadRequest(new { success = false, message = "Vui lòng dán nội dung tin nhắn cần phân tích." });
+            }
+
+            if (input.RawText.Length > 4000)
+            {
+                return BadRequest(new { success = false, message = "Nội dung tin nhắn không được vượt quá 4000 ký tự." });
+            }
+
+            var userId = User.GetUserId();
+            if (input.DefaultProjectId.HasValue && !await CanEditProjectAsync(input.DefaultProjectId.Value, userId))
+            {
+                return StatusCode(403, new { success = false, message = "Bạn không có quyền thêm việc vào dự án đã chọn." });
+            }
+
+            var now = DateTime.Now;
+            var vi = new CultureInfo("vi-VN");
+            var dayOfWeekVi = now.ToString("dddd", vi);
+
+            var prompt = $@"Bạn là trợ lý phân tích tin nhắn giao việc (Zalo, Messenger, email) bằng tiếng Việt.
+Thời điểm hiện tại: {dayOfWeekVi}, ngày {now:yyyy-MM-dd}, giờ {now:HH:mm}.
+
+Hãy đọc đoạn tin nhắn dưới đây, LỌC BỎ hoàn toàn các câu chào hỏi, xã giao, cảm ơn, icon vô nghĩa (VD: ""chào mọi người"", ""ok nha"", ""nhờ bạn nhé"", ""cảm ơn sếp"") và bóc tách thành danh sách công việc (task) hoặc sự kiện/cuộc họp có giờ cụ thể (event).
+
+TIN NHẮN GỐC:
+---
+{input.RawText}
+---
+
+QUY TẮC BÓC TÁCH:
+1. kind: ""event"" nếu là lịch họp, buổi hẹn, lịch trình có mốc giờ cụ thể để tham gia; ngược lại dùng ""task"".
+2. title: ngắn gọn, rõ hành động, tối đa 180 ký tự.
+3. description: trích ngữ cảnh ngắn (người giao, địa điểm, link, lưu ý nếu có; null nếu không có).
+4. deadline: quy đổi các cụm từ tương đối (""hôm nay"", ""mai"", ""ngày mốt"", ""thứ 6 tuần này"", ""cuối tuần"", ""trước 17h"") dựa chính xác theo thời điểm hiện tại {now:yyyy-MM-dd HH:mm}, định dạng ""yyyy-MM-ddTHH:mm"" (nếu chỉ có ngày không có giờ, mặc định 17:00 cho task và 09:00 cho event; nếu không nhắc thời gian thì để null).
+5. priority: chỉ dùng một trong 4 giá trị ""urgent"", ""high"", ""medium"", ""low"".
+6. estimatedMinutes: số phút ước tính hợp lý (số nguyên > 0, hoặc null nếu không rõ).
+
+CHỈ TRẢ VỀ MỘT MẢNG JSON HỢP LỆ (không markdown, không văn bản ngoài JSON):
+[
+  {{
+    ""kind"": ""task"",
+    ""title"": ""string"",
+    ""description"": ""string hoặc null"",
+    ""deadline"": ""yyyy-MM-ddTHH:mm hoặc null"",
+    ""priority"": ""medium"",
+    ""estimatedMinutes"": 30
+  }}
+]";
+
+            try
+            {
+                var rawReply = await _aiChatService.GenerateReplyAsync(prompt);
+                var jsonArrayText = ExtractJsonArray(rawReply);
+                var parsed = JsonSerializer.Deserialize<List<ZaloParsedItem>>(jsonArrayText, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                }) ?? new List<ZaloParsedItem>();
+
+                var sanitized = parsed
+                    .Where(x => !string.IsNullOrWhiteSpace(x.Title))
+                    .Take(30)
+                    .Select(x =>
+                    {
+                        var kind = string.Equals(x.Kind?.Trim(), "event", StringComparison.OrdinalIgnoreCase) ? "event" : "task";
+                        var priority = x.Priority?.Trim().ToLowerInvariant() ?? "medium";
+                        if (!AllowedPriority(priority)) priority = "medium";
+
+                        string? normalizedDeadline = null;
+                        if (!string.IsNullOrWhiteSpace(x.Deadline) &&
+                            DateTime.TryParse(x.Deadline.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var dt))
+                        {
+                            normalizedDeadline = dt.ToString("yyyy-MM-ddTHH:mm");
+                        }
+
+                        var title = x.Title.Trim();
+                        if (title.Length > 200) title = title[..200];
+
+                        var desc = string.IsNullOrWhiteSpace(x.Description) ? null : x.Description.Trim();
+                        if (desc is { Length: > 2000 }) desc = desc[..2000];
+
+                        int? est = x.EstimatedMinutes is > 0 and <= 1440 ? x.EstimatedMinutes : null;
+
+                        return new ZaloParsedItem
+                        {
+                            Kind = kind,
+                            Title = title,
+                            Description = desc,
+                            Deadline = normalizedDeadline,
+                            Priority = priority,
+                            EstimatedMinutes = est
+                        };
+                    })
+                    .ToList();
+
+                if (sanitized.Count == 0)
+                {
+                    return Ok(new
+                    {
+                        success = false,
+                        message = "Không tìm thấy đầu việc hay lịch hẹn rõ ràng nào trong đoạn tin nhắn này."
+                    });
+                }
+
+                return Ok(new { success = true, items = sanitized });
+            }
+            catch (AiConfigurationException ex)
+            {
+                return StatusCode(503, new { success = false, message = ex.Message });
+            }
+            catch (AiServiceException ex)
+            {
+                return StatusCode(502, new { success = false, message = $"Không thể kết nối dịch vụ AI: {ex.Message}" });
+            }
+            catch (TaskCanceledException)
+            {
+                return StatusCode(504, new { success = false, message = "Yêu cầu phân tích AI quá thời gian chờ. Vui lòng thử lại." });
+            }
+            catch (JsonException)
+            {
+                return StatusCode(502, new { success = false, message = "AI trả về định dạng chưa hợp lệ. Vui lòng bấm phân tích lại." });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> BulkCreateFromPreview([FromBody] BulkCreateZaloInput? input)
+        {
+            if (input == null || input.Items == null)
+            {
+                return BadRequest(new { success = false, message = "Dữ liệu danh sách công việc không hợp lệ." });
+            }
+
+            var selected = input.Items.Where(i => i.Selected).ToList();
+            if (selected.Count == 0)
+            {
+                return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một mục để lưu." });
+            }
+
+            var userId = User.GetUserId();
+            var projectIdsToCheck = selected.Where(i => i.ProjectId.HasValue).Select(i => i.ProjectId!.Value).Distinct().ToList();
+            foreach (var pid in projectIdsToCheck)
+            {
+                if (!await CanEditProjectAsync(pid, userId))
+                {
+                    return StatusCode(403, new { success = false, message = "Bạn không có quyền thêm công việc vào một trong các dự án đã chọn." });
+                }
+            }
+
+            var catIdsToCheck = selected.Where(i => i.CategoryId.HasValue).Select(i => i.CategoryId!.Value).Distinct().ToList();
+            if (catIdsToCheck.Count > 0)
+            {
+                var ownedCatIds = await _context.TaskCategories.AsNoTracking()
+                    .Where(c => c.UserId == userId && catIdsToCheck.Contains(c.Id))
+                    .Select(c => c.Id)
+                    .ToListAsync();
+                if (ownedCatIds.Count != catIdsToCheck.Count)
+                {
+                    return BadRequest(new { success = false, message = "Danh mục công việc được chọn không hợp lệ." });
+                }
+            }
+
+            var now = DateTime.Now;
+            var createdTasks = 0;
+            var createdEvents = 0;
+
+            for (var idx = 0; idx < selected.Count; idx++)
+            {
+                var item = selected[idx];
+                var title = item.Title?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(title) || title.Length > 200)
+                {
+                    return BadRequest(new { success = false, message = $"Mục thứ {idx + 1}: Tiêu đề phải từ 1 đến 200 ký tự." });
+                }
+
+                var desc = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description.Trim();
+                if (desc is { Length: > 2000 }) desc = desc[..2000];
+
+                var kind = string.Equals(item.Kind?.Trim(), "event", StringComparison.OrdinalIgnoreCase) ? "event" : "task";
+
+                if (kind == "event")
+                {
+                    var startTime = item.Deadline ?? DateTime.Today.AddHours(9);
+                    _context.Events.Add(new Event
+                    {
+                        UserId = userId,
+                        Title = title,
+                        Description = desc,
+                        EventType = "Công việc",
+                        StartTime = startTime,
+                        EndTime = DateOnly.FromDateTime(startTime),
+                        IsAllDay = false,
+                        Color = "#ea580c",
+                        SourceType = "zalo_ai",
+                        CreatedAt = now
+                    });
+                    createdEvents++;
+                }
+                else
+                {
+                    var priority = item.Priority?.Trim().ToLowerInvariant() ?? "medium";
+                    if (!AllowedPriority(priority)) priority = "medium";
+
+                    int? est = item.EstimatedMinutes is > 0 and <= 1440 ? item.EstimatedMinutes : null;
+
+                    _context.Tasks.Add(new LifeHub.Models.TaskManagement.Task
+                    {
+                        UserId = userId,
+                        AssignedTo = item.ProjectId.HasValue ? userId : null,
+                        ProjectId = item.ProjectId,
+                        CategoryId = item.ProjectId.HasValue ? null : item.CategoryId,
+                        Title = title,
+                        Description = desc,
+                        Priority = priority,
+                        Status = "todo",
+                        Deadline = item.Deadline,
+                        EstimatedMinutes = est,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    });
+                    createdTasks++;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            var parts = new List<string>();
+            if (createdTasks > 0) parts.Add($"{createdTasks} công việc");
+            if (createdEvents > 0) parts.Add($"{createdEvents} sự kiện");
+            var msg = $"Đã thêm thành công {string.Join(" và ", parts)}.";
+            TempData["SuccessMessage"] = msg;
+
+            return Ok(new
+            {
+                success = true,
+                createdTasks,
+                createdEvents,
+                message = msg
+            });
+        }
+
+        private static string ExtractJsonArray(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "[]";
+            var trimmed = raw.Trim();
+            if (trimmed.StartsWith("```"))
+            {
+                var firstNewLine = trimmed.IndexOf('\n');
+                if (firstNewLine >= 0) trimmed = trimmed[(firstNewLine + 1)..];
+                var lastFence = trimmed.LastIndexOf("```", StringComparison.Ordinal);
+                if (lastFence >= 0) trimmed = trimmed[..lastFence];
+                trimmed = trimmed.Trim();
+            }
+            var start = trimmed.IndexOf('[');
+            var end = trimmed.LastIndexOf(']');
+            return start >= 0 && end > start ? trimmed[start..(end + 1)] : trimmed;
+        }
     }
 }

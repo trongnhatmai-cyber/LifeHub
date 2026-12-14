@@ -33,12 +33,20 @@
             <p>Quản lý, phân loại và theo dõi tiến độ từng công việc.</p>
         </div>
 
-        <button type="button"
-                class="task-btn primary"
-                data-open-task-modal
-                data-modal-mode="create">
-            + Thêm công việc
-        </button>
+        <div class="heading-actions">
+            <button type="button"
+                    class="task-btn"
+                    data-open-zalo-import>
+                ✦ Nhập việc từ Zalo / Tin nhắn
+            </button>
+
+            <button type="button"
+                    class="task-btn primary"
+                    data-open-task-modal
+                    data-modal-mode="create">
+                + Thêm công việc
+            </button>
+        </div>
     </header>
 
     <!-- SCOPE FILTER -->
@@ -267,8 +275,18 @@
             ["Tasks"] = Model.Tasks
         })
 
+    @await Html.PartialAsync(
+        "_ZaloImportModal",
+        null,
+        new ViewDataDictionary(ViewData)
+        {
+            ["ZaloProjects"] = Model.Projects,
+            ["ZaloCategories"] = Model.Categories
+        })
+
 </div>
 
 @section Scripts {
     <script src="~/js/task.js" asp-append-version="true"></script>
+    <script src="~/js/zalo-import.js" asp-append-version="true"></script>
 }

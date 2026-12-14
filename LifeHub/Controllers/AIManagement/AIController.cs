@@ -10,6 +10,7 @@ using LifeHub.DataAccessLayer;
 using LifeHub.Extensions;
 using LifeHub.Models.AIManagement;
 using LifeHub.Models.ViewModels.AIManagement;
+using LifeHub.Models.ViewModels.TaskManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -433,6 +434,27 @@ namespace LifeHub.Controllers
             var monthlyIncome = monthTx.Where(t => t.TransactionType == "Income").Sum(t => t.Amount);
             var monthlyExpense = monthTx.Where(t => t.TransactionType == "Expense").Sum(t => t.Amount);
 
+            var editableProjectIds = await (from m in _context.ProjectMembers.AsNoTracking()
+                                            join r in _context.ProjectRoles.AsNoTracking() on m.ProjectRoleId equals r.Id
+                                            where m.UserId == userId && (r.Name.ToLower() == "manager" || r.Name.ToLower() == "member")
+                                            select m.ProjectId).ToListAsync();
+            editableProjectIds.AddRange(await _context.Projects.AsNoTracking().Where(p => p.CreatedBy == userId).Select(p => p.Id).ToListAsync());
+            editableProjectIds = editableProjectIds.Distinct().ToList();
+
+            var zaloProjects = editableProjectIds.Count == 0
+                ? new List<TaskProjectOption>()
+                : await _context.Projects.AsNoTracking()
+                    .Where(p => editableProjectIds.Contains(p.Id))
+                    .OrderBy(p => p.Name)
+                    .Select(p => new TaskProjectOption { Id = p.Id, Name = p.Name })
+                    .ToListAsync();
+
+            var zaloCategories = await _context.TaskCategories.AsNoTracking()
+                .Where(c => c.UserId == userId)
+                .OrderBy(c => c.Name)
+                .Select(c => new TaskCategoryOption { Id = c.Id, Name = c.Name, Color = c.Color })
+                .ToListAsync();
+
             return new AIOverviewViewModel
             {
                 TotalConversations = allConvs.Count,
@@ -456,7 +478,9 @@ namespace LifeHub.Controllers
                     MonthlyIncome = monthlyIncome,
                     MonthlyExpense = monthlyExpense
                 },
-                SuggestedPrompts = GetSuggestedPrompts()
+                SuggestedPrompts = GetSuggestedPrompts(),
+                Projects = zaloProjects,
+                Categories = zaloCategories
             };
         }
 
