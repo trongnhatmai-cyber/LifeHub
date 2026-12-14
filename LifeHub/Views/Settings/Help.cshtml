@@ -1,9 +1,27 @@
 ﻿@model LifeHub.Models.ViewModels.SystemManagement.HelpPageViewModel
 @using LifeHub.Controllers
+@using LifeHub.Extensions
 @using LifeHub.Models.SystemManagement
+@using Microsoft.EntityFrameworkCore
+@inject LifeHub.DataAccessLayer.ApplicationDbContext TourDb
 @{
     Layout = "_SettingsLayout";
-    ViewData["SettingsActive"] = "";
+    ViewData["SettingsActive"] = "help";
+
+    string? tourCsv = null;
+    try
+    {
+        var uid = User.GetUserId();
+        tourCsv = await TourDb.UserSettings.AsNoTracking()
+            .Where(s => s.UserId == uid)
+            .Select(s => s.TourCompletedParts)
+            .FirstOrDefaultAsync();
+    }
+    catch (Exception) { }
+
+    var doneSet = OnboardingController.GetCompletedPartIds(tourCsv);
+    var parts = OnboardingController.UserParts;
+    var doneCount = parts.Count(p => doneSet.Contains(p.Id));
 }
 
 <header class="settings-head">
@@ -19,6 +37,42 @@
         <div><dt>Mở tìm kiếm toàn hệ thống</dt><dd><kbd class="settings-kbd">Ctrl</kbd> + <kbd class="settings-kbd">K</kbd></dd></div>
         <div><dt>Đóng hộp thoại / menu đang mở</dt><dd><kbd class="settings-kbd">Esc</kbd></dd></div>
     </dl>
+</section>
+
+<section class="settings-card" id="tourGuide">
+    <div class="section-heading">
+        <div>
+            <h3>Hướng dẫn tương tác LifeHub (13 phần)</h3>
+            <p>Xem lại hướng dẫn Tổng quan và 12 phần chi tiết từng phân hệ — hệ thống sẽ tự mở đúng trang và chỉ dẫn trực tiếp trên giao diện. Đã xem <strong id="helpTourDoneCount">@doneCount</strong>/@parts.Length phần.</p>
+        </div>
+        <div class="settings-actions" style="margin-top:0">
+            <button type="button" class="settings-btn primary" data-tour-start="overview">Chạy lại Phần 1 (Tổng quan)</button>
+            <button type="button" class="settings-btn" data-tour-reset>Đặt lại đã xem</button>
+        </div>
+    </div>
+
+    <div class="help-tour-grid">
+        @foreach (var p in parts)
+        {
+            var isDone = doneSet.Contains(p.Id);
+            <article class="help-tour-card" data-help-tour-part="@p.Id">
+                <div class="help-tour-card-head">
+                    <span class="help-tour-ico" style="color:var(--pastel-@(p.Accent)-accent)" aria-hidden="true">
+                        <svg class="lh-ico"><use href="#@p.Icon"></use></svg>
+                    </span>
+                    <div class="lh-tour-card-title">
+                        <strong>@(p.Order.ToString("00")). @p.Title</strong>
+                        <small>@p.Summary</small>
+                    </div>
+                </div>
+                <div class="help-tour-card-foot">
+                    <span class="lh-tour-done-pill @(isDone ? "is-done" : "")" data-help-tour-status>@(isDone ? "Đã xem" : "Chưa xem")</span>
+                    <span class="lh-tour-card-steps">@p.StepCount bước</span>
+                    <button type="button" class="lh-tbtn is-sm is-primary" data-tour-start="@p.Id">Xem hướng dẫn &#9654;</button>
+                </div>
+            </article>
+        }
+    </div>
 </section>
 
 <section class="settings-card">

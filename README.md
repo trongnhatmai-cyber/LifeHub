@@ -75,7 +75,7 @@ LifeHub/
 │   ├── Controllers/                 # MVC Controllers cho 13 phân hệ người dùng, AI & cụm Admin
 │   ├── DataAccessLayer/
 │   │   ├── ApplicationDbContext.cs  # 53 DbSet ánh xạ SQL Server
-│   │   └── MockData/                # DefaultAccountSeeder, AdminMockDataSeeder, UserDemoDataSeeder
+│   │   └── MockData/                # DefaultAccountSeeder, UserDemoDataSeeder
 │   ├── Extensions/                  # ClaimsPrincipalExtensions...
 │   ├── Filters/                     # RequireAdminPermissionAttribute.cs (phân quyền Admin chi tiết)
 │   ├── Migrations/                  # EF Core Migrations (từ InitialCreate đến SuperAdminAndPermissions)
@@ -235,17 +235,16 @@ Sau khi chạy thành công, truy cập:
 - **HTTPS (khuyên dùng):** `https://localhost:7143`
 - **HTTP:** `http://localhost:5222`
 
-### Tài khoản Admin mặc định (Development)
-Khi chạy `Development`, `DefaultAccountSeeder` tự động tạo tài khoản SuperAdmin nếu chưa tồn tại:
-- **Email:** `admin@gmail.com`
-- **Mật khẩu:** `Admin@12345`
+### Tài khoản mặc định & dữ liệu mẫu (Development)
+Khi chạy ở môi trường `Development`, `DefaultAccountSeeder` (gọi tự động trong `Program.cs`) tự tạo nếu chưa có:
+- **Super Admin:** `admin@gmail.com` / `Admin@12345`
+- **Admin cấp dưới:** `nam.tran.admin@gmail.com`, `ha.le.support@gmail.com` / `Admin@12345`
+- **User mẫu có đầy đủ dữ liệu thật:** `minhanh.nguyen2026@gmail.com`, `quocbao.tran99@gmail.com` / `User@12345`
+- **User mẫu theo trạng thái:** `thaovy.le04@gmail.com` (chưa xác minh email), `hoangnam.pham98@gmail.com` (đang bị khóa) / `User@12345`
+- Kèm dữ liệu mẫu cho Admin: Góp ý & Báo lỗi, Thông báo và Nhật ký hoạt động.
 
-### Tùy chọn nạp dữ liệu mẫu (Mock Data — chỉ dùng khi test)
+### Tùy chọn nạp dữ liệu mẫu cho 1 tài khoản cụ thể
 ```powershell
-# Nạp dữ liệu mẫu cho khu vực Admin (seed | reset | remove)
-dotnet run --launch-profile https -- --MockData:Mode=seed
-
-# Nạp dữ liệu mẫu cho 1 tài khoản người dùng cụ thể
 dotnet run --launch-profile https -- --SeedUserDemo="user@gmail.com"
 ```
 

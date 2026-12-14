@@ -592,15 +592,43 @@ a.ad-nav:hover .ad-ic {
 }
 
 .ad-stat {
+  position: relative;
   padding: 18px 20px 20px;
   border: 1px solid var(--ad-line);
   border-radius: var(--ad-radius-lg);
   background: var(--ad-surface);
-  transition: border-color .2s, box-shadow .2s;
+  transition: border-color .2s, box-shadow .2s, transform .15s;
 }
 
 .ad-stat:hover {
   border-color: #CBD5E1;
+}
+
+.ad-stat.is-link {
+  cursor: pointer;
+}
+
+.ad-stat.is-link:hover {
+  border-color: var(--ad-p);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, .08);
+  transform: translateY(-1px);
+}
+
+.ad-stat-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 1;
+}
+
+.ad-stat-cover:focus-visible {
+  outline: 2px solid var(--ad-p);
+  outline-offset: 2px;
+}
+
+.ad-stat.is-link .ad-seg {
+  position: relative;
+  z-index: 2;
 }
 
 .ad-stat.is-attn {
@@ -2480,8 +2508,12 @@ tr[data-href]{cursor:pointer}
 tr[data-href]:hover td{background:var(--ad-soft,rgba(0,0,0,.025))}
 .ad-role-actions{display:grid;gap:10px}
 .ad-reason-box{display:grid;gap:10px}
+.ad-reason-box[hidden],.ad-dlg-err[hidden]{display:none}
 .ad-reason-label{margin:0;font-size:13.5px;font-weight:700;color:var(--ad-h)}
 .ad-preset-grid{display:flex;flex-wrap:wrap;gap:6px}
+.ad-preset-box{display:grid;gap:10px;margin-bottom:14px;padding:12px 14px;border:1px solid var(--ad-line);border-radius:var(--ad-radius,12px);background:var(--ad-bg,#f8fafc)}
+.ad-preset-cat{display:grid;gap:6px}
+.ad-preset-cat-label{font-size:12px;font-weight:700;color:var(--ad-muted);text-transform:uppercase;letter-spacing:.03em}
 .ad-preset-chip{padding:6px 11px;border:1px solid var(--ad-line);border-radius:999px;background:#fff;color:var(--ad-body);font:inherit;font-size:12.5px;font-weight:650;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
 .ad-preset-chip:hover{border-color:var(--ad-p);color:var(--ad-p)}
 .ad-preset-chip.is-warn:hover{border-color:#d97706;color:#b45309}

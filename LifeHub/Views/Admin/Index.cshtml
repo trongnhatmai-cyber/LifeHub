@@ -42,25 +42,32 @@
 
 <!-- ===== THẺ THỐNG KÊ ===== -->
 <section class="ad-stats" aria-label="Thống kê nhanh">
-    <article class="ad-stat">
+    <article class="ad-stat is-link">
+        <a class="ad-stat-cover" asp-controller="AdminUsers" asp-action="Index" aria-label="Xem danh sách tổng tài khoản"></a>
         <div class="ad-stat-top"><span class="ad-chip-ic is-blue"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6" /></svg></span><h2>Tổng tài khoản</h2></div>
         <p class="ad-num">@N(Model.TotalAccounts)</p>
         <p class="ad-sub">Tất cả tài khoản đã đăng ký, gồm cả quản trị viên</p>
     </article>
 
-    <article class="ad-stat">
+    <article class="ad-stat is-link">
+        <a class="ad-stat-cover" asp-controller="AdminUsers" asp-action="Index" asp-route-status="active" aria-label="Xem tài khoản đang hoạt động"></a>
         <div class="ad-stat-top"><span class="ad-chip-ic is-green"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" /></svg></span><h2>Đang hoạt động</h2></div>
         <p class="ad-num">@N(Model.ActiveAccounts)</p>
         <p class="ad-sub">@Pct(Model.ActiveAccounts) tổng số · đã xác minh, không bị khóa</p>
     </article>
 
-    <article class="ad-stat @(Model.LockedAccounts > 0 ? "is-attn" : "")">
+    <article class="ad-stat is-link @(Model.LockedAccounts > 0 ? "is-attn" : "")">
+        <a class="ad-stat-cover" asp-controller="AdminUsers" asp-action="Index" asp-route-status="locked" aria-label="Xem tài khoản bị khóa"></a>
         <div class="ad-stat-top"><span class="ad-chip-ic is-red"><svg class="ad-ic" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span><h2>Bị khóa</h2></div>
         <p class="ad-num">@N(Model.LockedAccounts)</p>
         <p class="ad-sub">@(Model.LockedAccounts == 0 ? "Không có tài khoản bị khóa" : Pct(Model.LockedAccounts) + " tổng số")</p>
     </article>
 
-    <article class="ad-stat">
+    <article class="ad-stat is-link">
+        <a class="ad-stat-cover" data-seg-link asp-controller="AdminUsers" asp-action="Index" asp-route-range="30"
+           data-href-7="@Url.Action("Index", "AdminUsers", new { range = "7" })"
+           data-href-30="@Url.Action("Index", "AdminUsers", new { range = "30" })"
+           aria-label="Xem tài khoản đăng ký mới"></a>
         <div class="ad-stat-top">
             <span class="ad-chip-ic is-violet"><svg class="ad-ic" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4" /><path d="M2 21a8 8 0 0 1 16 0M19 8v6M16 11h6" /></svg></span>
             <h2>Đăng ký mới</h2>
@@ -79,13 +86,15 @@
         </div>
     </article>
 
-    <article class="ad-stat @(Model.PendingFeedback > 0 ? "is-attn" : "") @(Model.FeedbackAvailable ? "" : "is-na")">
+    <article class="ad-stat is-link @(Model.PendingFeedback > 0 ? "is-attn" : "") @(Model.FeedbackAvailable ? "" : "is-na")">
+        <a class="ad-stat-cover" asp-controller="AdminFeedback" asp-action="Index" asp-route-status="pending" aria-label="Xem góp ý chờ xử lý"></a>
         <div class="ad-stat-top"><span class="ad-chip-ic is-amber"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></span><h2>Góp ý chưa xử lý</h2></div>
         <p class="ad-num">@(Model.PendingFeedback.HasValue ? N(Model.PendingFeedback.Value) : "—")</p>
         <p class="ad-sub">@(!Model.FeedbackAvailable ? "Chưa có dữ liệu góp ý" : Model.PendingFeedback == 0 ? "Không có góp ý nào đang chờ" : "Cần xem và phản hồi")</p>
     </article>
 
-    <article class="ad-stat @(Model.PendingBugReports > 0 ? "is-attn" : "") @(Model.BugReportsAvailable ? "" : "is-na")">
+    <article class="ad-stat is-link @(Model.PendingBugReports > 0 ? "is-attn" : "") @(Model.BugReportsAvailable ? "" : "is-na")">
+        <a class="ad-stat-cover" asp-controller="AdminFeedback" asp-action="Index" asp-route-status="pending" asp-route-type="bug" aria-label="Xem báo lỗi đang chờ"></a>
         <div class="ad-stat-top"><span class="ad-chip-ic is-rose"><svg class="ad-ic" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg></span><h2>Báo lỗi đang chờ</h2></div>
         <p class="ad-num">@(Model.PendingBugReports.HasValue ? N(Model.PendingBugReports.Value) : "—")</p>
         <p class="ad-sub">@(!Model.BugReportsAvailable ? "Chưa có dữ liệu báo lỗi" : Model.PendingBugReports == 0 ? "Không có báo lỗi nào đang chờ" : "Cần kiểm tra và xử lý")</p>

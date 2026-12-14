@@ -838,7 +838,13 @@ public class ApplicationDbContext :DbContext
 
         // 1. Account & System Management
         modelBuilder.Entity<User>().ToTable("users");
-        modelBuilder.Entity<UserSettings>().ToTable("user_settings");
+        modelBuilder.Entity<UserSettings>(entity =>
+        {
+            entity.ToTable("user_settings");
+            // Ánh xạ cột lưu tiến độ hướng dẫn Onboarding (User 13 phần & Admin 7 phần)
+            entity.Property(x => x.TourCompletedParts).HasColumnName("tour_completed_parts").HasMaxLength(500);
+            entity.Property(x => x.AdminTourCompletedParts).HasColumnName("admin_tour_completed_parts").HasMaxLength(500);
+        });
         modelBuilder.Entity<UserToken>().ToTable("user_tokens");
         modelBuilder.Entity<Notification>().ToTable("notifications");
         modelBuilder.Entity<Reminder>().ToTable("reminders");

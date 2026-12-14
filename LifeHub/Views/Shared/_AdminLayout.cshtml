@@ -2,15 +2,17 @@
 @using System.Security.Claims
 @using Microsoft.EntityFrameworkCore
 @using LifeHub.Extensions
+@using LifeHub.Controllers
 @using LifeHub.Models.SystemManagement
 @inject LifeHub.DataAccessLayer.ApplicationDbContext Db
 @inject LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService SystemSettings
 @{
-    // Số góp ý chờ xử lý, trạng thái bảo trì và quyền chi tiết của Admin hiện tại. Lỗi DB không được làm hỏng layout.
+    // Số góp ý chờ xử lý, trạng thái bảo trì, quyền chi tiết và tiến độ hướng dẫn của Admin hiện tại. Lỗi DB không được làm hỏng layout.
     var pendingFeedback = 0;
     var maintenanceOn = false;
     var isSuperAdmin = false;
     string? adminPermCsv = null;
+    string? adminTourCsv = null;
     try
     {
         var currentAdminId = User.GetUserId();
@@ -23,6 +25,10 @@
             isSuperAdmin = adminAccess.IsSuperAdmin;
             adminPermCsv = adminAccess.AdminPermissions;
         }
+        adminTourCsv = await Db.UserSettings.AsNoTracking()
+            .Where(s => s.UserId == currentAdminId)
+            .Select(s => s.AdminTourCompletedParts)
+            .FirstOrDefaultAsync();
         pendingFeedback = await Db.Feedbacks.AsNoTracking().CountAsync(f => f.Status == FeedbackStatus.Pending);
         maintenanceOn = (await SystemSettings.GetAsync()).IsMaintenanceActive(DateTime.Now);
     }
@@ -34,6 +40,14 @@
     var canActivity = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Activity);
     var canLogs = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Logs);
     var canSettings = AdminPermissions.HasPermission(isSuperAdmin, adminPermCsv, AdminPermissions.Settings);
+
+    var allowedAdminParts = new List<string> { "admin_overview" };
+    if (canUsers) allowedAdminParts.Add("admin_users");
+    if (canFeedback) allowedAdminParts.Add("admin_feedback");
+    if (canRoles) allowedAdminParts.Add("admin_roles");
+    if (canActivity) allowedAdminParts.Add("admin_activity");
+    if (canLogs) allowedAdminParts.Add("admin_logs");
+    if (canSettings) allowedAdminParts.Add("admin_settings");
 
     var active = ViewData["AdminActive"]?.ToString() ?? "dashboard";
     var name = User.FindFirstValue(ClaimTypes.Name) ?? "Quản trị viên";
@@ -52,6 +66,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/onboarding-tour.css" asp-append-version="true" />
     <script>document.documentElement.classList.add('ad-js')</script>
 </head>
 <body class="ad-body">
@@ -66,6 +81,7 @@
             <span class="ad-badge">@(isSuperAdmin ? "Quản trị cấp cao" : "Quản trị")</span>
         </a>
         <div class="ad-top-right">
+            <button type="button" class="ad-tour-btn" data-tour-open title="Xem hướng dẫn Khu Quản trị">? Hướng dẫn</button>
             <a class="ad-link" asp-controller="Dashboard" asp-action="Index">Xem ứng dụng</a>
             <div class="ad-me">
                 <span class="ad-avatar" aria-hidden="true">@initial</span>
@@ -164,6 +180,21 @@
         </main>
     </div>
 
+    @* Token CSRF & Cấu hình Engine Hướng dẫn tương tác cho Admin (7 phần theo quyền) *@
+    <form id="adTourTokenForm" hidden>@Html.AntiForgeryToken()</form>
+    <div id="lhTourConfig"
+         hidden
+         data-tour-scope="admin"
+         data-tour-home="/Admin"
+         data-tour-save-url="@Url.Action("Save", "Onboarding")"
+         data-tour-reset-url="@Url.Action("Reset", "Onboarding")"
+         data-tour-autoprompt="@(active == "dashboard" ? "true" : "false")"
+         data-tour-prompted="@(OnboardingController.HasPrompted(adminTourCsv) ? "true" : "false")"
+         data-tour-completed="@string.Join(",", OnboardingController.GetCompletedPartIds(adminTourCsv))"
+         data-tour-allowed="@string.Join(",", allowedAdminParts)"></div>
+
     <script src="~/js/admin.js" asp-append-version="true"></script>
+    <script src="~/js/onboarding-tours-data.js" asp-append-version="true"></script>
+    <script src="~/js/onboarding-tour.js" asp-append-version="true"></script>
 </body>
 </html>

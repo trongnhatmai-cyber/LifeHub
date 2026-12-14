@@ -48,6 +48,14 @@
             const next = current === "dark" ? "light" : "dark";
             applyTheme(next, true);
 
+            // Nếu đang mở trang Cài đặt → Giao diện, đồng bộ luôn nút radio trên màn hình
+            const appearanceForm = document.getElementById("appearanceForm");
+            if (appearanceForm) {
+                appearanceForm.setAttribute("data-saved-theme", next);
+                const radio = appearanceForm.querySelector('input[name="ThemeMode"][value="' + next + '"]');
+                if (radio) radio.checked = true;
+            }
+
             const topbar = document.querySelector(".topbar");
             const themeUrl = topbar && topbar.getAttribute("data-url-theme");
             const tokenInput = document.querySelector("#lhTokenForm input[name='__RequestVerificationToken']");
@@ -59,7 +67,8 @@
                     method: "POST",
                     headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
                     body: body.toString(),
-                    credentials: "same-origin"
+                    credentials: "same-origin",
+                    keepalive: true
                 }).catch(function () { /* bỏ qua lỗi mạng tạm thời */ });
             }
         });
