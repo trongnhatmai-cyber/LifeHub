@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using LifeHub.Models;
 using LifeHub.BusinessLogicLayer.SystemManagement;
@@ -44,6 +45,27 @@ public class HomeController : Controller
     {
         return View();
     }
+    // Xử lý trang lỗi HTTP thân thiện (404, 403...) khi truy cập nhầm đường dẫn
+    [HttpGet]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult HttpStatus(int code = 404)
+    {
+        var safeCode = code is >= 400 and <= 599 ? code : 404;
+        Response.StatusCode = safeCode;
+
+        var isAjax = string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
+        var accept = Request.Headers.Accept.ToString();
+        if (isAjax || (accept.Contains("application/json", StringComparison.OrdinalIgnoreCase) && !accept.Contains("text/html", StringComparison.OrdinalIgnoreCase)))
+        {
+            return Json(new { ok = false, statusCode = safeCode });
+        }
+
+        var feature = HttpContext.Features.Get<IStatusCodeReExecuteFeature>();
+        ViewBag.StatusCode = safeCode;
+        ViewBag.RequestedPath = feature?.OriginalPath;
+        return View("~/Views/Home/NotFound.cshtml");
+    }
+
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {

@@ -139,12 +139,17 @@
             if (det.open) {
                 body.style.height = body.scrollHeight + 'px';
                 requestAnimationFrame(function () { body.style.height = '0px'; });
-                setTimeout(function () { det.open = false; }, 350);
+                setTimeout(function () {
+                    det.open = false;
+                    body.style.height = '';
+                }, 350);
             } else {
                 det.open = true;
                 body.style.height = '0px';
                 requestAnimationFrame(function () { body.style.height = body.scrollHeight + 'px'; });
-                setTimeout(function () { body.style.height = 'auto'; }, 360);
+                setTimeout(function () {
+                    if (det.open) body.style.height = 'auto';
+                }, 360);
             }
         });
     });

@@ -1,0 +1,73 @@
+@{
+    Layout = null;
+    var code = ViewBag.StatusCode is int c ? c : 404;
+    var requestedPath = ViewBag.RequestedPath as string;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+
+    var title = code switch
+    {
+        403 => "Bạn chưa có quyền truy cập trang này",
+        404 => "Không tìm thấy trang bạn yêu cầu",
+        _ => "Đã có lỗi xảy ra khi tải trang"
+    };
+
+    var description = code switch
+    {
+        403 => "Tài khoản hiện tại không đủ quyền để mở đường dẫn này.",
+        404 => "Đường dẫn bạn nhập có thể bị sai chính tả, đã bị di chuyển hoặc nội dung không còn tồn tại.",
+        _ => "Yêu cầu chưa thể xử lý lúc này. Vui lòng thử quay lại trang chủ."
+    };
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@code · @title – LifeHub</title>
+    <link rel="icon" type="image/png" href="~/images/lifehub-icon.png" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/system-notice.css" asp-append-version="true" />
+</head>
+<body class="maint-body">
+    <main class="maint-wrap" role="main">
+        <span class="maint-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="56" height="56" fill="none">
+                <circle cx="32" cy="32" r="28" stroke="#BFDBFE" stroke-width="1.6" stroke-dasharray="4 4" />
+                <circle cx="29" cy="29" r="10" stroke="#2563EB" stroke-width="2.2" />
+                <path d="M36.5 36.5L44 44" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
+        </span>
+
+        <p class="maint-eyebrow">
+            <i class="maint-pulse" aria-hidden="true"></i>
+            LIFEHUB · MÃ LỖI @code
+        </p>
+
+        <h1>@title</h1>
+
+        <p class="maint-msg">@description</p>
+
+        @if (!string.IsNullOrWhiteSpace(requestedPath))
+        {
+            <p class="maint-time">Đường dẫn: <code>@requestedPath</code></p>
+        }
+
+        <hr class="maint-divider" aria-hidden="true" />
+
+        <nav class="maint-actions" aria-label="Điều hướng">
+            @if (signedIn)
+            {
+                <a class="maint-btn" asp-controller="Dashboard" asp-action="Index">Về Dashboard</a>
+            }
+            else
+            {
+                <a class="maint-btn" asp-controller="Home" asp-action="Index">Về trang chủ</a>
+            }
+            <a class="maint-link" href="javascript:history.back()">← Quay lại trang trước</a>
+        </nav>
+    </main>
+</body>
+</html>
