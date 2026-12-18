@@ -33,7 +33,8 @@ CREATE TABLE [project_roles] (
 CREATE TABLE [users] (
     [id] int NOT NULL IDENTITY,
     [role_id] int NOT NULL,
-    [email] varchar(100) NOT NULL,
+    [email] varchar(254) NOT NULL,
+    [google_subject] nvarchar(255) NULL,
     [password_hash] varchar(255) NOT NULL,
     [full_name] nvarchar(100) NOT NULL,
     [phone_number] varchar(15) NULL,
@@ -577,6 +578,17 @@ CREATE TABLE [documents] (
     CONSTRAINT [FK_documents_users_user_id] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION
 );
 
+CREATE TABLE [google_drive_connections] (
+    [id] int NOT NULL IDENTITY,
+    [user_id] int NOT NULL,
+    [encrypted_refresh_token] nvarchar(2048) NOT NULL,
+    [connected_at] datetime2 NOT NULL,
+    [updated_at] datetime2 NOT NULL,
+    CONSTRAINT [PK_google_drive_connections] PRIMARY KEY ([id]),
+    CONSTRAINT [FK_google_drive_connections_users_user_id] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION
+);
+CREATE UNIQUE INDEX [IX_google_drive_connections_user_id] ON [google_drive_connections] ([user_id]);
+
 CREATE TABLE [pomodoro_sessions] (
     [id] int NOT NULL IDENTITY,
     [user_id] int NOT NULL,
@@ -764,10 +776,17 @@ CREATE INDEX [IX_user_tokens_user_id] ON [user_tokens] ([user_id]);
 
 CREATE UNIQUE INDEX [IX_users_email] ON [users] ([email]);
 
+CREATE UNIQUE INDEX [IX_users_google_subject] ON [users] ([google_subject]) WHERE [google_subject] IS NOT NULL;
+
 CREATE INDEX [IX_wallets_user_id] ON [wallets] ([user_id]);
 
 INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-VALUES (N'20261111084956_InitialCreate', N'10.0.0');
+VALUES
+    (N'20261111084956_InitialCreate', N'10.0.0'),
+    (N'20261119051859_AddSavingsGoalColor', N'10.0.0'),
+    (N'20261119063253_AddColorToSavingsGoal', N'10.0.0'),
+    (N'20261123033742_AddTaskCategories', N'10.0.0'),
+    (N'20261202173349_AddGoogleIdentity', N'10.0.0');
 
 COMMIT;
 GO

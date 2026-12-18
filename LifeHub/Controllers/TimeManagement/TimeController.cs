@@ -555,6 +555,7 @@ namespace LifeHub.Controllers
             TimeOnly? startTime,
             TimeOnly? endTime,
             string? recurrence,
+            string? reminder,
             string? location,
             string? description)
         {
@@ -579,9 +580,13 @@ namespace LifeHub.Controllers
             var desc = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
             var typeKey = NormalizeEventTypeKey(eventType);
 
+            var remMinutes = int.TryParse(reminder?.Trim(), out var parsedRem) && parsedRem > 0
+                ? Math.Clamp(parsedRem, 1, 10080)
+                : 0;
+
             if (!id.HasValue || id.Value <= 0)
             {
-                _context.Events.Add(new Event
+                var newEv = new Event
                 {
                     UserId = uid,
                     Title = trimmedTitle,
@@ -594,8 +599,14 @@ namespace LifeHub.Controllers
                     Location = loc,
                     Description = desc,
                     CreatedAt = DateTime.Now
-                });
+                };
+                _context.Events.Add(newEv);
                 await _context.SaveChangesAsync();
+                if (remMinutes > 0)
+                {
+                    await UpsertEventReminderAsync(uid, newEv, remMinutes);
+                    await _context.SaveChangesAsync();
+                }
                 TempData["SuccessMessage"] = $"Đã tạo sự kiện \"{trimmedTitle}\".";
                 return BackToCaller(nameof(Events));
             }
@@ -616,6 +627,7 @@ namespace LifeHub.Controllers
             ev.RecurrenceRule = rec;
             ev.Location = loc;
             ev.Description = desc;
+            await UpsertEventReminderAsync(uid, ev, remMinutes);
 
             // Đồng bộ ngược lại phân hệ nguồn nếu sự kiện được liên kết từ Học tập / Công việc / Dự án
             if (!string.IsNullOrWhiteSpace(ev.SourceType) && ev.SourceId.HasValue)
@@ -684,6 +696,8 @@ namespace LifeHub.Controllers
                 var slot = await _context.CourseSchedules.FirstOrDefaultAsync(s => s.Id == ev.SourceId.Value && _context.Courses.Any(c => c.Id == s.CourseId && c.UserId == uid));
                 if (slot != null) _context.CourseSchedules.Remove(slot);
             }
+            var evReminders = await _context.Reminders.Where(r => r.UserId == uid && r.RefType == "event" && r.RefId == ev.Id).ToListAsync();
+            if (evReminders.Count > 0) _context.Reminders.RemoveRange(evReminders);
             _context.Events.Remove(ev);
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = "Đã xóa sự kiện.";
@@ -772,14 +786,61 @@ namespace LifeHub.Controllers
 
         // ================================================================== Hàm hỗ trợ
 
+        private async Task UpsertEventReminderAsync(int uid, Event ev, int offsetMinutes)
+        {
+            var existing = await _context.Reminders
+                .Where(r => r.UserId == uid && r.RefType == "event" && r.RefId == ev.Id)
+                .ToListAsync();
+
+            if (offsetMinutes <= 0)
+            {
+                if (existing.Count > 0) _context.Reminders.RemoveRange(existing);
+                return;
+            }
+
+            var remindAt = ev.StartTime.AddMinutes(-offsetMinutes);
+            if (existing.Count > 0)
+            {
+                var first = existing[0];
+                first.OffsetMinutes = offsetMinutes;
+                first.RemindAt = remindAt;
+                first.IsSent = false;
+                first.SentAt = null;
+                if (existing.Count > 1) _context.Reminders.RemoveRange(existing.Skip(1));
+            }
+            else
+            {
+                _context.Reminders.Add(new LifeHub.Models.SystemManagement.Reminder
+                {
+                    UserId = uid,
+                    RefType = "event",
+                    RefId = ev.Id,
+                    OffsetMinutes = offsetMinutes,
+                    RemindAt = remindAt,
+                    IsSent = false,
+                    CreatedAt = DateTime.Now
+                });
+            }
+        }
+
         private async Task<List<TimeEventItem>> LoadEventsAsync(int uid, DateTime? rangeFrom, DateTime? rangeTo)
         {
             var q = _context.Events.AsNoTracking().Where(e => e.UserId == uid);
             if (rangeFrom.HasValue) q = q.Where(e => e.StartTime >= rangeFrom.Value);
             if (rangeTo.HasValue) q = q.Where(e => e.StartTime < rangeTo.Value);
             var rows = await q.OrderBy(e => e.StartTime).ToListAsync();
+            var eventIds = rows.Select(r => r.Id).ToList();
+            var remMap = eventIds.Count == 0
+                ? new Dictionary<int, int>()
+                : (await _context.Reminders.AsNoTracking()
+                    .Where(r => r.UserId == uid && r.RefType == "event" && eventIds.Contains(r.RefId) && r.OffsetMinutes.HasValue)
+                    .Select(r => new { r.RefId, Offset = r.OffsetMinutes!.Value })
+                    .ToListAsync())
+                    .GroupBy(x => x.RefId)
+                    .ToDictionary(g => g.Key, g => g.First().Offset);
+
             var now = DateTime.Now;
-            return rows.Select(e => Map(e, now)).ToList();
+            return rows.Select(e => Map(e, now, remMap.TryGetValue(e.Id, out var m) && m > 0 ? m.ToString() : "")).ToList();
         }
 
         /// <summary>
@@ -805,7 +866,7 @@ namespace LifeHub.Controllers
             return "personal";
         }
 
-        private TimeEventItem Map(Event e, DateTime now)
+        private TimeEventItem Map(Event e, DateTime now, string reminder = "")
         {
             var src = ResolveSource(e);
             var info = Sources[src];
@@ -834,7 +895,7 @@ namespace LifeHub.Controllers
                 IsAllDay = e.IsAllDay,
                 Location = e.Location ?? "",
                 Description = e.Description ?? "",
-                Reminder = "",                                    // Event chưa có cột nhắc nhở
+                Reminder = reminder,
                 Recurrence = recLabel,
                 RecurrenceKey = recKey,
                 OriginLabel = info.Origin,

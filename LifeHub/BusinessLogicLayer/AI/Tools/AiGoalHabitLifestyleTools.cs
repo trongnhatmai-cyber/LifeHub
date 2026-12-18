@@ -162,7 +162,8 @@ public sealed partial class AiAssistantToolService
                     frequency = new { type = "string", @enum = new[] { "daily", "weekly", "custom" }, description = "Tần suất (mặc định daily)." },
                     activity_name = new { type = "string", description = "Tên hoạt động chính trong kế hoạch." },
                     activity_time = new { type = "string", description = "Giờ thực hiện HH:mm (mặc định 07:00)." },
-                    duration_minutes = new { type = "integer", description = "Thời lượng hoạt động (phút, mặc định 30)." }
+                    duration_minutes = new { type = "integer", description = "Thời lượng hoạt động (phút, mặc định 30)." },
+                    reminder_minutes = new { type = "integer", description = "Số phút nhắc trước hoạt động (VD: 5, 15, 30; mặc định 0 = không nhắc)." }
                 },
                 required = new[] { "name", "activity_name" }
             }),
@@ -544,7 +545,8 @@ public sealed partial class AiAssistantToolService
                     Name = actName,
                     Time = actTime,
                     DurationMin = Math.Clamp(GetInt(args, "duration_minutes") ?? 30, 0, 600),
-                    Days = new List<int> { 1, 2, 3, 4, 5, 6, 0 }
+                    Days = new List<int> { 1, 2, 3, 4, 5, 6, 0 },
+                    ReminderMin = Math.Clamp(GetInt(args, "reminder_minutes") ?? 0, 0, 1440)
                 }
             }
         });

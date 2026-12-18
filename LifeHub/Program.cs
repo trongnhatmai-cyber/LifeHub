@@ -3,6 +3,7 @@ using LifeHub.DataAccessLayer.MockData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Security.Claims;
 using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.BusinessLogicLayer.FinanceManagement;
@@ -222,6 +223,11 @@ builder.Services.AddScoped<SavingGoalService>();
 builder.Services.AddScoped<FinanceDashboardService>();
 
 var app = builder.Build();
+
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
