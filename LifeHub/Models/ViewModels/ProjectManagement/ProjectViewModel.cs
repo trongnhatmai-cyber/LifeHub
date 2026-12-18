@@ -248,6 +248,7 @@ namespace LifeHub.Models.ViewModels.ProjectManagement
         public int UserId { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string? AvatarUrl { get; set; }
         public string Role { get; set; } = "Member";
         public int OpenTaskCount { get; set; }
         public bool IsCurrentUser { get; set; }

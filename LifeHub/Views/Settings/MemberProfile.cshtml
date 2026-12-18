@@ -1,0 +1,150 @@
+@model LifeHub.Models.ViewModels.SystemManagement.CollaboratorProfileViewModel
+@{
+    Layout = "_Layout";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/system-settings.css" asp-append-version="true" />
+}
+
+<div class="settings-page">
+    <div class="member-profile-shell">
+        <header class="settings-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div>
+                <h1>@(Model.IsSelfPreview ? "Xem trước Hồ sơ cộng tác" : "Hồ sơ cộng tác")</h1>
+                <p>@(Model.IsSelfPreview ? "Đây là những thông tin đồng đội trong dự án / chia sẻ sẽ nhìn thấy về bạn." : "Thông tin hiển thị được giới hạn theo cài đặt riêng tư của chủ tài khoản.")</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                @if (Model.IsSelfPreview)
+                {
+                    <a asp-controller="Settings" asp-action="Profile" class="settings-btn">← Chỉnh sửa quyền hiển thị</a>
+                }
+                else
+                {
+                    <a href="javascript:history.back()" class="settings-btn">← Quay lại</a>
+                }
+            </div>
+        </header>
+
+        @if (!Model.CanAccessProfile)
+        {
+            <section class="settings-card">
+                <div class="settings-avatar-wrap" style="margin-bottom:12px;padding-bottom:12px">
+                    <div class="settings-profile">
+                        <span class="settings-avatar lg" aria-hidden="true">@Model.Initial</span>
+                        <div>
+                            <strong>@Model.FullName</strong>
+                            <small>Thành viên LifeHub</small>
+                        </div>
+                    </div>
+                </div>
+                <p class="member-privacy-note" role="status">
+                    🔒 Bạn chưa tham gia chung Dự án hoặc mục chia sẻ nào với tài khoản này nên hệ thống không hiển thị thông tin chi tiết.
+                </p>
+            </section>
+        }
+        else
+        {
+            <section class="settings-card">
+                <div class="member-hero-card">
+                    <div class="member-hero-main">
+                        <span class="settings-avatar lg">
+                            @if (!string.IsNullOrWhiteSpace(Model.AvatarUrl))
+                            {
+                                <img src="@Model.AvatarUrl" alt="@Model.FullName" />
+                            }
+                            else
+                            {
+                                @Model.Initial
+                            }
+                        </span>
+                        <div>
+                            <strong style="font-size:20px;display:block">@Model.FullName</strong>
+                            <small style="color:var(--sys-muted)">Tham gia LifeHub từ @Model.MemberSince.ToString("dd/MM/yyyy")</small>
+                            <div class="settings-badges">
+                                @if (Model.ShowLevel && !Model.IsProfileLocked)
+                                {
+                                    <span class="status st-info">@Model.RankIcon LV.@Model.RankLevel · @Model.RankTitle</span>
+                                }
+                                @foreach (var proj in Model.SharedProjectNames.Take(3))
+                                {
+                                    <span class="status st-neutral">Dự án: @proj</span>
+                                }
+                                @if (Model.SharedProjectNames.Count > 3)
+                                {
+                                    <span class="status st-neutral">+@(Model.SharedProjectNames.Count - 3) dự án chung</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @if (Model.IsProfileLocked)
+                {
+                    <p class="member-privacy-note" style="margin-top:16px" role="status">
+                        🔒 @(Model.IsSelfPreview
+                            ? "Bạn đang khóa Hồ sơ cộng tác — đồng đội chỉ xem được tên và ảnh đại diện."
+                            : "Người dùng này đã khóa hiển thị các thông tin hồ sơ cộng tác.")
+                    </p>
+                }
+                else
+                {
+                    @if (Model.ShowBio)
+                    {
+                        <p class="member-bio">@(string.IsNullOrWhiteSpace(Model.Bio) ? "Thành viên chưa thêm lời giới thiệu." : Model.Bio)</p>
+                    }
+
+                    @if (Model.ShowEmail && !string.IsNullOrWhiteSpace(Model.Email))
+                    {
+                        <dl class="settings-facts" style="margin-top:16px">
+                            <div><dt>Email liên hệ</dt><dd>@Model.Email</dd></div>
+                            <div><dt>Cộng tác chung</dt><dd>@Model.SharedProjectNames.Count dự án · @Model.SharedItemCount mục chia sẻ</dd></div>
+                        </dl>
+                    }
+                }
+            </section>
+
+            @if (!Model.IsProfileLocked && Model.ShowLevel)
+            {
+                <section class="settings-card">
+                    <div class="section-heading"><div><h3>Cấp bậc &amp; Thành tích</h3><p>Tiến độ danh hiệu được chủ tài khoản cho phép hiển thị.</p></div></div>
+                    <div class="settings-stats">
+                        <div class="settings-stat"><strong>@Model.RankIcon LV.@Model.RankLevel</strong><span>@Model.RankTitle · @Model.TotalPoints điểm</span></div>
+                        <div class="settings-stat"><strong>🔥 @Model.CheckinStreak ngày</strong><span>Chuỗi điểm danh gần nhất</span></div>
+                    </div>
+                </section>
+            }
+
+            @if (!Model.IsProfileLocked && Model.ShowAchievements)
+            {
+                <section class="settings-card">
+                    <div class="section-heading"><div><h3>Huy hiệu đã đạt (@Model.EarnedBadges.Count)</h3><p>Các cột mốc nổi bật mà thành viên đã chinh phục.</p></div></div>
+                    @if (Model.EarnedBadges.Count == 0)
+                    {
+                        <p class="settings-empty" style="margin:0">Chưa có huy hiệu nào được mở khóa.</p>
+                    }
+                    else
+                    {
+                        <div class="settings-badges-grid">
+                            @foreach (var badge in Model.EarnedBadges)
+                            {
+                                <div class="settings-achievement earned">
+                                    <span class="settings-achievement-icon" aria-hidden="true">@badge.Icon</span>
+                                    <div class="settings-achievement-body">
+                                        <strong>@badge.Title</strong>
+                                        <small>@badge.Description</small>
+                                        <span class="status st-success">Đạt @(badge.EarnedAt?.ToString("dd/MM/yyyy") ?? "")</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+
+            <p class="member-privacy-note">
+                🛡️ Các dữ liệu riêng tư như Công việc cá nhân, Tài chính, Thói quen, Ghi chú và Sinh hoạt không bao giờ được hiển thị trên Hồ sơ cộng tác.
+            </p>
+        }
+    </div>
+</div>

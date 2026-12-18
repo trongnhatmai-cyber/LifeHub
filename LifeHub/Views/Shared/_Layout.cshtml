@@ -5,8 +5,9 @@
 @using LifeHub.Controllers
 @inject LifeHub.DataAccessLayer.ApplicationDbContext TourDb
 @{
-    // Đọc tiến độ hướng dẫn Onboarding của User từ DB (lỗi DB không được làm hỏng layout)
+    // Đọc tiến độ hướng dẫn Onboarding & ảnh đại diện của User từ DB (lỗi DB không được làm hỏng layout)
     string? tourCsv = null;
+    string? userAvatarUrl = null;
     try
     {
         if (User.Identity?.IsAuthenticated == true)
@@ -15,6 +16,10 @@
             tourCsv = await TourDb.UserSettings.AsNoTracking()
                 .Where(s => s.UserId == tourUid)
                 .Select(s => s.TourCompletedParts)
+                .FirstOrDefaultAsync();
+            userAvatarUrl = await TourDb.Users.AsNoTracking()
+                .Where(u => u.Id == tourUid)
+                .Select(u => u.AvatarUrl)
                 .FirstOrDefaultAsync();
         }
     }
@@ -499,14 +504,14 @@
                                 aria-expanded="false"
                                 aria-label="Menu tài khoản của @userName">
 
-                            <span class="avatar">@initial</span>
+                            <span class="avatar">@if (!string.IsNullOrWhiteSpace(userAvatarUrl)) {<img src="@userAvatarUrl" alt="@userName" />} else {@initial}</span>
                             <svg class="lh-ico lh-ico-sm"><use href="#i-chevron-down"></use></svg>
                         </button>
 
                         <div class="lh-pop lh-pop-user" id="lhUserPop" hidden>
 
                             <div class="lh-user-card">
-                                <span class="avatar">@initial</span>
+                                <span class="avatar">@if (!string.IsNullOrWhiteSpace(userAvatarUrl)) {<img src="@userAvatarUrl" alt="@userName" />} else {@initial}</span>
 
                                 <div>
                                     <strong class="user-name">@userName</strong>

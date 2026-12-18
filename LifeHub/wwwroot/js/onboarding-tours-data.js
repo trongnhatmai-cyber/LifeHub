@@ -58,8 +58,8 @@
                     {
                         url: '/Task',
                         selector: ['.task-heading', '.page-content'],
-                        title: '3. Phân hệ Công việc',
-                        desc: 'Theo dõi việc cá nhân, việc được giao từ dự án, mức ưu tiên, danh mục thẻ và bảng Kanban 4 cột kéo thả.'
+                        title: '3. Phân hệ Công việc (Hỗ trợ AI nhập việc)',
+                        desc: 'Theo dõi việc cá nhân, việc từ dự án và bảng Kanban kéo thả. Bạn có thể bấm "✦ Nhập việc từ Zalo / Tin nhắn" để AI tự tách & thêm việc, không cần nhập tay từng mục.'
                     },
                     {
                         url: '/Project',
@@ -101,13 +101,13 @@
                         url: '/Lifestyle',
                         selector: ['.life-heading', '.page-content'],
                         title: '10. Sinh hoạt cá nhân',
-                        desc: 'Ghi nhận giấc ngủ, vận động thể chất, lượng nước, cân nặng và xây dựng kế hoạch sinh hoạt lặp theo thứ.'
+                        desc: 'Ghi nhận giấc ngủ, vận động, nước uống, cân nặng, xây dựng routine lặp theo thứ và dùng AI gợi ý thực đơn – lịch tập theo ngân sách ăn uống.'
                     },
                     {
                         url: '/AI',
                         selector: ['.ai-heading', '.page-content'],
-                        title: '11. Trợ lý ảo AI',
-                        desc: 'Trợ lý AI đọc trực tiếp ngữ cảnh học tập/công việc/mục tiêu của bạn để gợi ý kế hoạch ngày hiệu quả hơn.'
+                        title: '11. Trợ lý AI tự động thêm việc & lập lịch',
+                        desc: 'Bạn không cần tự bấm thêm từng mục: chỉ cần nhắn yêu cầu tự nhiên hoặc dán tin nhắn giao việc từ Zalo, Trợ lý AI sẽ tự tạo Công việc, Lịch, Mục tiêu hay Giao dịch giúp bạn.'
                     },
                     {
                         url: '/Report',
@@ -240,20 +240,26 @@
             },
 
             // ----------------------------------------------------------------
-            // PHẦN 3: CHI TIẾT CÔNG VIỆC (3 VIEW CON - 9 BƯỚC)
+            // PHẦN 3: CHI TIẾT CÔNG VIỆC (3 VIEW CON - 10 BƯỚC)
             // ----------------------------------------------------------------
             {
                 id: 'task',
                 badge: 'Phần 3/13 · Công việc (Chi tiết)',
-                title: 'Công việc (Tổng quan, Kanban & Danh mục)',
-                summary: 'Hướng dẫn đầy đủ từ Tổng quan đến Bảng Kanban 4 cột kéo thả và Danh mục.',
+                title: 'Công việc (Tổng quan, Zalo AI, Kanban & Danh mục)',
+                summary: 'Từ tạo việc thủ công, dán tin nhắn Zalo cho AI tách việc đến Bảng Kanban 4 cột và Danh mục.',
                 url: '/Task',
                 steps: [
                     {
                         url: '/Task',
+                        selector: '[data-open-zalo-import]',
+                        title: 'Dán tin nhắn Zalo để AI tự thêm việc',
+                        desc: 'Không cần tự gõ từng việc: bấm nút này, dán đoạn chat giao việc từ Zalo để AI tự tách tiêu đề, deadline, ưu tiên, xem trước rồi lưu hàng loạt.'
+                    },
+                    {
+                        url: '/Task',
                         selector: '.task-heading .heading-actions',
                         title: 'Tạo công việc & Mở bảng Kanban',
-                        desc: 'Nhấn "+ Thêm công việc" để tạo việc mới hoặc bấm "Xem danh sách công việc" để vào bảng Kanban.'
+                        desc: 'Nhấn "+ Thêm công việc" để tạo việc mới thủ công hoặc bấm "Xem danh sách công việc" để vào bảng Kanban.'
                     },
                     {
                         url: '/Task',
@@ -810,6 +816,12 @@
                 steps: [
                     {
                         url: '/Lifestyle',
+                        selector: '[data-open="healthSuggestModal"]',
+                        title: 'Gợi ý Thực đơn & Sinh hoạt theo Ngân sách',
+                        desc: 'Chọn mục tiêu sức khỏe (giảm cân, giữ dáng...) và mức chi ăn uống khả dụng từ Tài chính; AI sẽ gợi ý thực đơn, kcal và lịch tập để áp dụng 1 chạm.'
+                    },
+                    {
+                        url: '/Lifestyle',
                         selector: '.life-heading .heading-actions',
                         title: 'Chọn ngày & Ghi nhận nhanh',
                         desc: 'Chuyển đổi ngày bằng mũi tên hoặc bấm "+ Ghi nhận hoạt động" để cập nhật sinh hoạt hôm nay.'
@@ -866,15 +878,21 @@
             },
 
             // ----------------------------------------------------------------
-            // PHẦN 11: CHI TIẾT TRỢ LÝ AI (6 BƯỚC)
+            // PHẦN 11: CHI TIẾT TRỢ LÝ AI (7 BƯỚC)
             // ----------------------------------------------------------------
             {
                 id: 'ai',
                 badge: 'Phần 11/13 · Trợ lý AI (Chi tiết)',
-                title: 'Trợ lý ảo AI (Hỏi đáp & Lịch sử)',
-                summary: 'Khởi tạo hội thoại, hỏi đáp theo ngữ cảnh dữ liệu cá nhân và quản lý lịch sử.',
+                title: 'Trợ lý AI (Tự thêm việc, Zalo AI & Lịch sử)',
+                summary: 'Chat để AI tự tạo việc/lịch/giao dịch, dán tin nhắn Zalo và quản lý lịch sử hội thoại.',
                 url: '/AI',
                 steps: [
+                    {
+                        url: '/AI',
+                        selector: '[data-open-zalo-import]',
+                        title: 'Nhập việc nhanh từ Zalo / Tin nhắn',
+                        desc: 'Dán thẳng đoạn tin nhắn công việc từ Zalo vào đây để AI tách thành từng Task/Sự kiện có sẵn deadline, duyệt qua rồi thêm hàng loạt không cần nhập tay.'
+                    },
                     {
                         url: '/AI',
                         selector: '.ai-heading .heading-actions',
@@ -902,8 +920,8 @@
                     {
                         url: '/AI',
                         selector: ['#aiComposerForm', '#aiMessageInput'],
-                        title: 'Gửi câu hỏi tới Ollama AI',
-                        desc: 'Nhập câu hỏi bằng tiếng Việt và nhấn gửi (đảm bảo dịch vụ Ollama đang chạy trên máy với model đã cấu hình).'
+                        title: 'Chat ra lệnh cho Trợ lý AI tự thêm việc',
+                        desc: 'Nhập yêu cầu tiếng Việt (VD: "Thêm việc nộp báo cáo trước 17h ngày mai" hoặc "Tạo lịch ôn thi thứ 6") — Trợ lý AI sẽ tự tạo dữ liệu trực tiếp vào hệ thống giúp bạn.'
                     },
                     {
                         url: '/AI',
@@ -1018,8 +1036,8 @@
                     {
                         url: '/Settings/Profile',
                         selector: '.settings-content',
-                        title: 'Tài khoản cá nhân',
-                        desc: 'Cập nhật họ tên hiển thị, số điện thoại và xem ngày tạo tài khoản, lần đăng nhập gần nhất.'
+                        title: 'Tài khoản cá nhân, Avatar & Hồ sơ cộng tác',
+                        desc: 'Chọn ảnh đại diện từ máy, cập nhật họ tên và bật/tắt những thông tin (Cấp bậc, Thành tựu, Bio, Email) bạn muốn cho đồng đội xem.'
                     },
                     {
                         url: '/Settings/Achievements',

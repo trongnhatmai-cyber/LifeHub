@@ -252,6 +252,7 @@ app.MapControllerRoute(
 // Đảm bảo schema các phân hệ & danh mục thành tựu tồn tại trước khi seed tài khoản và dữ liệu mẫu.
 await AdminPermissionSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 await TourSchemaInitializer.EnsureAsync(app.Services, app.Logger);
+await ProfileSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 await LifestylePlanSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 await TimeSchemaInitializer.EnsureAsync(app.Services, app.Logger);
 await AchievementService.EnsureCatalogAsync(app.Services, app.Logger);
