@@ -149,6 +149,8 @@ public sealed partial class AiAssistantToolService
                     priority = new { type = "string", @enum = new[] { "urgent", "high", "medium", "low" }, description = "Ưu tiên mới." },
                     status = new { type = "string", @enum = new[] { "todo", "in_progress", "review", "done" }, description = "Trạng thái mới." },
                     deadline = new { type = "string", description = "Hạn mới yyyy-MM-dd hoặc yyyy-MM-ddTHH:mm." },
+                    estimated_minutes = new { type = "integer", description = "Thời lượng ước tính mới (phút)." },
+                    category_keyword = new { type = "string", description = "Tên danh mục công việc mới." },
                     assignee_keyword = new { type = "string", description = "Tên/email thành viên phụ trách mới (trong dự án)." }
                 }
             }),
@@ -709,6 +711,20 @@ public sealed partial class AiAssistantToolService
             if (!TryParseDateTime(deadlineRaw, out var parsed))
                 return Fail("Định dạng hạn chót không hợp lệ.");
             task.Deadline = parsed;
+        }
+
+        var estMins = GetInt(args, "estimated_minutes");
+        if (estMins.HasValue && estMins.Value > 0)
+            task.EstimatedMinutes = Math.Clamp(estMins.Value, 1, 10000);
+
+        var catKw = GetString(args, "category_keyword")?.Trim();
+        if (!string.IsNullOrWhiteSpace(catKw))
+        {
+            var cats = await _context.TaskCategories.AsNoTracking()
+                .Where(c => c.UserId == userId)
+                .ToListAsync();
+            var matchedCat = cats.FirstOrDefault(c => c.Name.Contains(catKw, StringComparison.OrdinalIgnoreCase));
+            if (matchedCat != null) task.CategoryId = matchedCat.Id;
         }
 
         var assigneeKw = GetString(args, "assignee_keyword");

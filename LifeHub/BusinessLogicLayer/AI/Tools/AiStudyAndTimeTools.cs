@@ -141,15 +141,17 @@ public sealed partial class AiAssistantToolService
                     is_all_day = new { type = "boolean", description = "True nếu cả ngày." },
                     event_type = new { type = "string", @enum = new[] { "meeting", "study", "work", "project", "life", "personal", "other" }, description = "Loại lịch trình." },
                     location = new { type = "string", description = "Địa điểm/link." },
-                    description = new { type = "string", description = "Ghi chú thêm." },
-                    recurrence = new { type = "string", @enum = new[] { "none", "daily", "weekly", "monthly" }, description = "Chu kỳ lặp." }
+                    description = new { type = "string", description = "Ghi chú bổ sung (KHÔNG ghi giờ, địa điểm hay nhắc nhở vào đây)." },
+                    recurrence = new { type = "string", @enum = new[] { "none", "daily", "weekly", "monthly" }, description = "Chu kỳ lặp." },
+                    reminder_minutes = new { type = "integer", description = "Số phút nhắc trước giờ bắt đầu (VD: 5, 15, 30, 60; 0 = không nhắc)." },
+                    color = new { type = "string", description = "Mã màu hiển thị #RRGGBB (tùy chọn)." }
                 },
                 required = new[] { "title", "start_datetime" }
             }),
 
         new(
             "update_event",
-            "Chỉnh sửa lịch trình/sự kiện hiện có (đổi tên, dời ngày giờ, đổi địa điểm hoặc ghi chú).",
+            "Chỉnh sửa lịch trình/sự kiện hiện có (tên, ngày giờ, loại, lặp lại, nhắc nhở, màu sắc, địa điểm hoặc ghi chú).",
             new
             {
                 type = "object",
@@ -159,6 +161,13 @@ public sealed partial class AiAssistantToolService
                     title_keyword = new { type = "string", description = "Từ khóa tên sự kiện nếu chưa biết ID." },
                     new_title = new { type = "string", description = "Tên mới." },
                     start_datetime = new { type = "string", description = "Thời điểm bắt đầu mới yyyy-MM-ddTHH:mm." },
+                    end_date = new { type = "string", description = "Ngày kết thúc mới yyyy-MM-dd." },
+                    end_time = new { type = "string", description = "Giờ kết thúc mới HH:mm." },
+                    is_all_day = new { type = "boolean", description = "True nếu cả ngày." },
+                    event_type = new { type = "string", @enum = new[] { "meeting", "study", "work", "project", "life", "personal", "other" }, description = "Loại lịch trình mới." },
+                    recurrence = new { type = "string", @enum = new[] { "none", "daily", "weekly", "monthly" }, description = "Chu kỳ lặp mới." },
+                    reminder_minutes = new { type = "integer", description = "Số phút nhắc trước mới (0 = tắt nhắc nhở)." },
+                    color = new { type = "string", description = "Mã màu mới #RRGGBB." },
                     location = new { type = "string", description = "Địa điểm mới." },
                     description = new { type = "string", description = "Ghi chú mới." }
                 }
@@ -493,12 +502,17 @@ public sealed partial class AiAssistantToolService
             desc = string.IsNullOrWhiteSpace(desc) ? spanLabel : $"{spanLabel}. {desc}";
         }
 
+        var remMinutes = Math.Clamp(GetInt(args, "reminder_minutes") ?? 0, 0, 10080);
+        var rawColor = GetString(args, "color")?.Trim();
+        var safeColor = rawColor is { Length: 7 } c && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit)
+            ? c : "#0d9488";
+
         var ev = new Event
         {
             UserId = userId,
             Title = title,
             EventType = eventType,
-            Color = "#0d9488",
+            Color = safeColor,
             StartTime = isAllDay ? startDt.Date : startDt,
             EndTime = endDate,
             IsAllDay = isAllDay,
@@ -511,12 +525,21 @@ public sealed partial class AiAssistantToolService
         _context.Events.Add(ev);
         await _context.SaveChangesAsync();
 
+        if (remMinutes > 0)
+        {
+            await UpsertEventReminderAsync(userId, ev, remMinutes);
+            await _context.SaveChangesAsync();
+        }
+
         return Ok(new
         {
             eventId = ev.Id,
             title = ev.Title,
             eventType = ev.EventType,
             start = ev.StartTime.ToString("dd/MM/yyyy HH:mm"),
+            recurrence = ev.RecurrenceRule ?? "none",
+            reminderMinutes = remMinutes,
+            remindAt = remMinutes > 0 ? ev.StartTime.AddMinutes(-remMinutes).ToString("dd/MM/yyyy HH:mm") : null,
             location = ev.Location,
             url = "/Time/Events"
         });
@@ -545,6 +568,7 @@ public sealed partial class AiAssistantToolService
         }
 
         var startRaw = GetString(args, "start_datetime");
+        var startChanged = false;
         if (!string.IsNullOrWhiteSpace(startRaw))
         {
             if (!TryParseDateTime(startRaw, out var startDt))
@@ -552,23 +576,116 @@ public sealed partial class AiAssistantToolService
             ev.StartTime = startDt;
             if (ev.EndTime < DateOnly.FromDateTime(startDt))
                 ev.EndTime = DateOnly.FromDateTime(startDt);
+            startChanged = true;
         }
+
+        var endDateRaw = GetString(args, "end_date");
+        if (!string.IsNullOrWhiteSpace(endDateRaw))
+        {
+            if (!TryParseDate(endDateRaw, out var parsedEnd) || parsedEnd < DateOnly.FromDateTime(ev.StartTime))
+                return Fail("Ngày kết thúc mới không hợp lệ.");
+            ev.EndTime = parsedEnd;
+        }
+
+        var isAllDay = GetBool(args, "is_all_day");
+        if (isAllDay.HasValue) ev.IsAllDay = isAllDay.Value;
+
+        var rawType = GetString(args, "event_type")?.Trim().ToLowerInvariant();
+        if (rawType is "meeting" or "study" or "work" or "project" or "life" or "personal" or "other")
+            ev.EventType = rawType;
+
+        var rec = GetString(args, "recurrence")?.Trim().ToLowerInvariant();
+        if (rec != null)
+            ev.RecurrenceRule = rec is "daily" or "weekly" or "monthly" ? rec : null;
+
+        var rawColor = GetString(args, "color")?.Trim();
+        if (rawColor is { Length: 7 } c && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit))
+            ev.Color = c;
 
         var location = GetString(args, "location")?.Trim();
         if (location != null) ev.Location = location.Length == 0 ? null : (location.Length > 150 ? location[..150] : location);
 
         var desc = GetString(args, "description")?.Trim();
-        if (desc != null) ev.Description = desc.Length == 0 ? null : desc;
+        var endTimeStr = GetString(args, "end_time")?.Trim();
+        if (desc != null)
+        {
+            if (!ev.IsAllDay && !string.IsNullOrWhiteSpace(endTimeStr) && TryParseTime(endTimeStr, out var endT))
+            {
+                var spanLabel = $"Khung giờ: {ev.StartTime:HH:mm} - {endT:HH\\:mm}";
+                desc = desc.Length == 0 ? spanLabel : $"{spanLabel}. {desc}";
+            }
+            ev.Description = desc.Length == 0 ? null : desc;
+        }
+
+        var remMinutes = GetInt(args, "reminder_minutes");
+        if (remMinutes.HasValue)
+        {
+            await UpsertEventReminderAsync(userId, ev, Math.Clamp(remMinutes.Value, 0, 10080));
+        }
+        else if (startChanged)
+        {
+            var existingRem = await _context.Reminders
+                .FirstOrDefaultAsync(r => r.UserId == userId && r.RefType == "event" && r.RefId == ev.Id && r.OffsetMinutes.HasValue);
+            if (existingRem != null && existingRem.OffsetMinutes!.Value > 0)
+            {
+                existingRem.RemindAt = ev.StartTime.AddMinutes(-existingRem.OffsetMinutes.Value);
+                existingRem.IsSent = false;
+                existingRem.SentAt = null;
+            }
+        }
 
         await _context.SaveChangesAsync();
+
+        var activeRem = await _context.Reminders.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.UserId == userId && r.RefType == "event" && r.RefId == ev.Id && r.OffsetMinutes.HasValue);
 
         return Ok(new
         {
             eventId = ev.Id,
             title = ev.Title,
+            eventType = ev.EventType,
             start = ev.StartTime.ToString("dd/MM/yyyy HH:mm"),
+            reminderMinutes = activeRem?.OffsetMinutes ?? 0,
+            remindAt = activeRem != null ? activeRem.RemindAt.ToString("dd/MM/yyyy HH:mm") : null,
             location = ev.Location,
             url = "/Time/Events"
         });
+    }
+
+    private async Task UpsertEventReminderAsync(int userId, Event ev, int offsetMinutes)
+    {
+        var existing = await _context.Reminders
+            .Where(r => r.UserId == userId && r.RefType == "event" && r.RefId == ev.Id)
+            .ToListAsync();
+
+        if (offsetMinutes <= 0)
+        {
+            if (existing.Count > 0) _context.Reminders.RemoveRange(existing);
+            return;
+        }
+
+        var remindAt = ev.StartTime.AddMinutes(-offsetMinutes);
+        if (existing.Count > 0)
+        {
+            var first = existing[0];
+            first.OffsetMinutes = offsetMinutes;
+            first.RemindAt = remindAt;
+            first.IsSent = false;
+            first.SentAt = null;
+            if (existing.Count > 1) _context.Reminders.RemoveRange(existing.Skip(1));
+        }
+        else
+        {
+            _context.Reminders.Add(new LifeHub.Models.SystemManagement.Reminder
+            {
+                UserId = userId,
+                RefType = "event",
+                RefId = ev.Id,
+                OffsetMinutes = offsetMinutes,
+                RemindAt = remindAt,
+                IsSent = false,
+                CreatedAt = DateTime.Now
+            });
+        }
     }
 }

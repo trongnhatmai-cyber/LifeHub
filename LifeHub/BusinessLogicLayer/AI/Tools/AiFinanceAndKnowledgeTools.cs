@@ -38,6 +38,7 @@ public sealed partial class AiAssistantToolService
                 {
                     category_keyword = new { type = "string", description = "Tên danh mục chi tiêu (VD: Ăn uống, Di chuyển...)." },
                     limit_amount = new { type = "number", description = "Hạn mức ngân sách (> 0 VNĐ)." },
+                    alert_threshold_percent = new { type = "integer", description = "Ngưỡng % cảnh báo chi tiêu (1-100, mặc định 80)." },
                     month = new { type = "integer", description = "Tháng (mặc định tháng hiện tại)." },
                     year = new { type = "integer", description = "Năm (mặc định năm hiện tại)." }
                 },
@@ -209,12 +210,15 @@ public sealed partial class AiAssistantToolService
         var now = DateTime.Today;
         var month = Math.Clamp(GetInt(args, "month") ?? now.Month, 1, 12);
         var year = Math.Clamp(GetInt(args, "year") ?? now.Year, 2000, 2100);
+        var threshold = GetInt(args, "alert_threshold_percent");
+        var safeThreshold = threshold.HasValue ? Math.Clamp(threshold.Value, 1, 100) : 80;
 
         var existing = await _context.Budgets.FirstOrDefaultAsync(b =>
             b.UserId == userId && b.CategoryId == cat.Id && b.Month == month && b.Year == year);
         if (existing != null)
         {
             existing.LimitAmount = limit;
+            if (threshold.HasValue) existing.AlertThresholdPercent = safeThreshold;
         }
         else
         {
@@ -225,7 +229,7 @@ public sealed partial class AiAssistantToolService
                 LimitAmount = limit,
                 Month = month,
                 Year = year,
-                AlertThresholdPercent = 80
+                AlertThresholdPercent = safeThreshold
             };
             _context.Budgets.Add(existing);
         }

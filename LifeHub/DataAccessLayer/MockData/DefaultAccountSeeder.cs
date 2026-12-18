@@ -16,7 +16,7 @@ namespace LifeHub.DataAccessLayer.MockData
     /// </summary>
     public static class DefaultAccountSeeder
     {
-        public const string DevEmail = "admin@gmail.com";
+        public const string DevEmail = "lifehub2302@gmail.com";
         public const string DevPassword = "Admin@12345";
         public const string DevFullName = "Quản trị viên cấp cao";
         public const string SampleUserPassword = "User@12345";

@@ -795,6 +795,12 @@ namespace LifeHub.Controllers
             var act7d = lifeLogs7d.Sum(l => l.PhysicalActivityMinutes ?? 0);
             sb.AppendLine($"8) Lối sống: Hôm nay nước {(todayLife?.WaterMl ?? 0)} ml, ngủ {(todayLife?.SleepHours?.ToString("0.0") ?? "chưa ghi")} giờ, vận động {(todayLife?.PhysicalActivityMinutes ?? 0)} phút; Trung bình ngủ 7 ngày: {(avgSleep7d > 0 ? avgSleep7d.ToString("0.0") + " giờ" : "chưa có")}, tổng vận động 7 ngày: {act7d} phút; Kế hoạch sinh hoạt đang bật: {activePlansCount}.");
             sb.AppendLine($"9) Kiến thức & Tài liệu: {notesCount} ghi chú và {docsCount} tài liệu.");
+            sb.AppendLine();
+            sb.AppendLine("QUY TẮC GỌI TOOL & ĐIỀN THAM SỐ (BẮT BUỘC):");
+            sb.AppendLine("- Luôn tách và điền đúng từng thông tin vào đúng tham số cấu trúc của tool (ví dụ: title, start_datetime, end_time, reminder_minutes, location, recurrence, event_type, priority, deadline, estimated_minutes, category_keyword, alert_threshold_percent...).");
+            sb.AppendLine("- TUYỆT ĐỐI KHÔNG nhét thông tin nhắc nhở (như 'nhắc trước 15 phút'), ngày giờ, địa điểm hay lặp lại vào ô description/notes khi tool đã có tham số riêng. Nếu không có ghi chú phụ nào khác thì để description trống/null.");
+            sb.AppendLine("- Ví dụ chuẩn: User nói 'Đặt lịch đá banh 8h tối mai, nhắc trước 15 phút' -> gọi create_event(title='Đá banh', start_datetime='<ngày mai>T20:00', event_type='life', reminder_minutes=15), KHÔNG điền description.");
+            sb.AppendLine("- Nếu user nói giờ chưa rõ sáng/tối (VD '8 giờ'), hãy suy luận hợp lý theo giờ hiện tại/ngữ cảnh hoặc nêu rõ đã đặt 08:00 hay 20:00 trong câu trả lời.");
 
             return sb.ToString();
         }

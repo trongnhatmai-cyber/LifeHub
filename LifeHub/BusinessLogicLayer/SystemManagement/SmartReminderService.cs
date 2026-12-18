@@ -174,6 +174,41 @@ public sealed class SmartReminderService
             }
         }
 
+        // 1c. Nhắc nhở sự kiện (/Time) đã đến giờ nhắc (theo bảng Reminders)
+        var dueEventReminders = await _context.Reminders
+            .Where(r => r.UserId == userId
+                        && r.RefType == "event"
+                        && !r.IsSent
+                        && r.RemindAt <= now
+                        && r.RemindAt >= todayStart.AddDays(-1))
+            .ToListAsync();
+
+        if (dueEventReminders.Count > 0)
+        {
+            var evIds = dueEventReminders.Select(r => r.RefId).Distinct().ToList();
+            var evMap = await _context.Events.AsNoTracking()
+                .Where(e => e.UserId == userId && evIds.Contains(e.Id))
+                .ToDictionaryAsync(e => e.Id);
+
+            foreach (var r in dueEventReminders)
+            {
+                if (!evMap.TryGetValue(r.RefId, out var ev)) continue;
+                if (!AlreadySent("event_reminder", "event", ev.Id))
+                {
+                    var offsetText = r.OffsetMinutes is > 0
+                        ? $" (trước {r.OffsetMinutes.Value} phút)"
+                        : "";
+                    pendingItems.Add((
+                        "event_reminder", "event", ev.Id, "Thời gian",
+                        $"Sắp diễn ra: {ev.Title}",
+                        $"Sự kiện “{ev.Title}” bắt đầu lúc {ev.StartTime:HH:mm dd/MM}{offsetText}.",
+                        "/Time/Events"));
+                }
+                r.IsSent = true;
+                r.SentAt = now;
+            }
+        }
+
         if (pendingItems.Count == 0) return;
 
         var changed = false;
