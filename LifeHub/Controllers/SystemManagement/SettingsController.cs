@@ -61,6 +61,7 @@ namespace LifeHub.Controllers
         private readonly LifeHub.BusinessLogicLayer.SystemManagement.AchievementService _achievements;
         private readonly AuthService _authService;
         private readonly IEmailService _emailService;
+        private readonly IWebHostEnvironment _env;
         private const string PendingEmailVerifyAtKey = "PendingEmailVerifyAt";
         private const string PendingEmailVerifyAttemptsKey = "PendingEmailVerifyAttempts";
 
@@ -69,13 +70,15 @@ namespace LifeHub.Controllers
             LifeHub.BusinessLogicLayer.SystemManagement.SystemSettingsService systemSettings,
             LifeHub.BusinessLogicLayer.SystemManagement.AchievementService achievements,
             AuthService authService,
-            IEmailService emailService)
+            IEmailService emailService,
+            IWebHostEnvironment env)
         {
             _context = context;
             _systemSettings = systemSettings;
             _achievements = achievements;
             _authService = authService;
             _emailService = emailService;
+            _env = env;
         }
 
         // ---------------------------------------------------------------- helpers
@@ -163,10 +166,108 @@ namespace LifeHub.Controllers
             return Back(nameof(Profile), ok: "Đã lưu thông tin cá nhân.");
         }
 
+        // Tải ảnh đại diện từ thư mục máy cá nhân (JPG/PNG/WebP <= 2MB)
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UploadAvatar(IFormFile? avatarFile)
+        {
+            var check = await LifeHub.BusinessLogicLayer.SystemManagement.PublicProfileHelper.ValidateAvatarFileAsync(avatarFile);
+            if (!check.Ok || check.NormalizedExt == null)
+                return Back(nameof(Profile), error: check.Error);
+
+            var userId = User.GetUserId();
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user == null) return Back(nameof(Profile), error: "Không tìm thấy tài khoản.");
+
+            var webRoot = string.IsNullOrWhiteSpace(_env.WebRootPath)
+                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")
+                : _env.WebRootPath;
+            var avatarDir = Path.Combine(webRoot, "uploads", "avatars");
+            Directory.CreateDirectory(avatarDir);
+
+            var fileName = $"u_{userId}_{Guid.NewGuid():N}{check.NormalizedExt}";
+            var fullPath = Path.Combine(avatarDir, fileName);
+
+            await using (var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await avatarFile!.CopyToAsync(fs);
+            }
+
+            DeleteOldLocalAvatar(webRoot, user.AvatarUrl);
+            user.AvatarUrl = $"/uploads/avatars/{fileName}";
+            user.UpdatedAt = DateTime.Now;
+            Log(userId, "update", "Cập nhật ảnh đại diện cá nhân");
+            await _context.SaveChangesAsync();
+
+            return Back(nameof(Profile), ok: "Đã cập nhật ảnh đại diện mới.");
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveAvatar()
+        {
+            var userId = User.GetUserId();
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user == null) return Back(nameof(Profile), error: "Không tìm thấy tài khoản.");
+
+            var webRoot = string.IsNullOrWhiteSpace(_env.WebRootPath)
+                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")
+                : _env.WebRootPath;
+            DeleteOldLocalAvatar(webRoot, user.AvatarUrl);
+
+            user.AvatarUrl = null;
+            user.UpdatedAt = DateTime.Now;
+            Log(userId, "update", "Xóa ảnh đại diện về mặc định");
+            await _context.SaveChangesAsync();
+
+            return Back(nameof(Profile), ok: "Đã gỡ ảnh đại diện.");
+        }
+
+        // Lưu Bio và quyền bật/tắt thông tin hiển thị cho đồng đội (Cấp bậc, Thành tựu, Email...)
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdatePublicProfile(UpdatePublicProfileInput input)
+        {
+            if (!ModelState.IsValid)
+                return Back(nameof(Profile), error: "Nội dung giới thiệu bản thân tối đa 280 ký tự.");
+
+            var userId = User.GetUserId();
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user == null) return Back(nameof(Profile), error: "Không tìm thấy tài khoản.");
+
+            var settings = await GetSettingsAsync(userId);
+            user.Bio = string.IsNullOrWhiteSpace(input.Bio) ? null : input.Bio.Trim();
+            user.UpdatedAt = DateTime.Now;
+            settings.PublicProfileOptions = LifeHub.BusinessLogicLayer.SystemManagement.PublicProfileHelper.SerializePrivacy(
+                input.EnablePublicProfile,
+                input.ShowBio,
+                input.ShowLevel,
+                input.ShowAchievements,
+                input.ShowEmail);
+
+            Log(userId, "update", "Cập nhật quyền hiển thị hồ sơ cộng tác");
+            await _context.SaveChangesAsync();
+
+            return Back(nameof(Profile), ok: "Đã lưu cài đặt hồ sơ cộng tác.");
+        }
+
+        private static void DeleteOldLocalAvatar(string webRoot, string? avatarUrl)
+        {
+            if (string.IsNullOrWhiteSpace(avatarUrl) || !avatarUrl.StartsWith("/uploads/avatars/", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var rel = avatarUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+            var full = Path.GetFullPath(Path.Combine(webRoot, rel));
+            var allowedRoot = Path.GetFullPath(Path.Combine(webRoot, "uploads", "avatars"));
+            if (full.StartsWith(allowedRoot, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(full))
+            {
+                try { System.IO.File.Delete(full); } catch (IOException) { }
+            }
+        }
+
         private async Task<ProfileViewModel> BuildProfileAsync()
         {
             var userId = User.GetUserId();
             var user = await _context.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
+            var settings = await GetSettingsAsync(userId);
+            var privacy = LifeHub.BusinessLogicLayer.SystemManagement.PublicProfileHelper.ParsePrivacy(settings.PublicProfileOptions);
             var tokens = await _context.UserTokens.AsNoTracking()
                 .Where(t => t.UserId == userId).OrderByDescending(t => t.CreatedAt).Take(10)
                 .Select(t => new SecurityTokenItem { TokenType = t.TokenType, CreatedAt = t.CreatedAt, ExpiresAt = t.ExpiresAt, UsedAt = t.UsedAt })
@@ -183,9 +284,17 @@ namespace LifeHub.Controllers
 
             return new ProfileViewModel
             {
+                UserId = user.Id,
                 FullName = user.FullName,
                 Email = user.Email,
                 PhoneNumber = user.PhoneNumber,
+                AvatarUrl = user.AvatarUrl,
+                Bio = user.Bio,
+                EnablePublicProfile = privacy.Enabled,
+                ShowBio = privacy.ShowBio,
+                ShowLevel = privacy.ShowLevel,
+                ShowAchievements = privacy.ShowAchievements,
+                ShowEmail = privacy.ShowEmail,
                 EmailVerified = user.EmailVerified,
                 GoogleLinked = !string.IsNullOrWhiteSpace(user.GoogleSubject),
                 RoleLabel = user.Role == UserRole.Admin ? "Quản trị viên" : "Người dùng",

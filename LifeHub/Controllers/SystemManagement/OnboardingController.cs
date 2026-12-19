@@ -32,15 +32,15 @@ namespace LifeHub.Controllers
         {
             new("overview",  1,  "Tổng quan hệ thống (Sơ lược 12 mục)", "Dạo 1 vòng qua Dashboard, toàn bộ 11 phân hệ chính, Thông báo và Cài đặt.", "/Dashboard",    "i-grid",         "study",     17),
             new("study",     2,  "Học tập (7 màn hình con)",           "Tổng quan, Học kỳ, Môn học, Thời khóa biểu, Bài tập, Điểm số & Tài liệu.", "/Study",        "i-book",         "study",     16),
-            new("task",      3,  "Công việc (3 màn hình con)",         "Tổng quan, Bảng Kanban 4 cột kéo thả và Quản lý danh mục công việc.",       "/Task",         "i-check-square", "task",      9),
+            new("task",      3,  "Công việc (3 màn hình con)",         "Tổng quan, Nhập việc từ Zalo AI, Bảng Kanban 4 cột và Danh mục.",       "/Task",         "i-check-square", "task",      10),
             new("project",   4,  "Dự án nhóm (3 màn hình con)",        "Tổng quan, Danh sách dự án và Không gian chi tiết nhóm / cột mốc.",        "/Project",      "i-folder",       "project",   10),
             new("time",      5,  "Lịch và thời gian (4 màn hình con)", "Tổng quan ngày, Lịch cá nhân, Sự kiện và Đồng hồ tập trung Pomodoro.",      "/Time",         "i-calendar",     "time",      11),
             new("finance",   6,  "Tài chính (5 màn hình con)",         "Tổng quan, Giao dịch, Danh mục & Ngân sách, Ví tiền & Quỹ tiết kiệm.",      "/Finance",      "i-wallet",       "finance",   11),
             new("goal",      7,  "Mục tiêu OKR (5 màn hình con)",      "Tổng quan, Danh sách mục tiêu, Kết quả then chốt, Tiến độ & Đánh giá.",     "/Goal",         "i-target",       "goal",      11),
             new("habit",     8,  "Thói quen (5 màn hình con)",         "Tổng quan, Danh sách thói quen, Check-in, Chuỗi Streak & Thống kê.",        "/Habit",        "i-flame",        "habit",     11),
             new("knowledge", 9,  "Kiến thức & tài liệu (5 màn hình)",  "Tổng quan, Thư viện ghi chú, Rich-text Editor, Thư mục & Google Drive.",     "/Knowledge",    "i-file",         "knowledge", 11),
-            new("lifestyle", 10, "Sinh hoạt cá nhân (4 màn hình con)", "Tổng quan, Giấc ngủ, Hoạt động thể chất và Kế hoạch sinh hoạt theo thứ.",    "/Lifestyle",    "i-heart",        "lifestyle", 9),
-            new("ai",        11, "Trợ lý AI",                          "Tạo hội thoại, ngữ cảnh dữ liệu cá nhân và hỏi đáp cùng Ollama AI.",         "/AI",           "i-sparkle",      "ai",        6),
+            new("lifestyle", 10, "Sinh hoạt cá nhân (4 màn hình con)", "Tổng quan, Gợi ý Thực đơn AI, Giấc ngủ, Vận động & Kế hoạch theo thứ.",  "/Lifestyle",    "i-heart",        "lifestyle", 10),
+            new("ai",        11, "Trợ lý AI",                          "Chat để AI tự thêm việc/lịch/thu chi, nhập việc từ Zalo & lịch sử.",       "/AI",           "i-sparkle",      "ai",        7),
             new("report",    12, "Thống kê & báo cáo (7 màn hình)",    "7 biểu đồ phân tích theo kỳ (7d–12m) và xuất file CSV / lưu PDF.",          "/Report",       "i-chart",        "report",    9),
             new("settings",  13, "Thông báo & Cài đặt (10 màn hình)",  "Trung tâm Thông báo, Hồ sơ, Điểm danh Thành tựu, Bảo mật OTP & Trợ giúp.",   "/Notification", "i-settings",     "study",     14)
         };

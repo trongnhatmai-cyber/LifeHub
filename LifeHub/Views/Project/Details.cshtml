@@ -552,9 +552,25 @@
                 var dragChip = canDragChip ? "true" : "false";
 
                 <div class="member-chip" data-member-chip data-user-id="@mb.UserId" data-name="@mb.Name" draggable="@dragChip" title="@mb.Email">
-                    <span class="member-chip-avatar">@mb.Initial</span>
+                    <span class="member-chip-avatar">
+                        @if (!string.IsNullOrWhiteSpace(mb.AvatarUrl))
+                        {
+                            <img src="@mb.AvatarUrl" alt="@mb.Name" />
+                        }
+                        else
+                        {
+                            @mb.Initial
+                        }
+                    </span>
                     <span class="member-chip-info">
-                        <strong>@mb.Name@(mb.IsCurrentUser ? " (bạn)" : "")</strong>
+                        @if (mb.UserId > 0)
+                        {
+                            <a asp-controller="MemberProfile" asp-action="Member" asp-route-id="@mb.UserId" class="member-chip-link"><strong>@mb.Name@(mb.IsCurrentUser ? " (bạn)" : "")</strong></a>
+                        }
+                        else
+                        {
+                            <strong>@mb.Name@(mb.IsCurrentUser ? " (bạn)" : "")</strong>
+                        }
                         <small>@mb.Role · <span data-open-count>@mb.OpenTaskCount</span> việc đang mở</small>
                     </span>
                     @if (d.CanManage && !mb.IsCurrentUser)

@@ -39,4 +39,10 @@ public class UserSettings
     /// Chuỗi CSV lưu tiến độ các phần hướng dẫn (Onboarding Tour) của Admin (VD: "_prompted,admin_overview,admin_users").
     /// </summary>
     public string? AdminTourCompletedParts { get; set; }
+
+    /// <summary>
+    /// Cấu hình hiển thị Hồ sơ cộng tác cho đồng đội (CSV: enabled,bio,level,achievements,email hoặc "locked").
+    /// NULL mặc định tương đương "enabled,bio,level,achievements" (Email mặc định ẩn).
+    /// </summary>
+    public string? PublicProfileOptions { get; set; }
 }

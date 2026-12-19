@@ -94,9 +94,17 @@ namespace LifeHub.Models.ViewModels.SystemManagement
     // ======================= HỒ SƠ (users, user_tokens) =======================
     public class ProfileViewModel
     {
+        public int UserId { get; set; }
         public string FullName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string? PhoneNumber { get; set; }
+        public string? AvatarUrl { get; set; }
+        public string? Bio { get; set; }
+        public bool EnablePublicProfile { get; set; } = true;
+        public bool ShowBio { get; set; } = true;
+        public bool ShowLevel { get; set; } = true;
+        public bool ShowAchievements { get; set; } = true;
+        public bool ShowEmail { get; set; }
         public bool EmailVerified { get; set; }
         public bool GoogleLinked { get; set; }
         public string RoleLabel { get; set; } = "Người dùng";
@@ -114,6 +122,40 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public int VerifyCooldownSecondsRemaining { get; set; }
 
         public List<SecurityTokenItem> SecurityTokens { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Trang Hồ sơ cộng tác giới hạn quyền xem dành cho thành viên chung Dự án / Chia sẻ (khác với /Settings/Profile cá nhân).
+    /// </summary>
+    public class CollaboratorProfileViewModel
+    {
+        public int TargetUserId { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string? AvatarUrl { get; set; }
+        public string Initial => string.IsNullOrWhiteSpace(FullName) ? "?" : FullName.Trim()[0].ToString().ToUpperInvariant();
+        public DateTime MemberSince { get; set; }
+
+        public bool IsSelfPreview { get; set; }
+        public bool CanAccessProfile { get; set; }
+        public bool IsProfileLocked { get; set; }
+        public List<string> SharedProjectNames { get; set; } = new();
+        public int SharedItemCount { get; set; }
+
+        public bool ShowBio { get; set; }
+        public string? Bio { get; set; }
+
+        public bool ShowLevel { get; set; }
+        public int RankLevel { get; set; } = 1;
+        public string RankTitle { get; set; } = string.Empty;
+        public string RankIcon { get; set; } = "🌱";
+        public int TotalPoints { get; set; }
+        public int CheckinStreak { get; set; }
+
+        public bool ShowAchievements { get; set; }
+        public List<AchievementItem> EarnedBadges { get; set; } = new();
+
+        public bool ShowEmail { get; set; }
+        public string? Email { get; set; }
     }
 
     public class SecurityTokenItem

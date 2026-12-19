@@ -841,9 +841,10 @@ public class ApplicationDbContext :DbContext
         modelBuilder.Entity<UserSettings>(entity =>
         {
             entity.ToTable("user_settings");
-            // Ánh xạ cột lưu tiến độ hướng dẫn Onboarding (User 13 phần & Admin 7 phần)
+            // Ánh xạ cột lưu tiến độ hướng dẫn Onboarding (User 13 phần & Admin 7 phần) & quyền hiển thị hồ sơ cộng tác
             entity.Property(x => x.TourCompletedParts).HasColumnName("tour_completed_parts").HasMaxLength(500);
             entity.Property(x => x.AdminTourCompletedParts).HasColumnName("admin_tour_completed_parts").HasMaxLength(500);
+            entity.Property(x => x.PublicProfileOptions).HasColumnName("public_profile_options").HasMaxLength(300);
         });
         modelBuilder.Entity<UserToken>().ToTable("user_tokens");
         modelBuilder.Entity<Notification>().ToTable("notifications");
@@ -998,6 +999,11 @@ public class ApplicationDbContext :DbContext
             entity.Property(u => u.AvatarUrl)
                 .HasColumnType("nvarchar(255)")
                 .HasMaxLength(255);
+
+            entity.Property(u => u.Bio)
+                .HasColumnName("bio")
+                .HasColumnType("nvarchar(300)")
+                .HasMaxLength(300);
 
             entity.Property(u => u.EmailVerified)
                 .HasDefaultValue(false);

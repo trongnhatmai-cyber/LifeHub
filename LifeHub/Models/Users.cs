@@ -24,6 +24,8 @@ public class User
 
     public string? AvatarUrl { get; set; }
 
+    public string? Bio { get; set; }
+
     public bool EmailVerified { get; set; } = false;
 
     public bool Active { get; set; } = true;

@@ -74,4 +74,15 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         /// <summary>Phân hệ người dùng đang gặp vấn đề (không bắt buộc, được đối chiếu với danh sách cho phép ở server).</summary>
         public string? Module { get; set; }
     }
+
+    /// <summary>Form "Hồ sơ cộng tác &amp; Quyền hiển thị" (users.bio + user_settings.public_profile_options).</summary>
+    public class UpdatePublicProfileInput
+    {
+        [StringLength(280)] public string? Bio { get; set; }
+        public bool EnablePublicProfile { get; set; }
+        public bool ShowBio { get; set; }
+        public bool ShowLevel { get; set; }
+        public bool ShowAchievements { get; set; }
+        public bool ShowEmail { get; set; }
+    }
 }

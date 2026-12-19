@@ -12,15 +12,41 @@
 </header>
 
 <section class="settings-card">
-    <div class="settings-profile">
-        <span class="settings-avatar" aria-hidden="true">@Model.Initial</span>
-        <div>
-            <strong>@Model.FullName</strong>
-            <small>@Model.Email</small>
-            <div class="settings-badges">
-                <span class="status st-info">@Model.RoleLabel</span>
-                <span class="status @(Model.EmailVerified ? "st-success" : "st-warn")">@(Model.EmailVerified ? "Email đã xác thực" : "Email chưa xác thực")</span>
+    <div class="settings-avatar-wrap">
+        <div class="settings-profile">
+            <span class="settings-avatar">
+                @if (!string.IsNullOrWhiteSpace(Model.AvatarUrl))
+                {
+                    <img src="@Model.AvatarUrl" alt="@Model.FullName" />
+                }
+                else
+                {
+                    @Model.Initial
+                }
+            </span>
+            <div>
+                <strong>@Model.FullName</strong>
+                <small>@Model.Email</small>
+                <div class="settings-badges">
+                    <span class="status st-info">@Model.RoleLabel</span>
+                    <span class="status @(Model.EmailVerified ? "st-success" : "st-warn")">@(Model.EmailVerified ? "Email đã xác thực" : "Email chưa xác thực")</span>
+                </div>
             </div>
+        </div>
+
+        <div class="settings-avatar-actions">
+            <form asp-controller="Settings" asp-action="UploadAvatar" method="post" enctype="multipart/form-data" class="inline-form">
+                <label class="settings-btn settings-file-btn">
+                    <span>Chọn ảnh từ máy...</span>
+                    <input type="file" name="avatarFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onchange="if(this.files &amp;&amp; this.files.length){this.form.submit();}" />
+                </label>
+            </form>
+            @if (!string.IsNullOrWhiteSpace(Model.AvatarUrl))
+            {
+                <form asp-controller="Settings" asp-action="RemoveAvatar" method="post" class="inline-form">
+                    <button type="submit" class="settings-btn">Gỡ ảnh</button>
+                </form>
+            }
         </div>
     </div>
 
@@ -45,6 +71,82 @@
 
         <div class="settings-actions">
             <button type="submit" class="settings-btn primary">Lưu thay đổi</button>
+        </div>
+    </form>
+</section>
+
+<section class="settings-card" id="collaboratorProfile">
+    <div class="section-heading">
+        <div>
+            <h3>Hồ sơ cộng tác &amp; Quyền hiển thị</h3>
+            <p>Chọn thông tin bạn muốn cho đồng đội chung Dự án hoặc Chia sẻ xem (tách biệt hoàn toàn với hồ sơ cá nhân).</p>
+        </div>
+        <a asp-controller="MemberProfile" asp-action="Member" asp-route-id="@Model.UserId" class="settings-btn">Xem trước trang của tôi →</a>
+    </div>
+
+    <form asp-controller="Settings" asp-action="UpdatePublicProfile" method="post" class="settings-form">
+        <div class="field">
+            <label for="Bio">Lời giới thiệu ngắn (Bio)</label>
+            <textarea id="Bio" name="Bio" maxlength="280" placeholder="VD: Sinh viên năm 3 CNTT · Yêu thích quản lý thời gian &amp; làm việc nhóm...">@Model.Bio</textarea>
+        </div>
+
+        <div class="settings-switch-row">
+            <div class="settings-switch-text">
+                <strong>Mở Hồ sơ cộng tác cho đồng đội</strong>
+                <small>Tắt mục này để khóa toàn bộ thông tin bên dưới (chỉ giữ tên &amp; ảnh đại diện).</small>
+            </div>
+            <label class="settings-switch" aria-label="Mở Hồ sơ cộng tác">
+                <input type="checkbox" name="EnablePublicProfile" value="true" checked="@Model.EnablePublicProfile" />
+                <span aria-hidden="true"></span>
+            </label>
+        </div>
+
+        <div class="settings-switch-row">
+            <div class="settings-switch-text">
+                <strong>Hiển thị Lời giới thiệu (Bio)</strong>
+                <small>Cho phép đồng đội đọc dòng giới thiệu bản thân của bạn.</small>
+            </div>
+            <label class="settings-switch" aria-label="Hiển thị Bio">
+                <input type="checkbox" name="ShowBio" value="true" checked="@Model.ShowBio" />
+                <span aria-hidden="true"></span>
+            </label>
+        </div>
+
+        <div class="settings-switch-row">
+            <div class="settings-switch-text">
+                <strong>Hiển thị Cấp bậc (Level) &amp; Điểm</strong>
+                <small>Công khai cấp danh hiệu LifeHub và chuỗi điểm danh của bạn.</small>
+            </div>
+            <label class="settings-switch" aria-label="Hiển thị Cấp bậc">
+                <input type="checkbox" name="ShowLevel" value="true" checked="@Model.ShowLevel" />
+                <span aria-hidden="true"></span>
+            </label>
+        </div>
+
+        <div class="settings-switch-row">
+            <div class="settings-switch-text">
+                <strong>Hiển thị Huy hiệu Thành tựu đã đạt</strong>
+                <small>Khoá hoặc mở danh sách huy hiệu thành tựu đã mở khóa.</small>
+            </div>
+            <label class="settings-switch" aria-label="Hiển thị Huy hiệu Thành tựu">
+                <input type="checkbox" name="ShowAchievements" value="true" checked="@Model.ShowAchievements" />
+                <span aria-hidden="true"></span>
+            </label>
+        </div>
+
+        <div class="settings-switch-row">
+            <div class="settings-switch-text">
+                <strong>Hiển thị Email liên hệ</strong>
+                <small>Mặc định tắt để bảo vệ riêng tư; bật nếu muốn đồng đội dễ liên lạc.</small>
+            </div>
+            <label class="settings-switch" aria-label="Hiển thị Email">
+                <input type="checkbox" name="ShowEmail" value="true" checked="@Model.ShowEmail" />
+                <span aria-hidden="true"></span>
+            </label>
+        </div>
+
+        <div class="settings-actions">
+            <button type="submit" class="settings-btn primary">Lưu quyền hiển thị</button>
         </div>
     </form>
 </section>
