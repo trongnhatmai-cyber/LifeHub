@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using LifeHub.BusinessLogicLayer.Services;
 using LifeHub.DataAccessLayer;
 using LifeHub.Models.SystemManagement;
@@ -7,14 +8,16 @@ namespace LifeHub.BusinessLogicLayer.SystemManagement;
 
 /// <summary>
 /// Tự động tạo nhắc nhở thông minh (tối đa 1 lần/ngày mỗi mục) khi người dùng bật NotifyPush
-/// và gửi email tóm tắt nhắc nhở khi người dùng bật NotifyEmail:
+/// và gửi email tóm tắt ngày / nhắc sự kiện khi người dùng chủ động bật NotifyEmail:
 /// - Công việc sắp đến hạn hôm nay hoặc quá hạn gần đây
 /// - Mục tiêu sắp đến hạn hoặc quá hạn
 /// - Bài tập sắp nộp trong 48 giờ tới
 /// - Ngân sách tháng chạm ngưỡng cảnh báo hoặc vượt hạn mức
+/// - Nhắc nhở sự kiện (/Time) đến giờ nhắc theo bảng Reminders
 /// </summary>
 public sealed class SmartReminderService
 {
+    private static readonly ConcurrentDictionary<int, SemaphoreSlim> UserLocks = new();
     private readonly ApplicationDbContext _context;
     private readonly IEmailService _emailService;
 
@@ -28,6 +31,20 @@ public sealed class SmartReminderService
     {
         if (userId <= 0) return;
 
+        var gate = UserLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        try
+        {
+            await SyncForUserCoreAsync(userId);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task SyncForUserCoreAsync(int userId)
+    {
         var user = await _context.Users.AsNoTracking()
             .Where(u => u.Id == userId && u.Active)
             .Select(u => new { u.Id, u.Email, u.FullName })
@@ -40,7 +57,8 @@ public sealed class SmartReminderService
             .FirstOrDefaultAsync();
 
         var notifyPush = prefs?.NotifyPush ?? true;
-        var notifyEmail = prefs?.NotifyEmail ?? true;
+        // Email tóm tắt ngày / nhắc qua Gmail mặc định TẮT, chỉ gửi khi người dùng chủ động bật NotifyEmail.
+        var notifyEmail = prefs?.NotifyEmail ?? false;
         if (!notifyPush && !notifyEmail) return;
 
         var now = DateTime.Now;
@@ -209,9 +227,14 @@ public sealed class SmartReminderService
             }
         }
 
-        if (pendingItems.Count == 0) return;
+        var hasReminderUpdates = dueEventReminders.Any(r => r.IsSent);
+        if (pendingItems.Count == 0)
+        {
+            if (hasReminderUpdates) await _context.SaveChangesAsync();
+            return;
+        }
 
-        var changed = false;
+        var changed = hasReminderUpdates;
         if (notifyPush)
         {
             foreach (var item in pendingItems)
@@ -232,22 +255,38 @@ public sealed class SmartReminderService
             changed = true;
         }
 
-        if (notifyEmail && !alreadyEmailedToday && !string.IsNullOrWhiteSpace(user.Email))
+        if (notifyEmail && !string.IsNullOrWhiteSpace(user.Email))
         {
-            var digest = pendingItems
-                .Select(i => new EmailNotificationDigestItem(i.Category, i.Title, i.Message, i.LinkUrl))
-                .ToList();
-            var emailRes = await _emailService.SendReminderDigestEmailAsync(user.Email, user.FullName, digest);
-            if (emailRes.Success)
+            if (!alreadyEmailedToday)
             {
-                _context.SystemLogs.Add(new SystemLog
+                var digest = pendingItems
+                    .Select(i => new EmailNotificationDigestItem(i.Category, i.Title, i.Message, i.LinkUrl))
+                    .ToList();
+                var emailRes = await _emailService.SendReminderDigestEmailAsync(user.Email, user.FullName, digest);
+                if (emailRes.Success)
                 {
-                    UserId = userId,
-                    Action = "email_digest",
-                    Details = $"Đã gửi tóm tắt {digest.Count} nhắc nhở qua email tới {user.Email}",
-                    CreatedAt = now
-                });
-                changed = true;
+                    _context.SystemLogs.Add(new SystemLog
+                    {
+                        UserId = userId,
+                        Action = "email_digest",
+                        Details = $"Đã gửi tóm tắt {digest.Count} nhắc nhở qua email tới {user.Email}",
+                        CreatedAt = now
+                    });
+                    changed = true;
+                }
+            }
+            else
+            {
+                // Nếu hôm nay đã gửi email tóm tắt ngày rồi nhưng vừa có sự kiện đến giờ nhắc,
+                // vẫn gửi email nhắc riêng cho sự kiện mới đến giờ đó.
+                var newEventItems = pendingItems
+                    .Where(i => i.Type == "event_reminder")
+                    .Select(i => new EmailNotificationDigestItem(i.Category, i.Title, i.Message, i.LinkUrl))
+                    .ToList();
+                if (newEventItems.Count > 0)
+                {
+                    await _emailService.SendReminderDigestEmailAsync(user.Email, user.FullName, newEventItems);
+                }
             }
         }
 

@@ -134,7 +134,7 @@ namespace LifeHub.Models.ViewModels.SystemManagement
         public string ThemeMode { get; set; } = "light";               // light / dark / system
         public string Language { get; set; } = "vi";
         public string Timezone { get; set; } = "Asia/Ho_Chi_Minh";
-        public bool NotifyEmail { get; set; } = true;
+        public bool NotifyEmail { get; set; } = false;
         public bool NotifyPush { get; set; } = true;
         public string UserEmail { get; set; } = string.Empty;
         public bool EmailSmtpConfigured { get; set; }

@@ -196,6 +196,123 @@ public sealed partial class AiAssistantToolService
                     content = new { type = "string", description = "Nội dung bình luận." }
                 },
                 required = new[] { "content" }
+            }),
+
+        new(
+            "delete_task",
+            "Xóa một công việc (Task) và các việc con/bình luận liên quan.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    task_id = new { type = "integer", description = "ID của task." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên task nếu chưa biết ID." }
+                }
+            }),
+
+        new(
+            "create_task_category",
+            "Tạo danh mục công việc (TaskCategory) mới.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    name = new { type = "string", description = "Tên danh mục (tối đa 50 ký tự)." },
+                    color = new { type = "string", description = "Mã màu #RRGGBB (mặc định #8B9CF6)." },
+                    description = new { type = "string", description = "Mô tả ngắn." }
+                },
+                required = new[] { "name" }
+            }),
+
+        new(
+            "update_task_category",
+            "Sửa tên, màu sắc hoặc mô tả của danh mục công việc.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    category_id = new { type = "integer", description = "ID danh mục." },
+                    name_keyword = new { type = "string", description = "Tên danh mục hiện tại." },
+                    new_name = new { type = "string", description = "Tên mới." },
+                    color = new { type = "string", description = "Mã màu mới #RRGGBB." },
+                    description = new { type = "string", description = "Mô tả mới." }
+                }
+            }),
+
+        new(
+            "delete_task_category",
+            "Xóa một danh mục công việc (các task thuộc danh mục sẽ chuyển về chưa phân loại).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    category_id = new { type = "integer", description = "ID danh mục." },
+                    name_keyword = new { type = "string", description = "Tên danh mục." }
+                }
+            }),
+
+        new(
+            "delete_project",
+            "Xóa một dự án (chỉ người tạo dự án thực hiện được).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    project_id = new { type = "integer", description = "ID dự án." },
+                    project_keyword = new { type = "string", description = "Tên dự án." }
+                }
+            }),
+
+        new(
+            "update_project_milestone",
+            "Sửa tên hoặc hạn chót của một cột mốc (Milestone) trong dự án.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    project_id = new { type = "integer", description = "ID dự án." },
+                    project_keyword = new { type = "string", description = "Tên dự án." },
+                    milestone_id = new { type = "integer", description = "ID cột mốc." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên cột mốc." },
+                    new_title = new { type = "string", description = "Tên cột mốc mới." },
+                    due_date = new { type = "string", description = "Hạn mới yyyy-MM-dd." }
+                }
+            }),
+
+        new(
+            "delete_project_milestone",
+            "Xóa một cột mốc (Milestone) khỏi dự án.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    project_id = new { type = "integer", description = "ID dự án." },
+                    project_keyword = new { type = "string", description = "Tên dự án." },
+                    milestone_id = new { type = "integer", description = "ID cột mốc." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên cột mốc." }
+                }
+            }),
+
+        new(
+            "remove_project_member",
+            "Xóa một thành viên khỏi dự án (chỉ Manager/chủ dự án thực hiện được).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    project_id = new { type = "integer", description = "ID dự án." },
+                    project_keyword = new { type = "string", description = "Tên dự án." },
+                    member_keyword = new { type = "string", description = "Tên hoặc email thành viên cần xóa." }
+                },
+                required = new[] { "member_keyword" }
             })
     };
 
@@ -917,5 +1034,183 @@ public sealed partial class AiAssistantToolService
         if (totalTasks > 0) return (int)Math.Round(doneTasks * 100.0 / totalTasks);
         if (totalMilestones > 0) return (int)Math.Round(doneMilestones * 100.0 / totalMilestones);
         return string.Equals(status, "completed", StringComparison.OrdinalIgnoreCase) ? 100 : 0;
+    }
+
+    private async Task<object> DeleteTaskAsync(int userId, JsonElement args)
+    {
+        var task = await ResolveTaskAsync(userId, args);
+        if (task == null) return Fail("Không tìm thấy công việc cần xóa.");
+        if (task.ProjectId.HasValue && !await CanEditProjectAsync(task.ProjectId.Value, userId))
+            return Fail("Bạn không có quyền xóa công việc thuộc dự án này.");
+
+        var subtasks = await _context.Tasks.Where(t => t.ParentTaskId == task.Id).ToListAsync();
+        var allIds = subtasks.Select(s => s.Id).Append(task.Id).ToList();
+        var comments = await _context.TaskComments.Where(c => allIds.Contains(c.TaskId)).ToListAsync();
+        if (comments.Count > 0) _context.TaskComments.RemoveRange(comments);
+        if (subtasks.Count > 0) _context.Tasks.RemoveRange(subtasks);
+        _context.Tasks.Remove(task);
+        await _context.SaveChangesAsync();
+        if (task.ProjectId.HasValue) await SyncProjectProgressAsync(task.ProjectId.Value);
+
+        return Ok(new { deleted = true, taskId = task.Id, title = task.Title, url = "/Task" });
+    }
+
+    private async Task<object> CreateTaskCategoryAsync(int userId, JsonElement args)
+    {
+        var name = (GetString(args, "name") ?? string.Empty).Trim();
+        if (name.Length is < 1 or > 50) return Fail("Tên danh mục phải từ 1 đến 50 ký tự.");
+        var rawColor = GetString(args, "color")?.Trim();
+        var color = rawColor is { Length: 7 } c && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit) ? c : "#8B9CF6";
+        var desc = GetString(args, "description")?.Trim();
+
+        var cat = new TaskCategory
+        {
+            UserId = userId,
+            Name = name,
+            Color = color,
+            Description = string.IsNullOrWhiteSpace(desc) ? null : desc
+        };
+        _context.TaskCategories.Add(cat);
+        await _context.SaveChangesAsync();
+        return Ok(new { categoryId = cat.Id, name = cat.Name, color = cat.Color, url = "/Task/Category" });
+    }
+
+    private async Task<TaskCategory?> ResolveTaskCategoryAsync(int userId, JsonElement args)
+    {
+        var cid = GetInt(args, "category_id");
+        if (cid.HasValue && cid.Value > 0)
+            return await _context.TaskCategories.FirstOrDefaultAsync(c => c.Id == cid.Value && c.UserId == userId);
+
+        var kw = GetString(args, "name_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.TaskCategories.Where(c => c.UserId == userId).ToListAsync();
+        return list.FirstOrDefault(c => c.Name.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateTaskCategoryAsync(int userId, JsonElement args)
+    {
+        var cat = await ResolveTaskCategoryAsync(userId, args);
+        if (cat == null) return Fail("Không tìm thấy danh mục công việc.");
+        var newName = GetString(args, "new_name")?.Trim();
+        if (newName != null)
+        {
+            if (newName.Length is < 1 or > 50) return Fail("Tên danh mục phải từ 1 đến 50 ký tự.");
+            cat.Name = newName;
+        }
+        var rawColor = GetString(args, "color")?.Trim();
+        if (rawColor is { Length: 7 } c && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit)) cat.Color = c;
+        var desc = GetString(args, "description")?.Trim();
+        if (desc != null) cat.Description = desc.Length == 0 ? null : desc;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { categoryId = cat.Id, name = cat.Name, color = cat.Color, url = "/Task/Category" });
+    }
+
+    private async Task<object> DeleteTaskCategoryAsync(int userId, JsonElement args)
+    {
+        var cat = await ResolveTaskCategoryAsync(userId, args);
+        if (cat == null) return Fail("Không tìm thấy danh mục công việc.");
+
+        var tasks = await _context.Tasks.Where(t => t.CategoryId == cat.Id && t.UserId == userId).ToListAsync();
+        foreach (var t in tasks) t.CategoryId = null;
+        _context.TaskCategories.Remove(cat);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, categoryId = cat.Id, name = cat.Name, url = "/Task/Category" });
+    }
+
+    private async Task<object> DeleteProjectAsync(int userId, JsonElement args)
+    {
+        var project = await ResolveProjectAsync(userId, args);
+        if (project == null) return Fail("Không tìm thấy dự án.");
+        if (project.CreatedBy != userId) return Fail("Chỉ người tạo dự án mới có quyền xóa dự án.");
+
+        var tasks = await _context.Tasks.Where(t => t.ProjectId == project.Id).ToListAsync();
+        var taskIds = tasks.Select(t => t.Id).ToList();
+        var comments = await _context.TaskComments.Where(c => taskIds.Contains(c.TaskId)).ToListAsync();
+        var milestones = await _context.ProjectMilestones.Where(m => m.ProjectId == project.Id).ToListAsync();
+        var members = await _context.ProjectMembers.Where(m => m.ProjectId == project.Id).ToListAsync();
+        var invites = await _context.ProjectInvitations.Where(i => i.ProjectId == project.Id).ToListAsync();
+
+        if (comments.Count > 0) _context.TaskComments.RemoveRange(comments);
+        if (tasks.Count > 0) _context.Tasks.RemoveRange(tasks);
+        if (milestones.Count > 0) _context.ProjectMilestones.RemoveRange(milestones);
+        if (members.Count > 0) _context.ProjectMembers.RemoveRange(members);
+        if (invites.Count > 0) _context.ProjectInvitations.RemoveRange(invites);
+        _context.Projects.Remove(project);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, projectId = project.Id, name = project.Name, url = "/Project" });
+    }
+
+    private async Task<object> UpdateProjectMilestoneAsync(int userId, JsonElement args)
+    {
+        var project = await ResolveProjectAsync(userId, args);
+        if (project == null) return Fail("Không tìm thấy dự án.");
+        if (!await IsProjectManagerAsync(project.Id, userId)) return Fail("Chỉ Manager hoặc chủ dự án mới sửa được cột mốc.");
+
+        var mid = GetInt(args, "milestone_id");
+        var kw = GetString(args, "title_keyword")?.Trim();
+        var list = await _context.ProjectMilestones.Where(m => m.ProjectId == project.Id).ToListAsync();
+        var ms = mid.HasValue && mid.Value > 0
+            ? list.FirstOrDefault(m => m.Id == mid.Value)
+            : !string.IsNullOrWhiteSpace(kw) ? list.FirstOrDefault(m => m.Title.Contains(kw, StringComparison.OrdinalIgnoreCase)) : null;
+        if (ms == null) return Fail("Không tìm thấy cột mốc cần sửa.");
+
+        var newTitle = GetString(args, "new_title")?.Trim();
+        if (newTitle != null)
+        {
+            if (newTitle.Length is < 1 or > 150) return Fail("Tên cột mốc phải từ 1 đến 150 ký tự.");
+            ms.Title = newTitle;
+        }
+        var dueRaw = GetString(args, "due_date");
+        if (!string.IsNullOrWhiteSpace(dueRaw))
+        {
+            if (!TryParseDate(dueRaw, out var d)) return Fail("Ngày hạn cột mốc không hợp lệ.");
+            ms.DueDate = d;
+        }
+        await _context.SaveChangesAsync();
+        return Ok(new { milestoneId = ms.Id, title = ms.Title, dueDate = ms.DueDate?.ToString("dd/MM/yyyy"), url = $"/Project/Details/{project.Id}" });
+    }
+
+    private async Task<object> DeleteProjectMilestoneAsync(int userId, JsonElement args)
+    {
+        var project = await ResolveProjectAsync(userId, args);
+        if (project == null) return Fail("Không tìm thấy dự án.");
+        if (!await IsProjectManagerAsync(project.Id, userId)) return Fail("Chỉ Manager hoặc chủ dự án mới xóa được cột mốc.");
+
+        var mid = GetInt(args, "milestone_id");
+        var kw = GetString(args, "title_keyword")?.Trim();
+        var list = await _context.ProjectMilestones.Where(m => m.ProjectId == project.Id).ToListAsync();
+        var ms = mid.HasValue && mid.Value > 0
+            ? list.FirstOrDefault(m => m.Id == mid.Value)
+            : !string.IsNullOrWhiteSpace(kw) ? list.FirstOrDefault(m => m.Title.Contains(kw, StringComparison.OrdinalIgnoreCase)) : null;
+        if (ms == null) return Fail("Không tìm thấy cột mốc cần xóa.");
+
+        _context.ProjectMilestones.Remove(ms);
+        await _context.SaveChangesAsync();
+        await SyncProjectProgressAsync(project.Id);
+        return Ok(new { deleted = true, milestoneId = ms.Id, title = ms.Title, url = $"/Project/Details/{project.Id}" });
+    }
+
+    private async Task<object> RemoveProjectMemberAsync(int userId, JsonElement args)
+    {
+        var project = await ResolveProjectAsync(userId, args);
+        if (project == null) return Fail("Không tìm thấy dự án.");
+        if (!await IsProjectManagerAsync(project.Id, userId)) return Fail("Chỉ Manager hoặc chủ dự án mới xóa được thành viên.");
+
+        var kw = (GetString(args, "member_keyword") ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return Fail("Vui lòng nêu tên hoặc email thành viên cần xóa.");
+
+        var members = await _context.ProjectMembers.Where(m => m.ProjectId == project.Id).ToListAsync();
+        var uids = members.Select(m => m.UserId).ToList();
+        var users = await _context.Users.AsNoTracking().Where(u => uids.Contains(u.Id)).ToListAsync();
+        var targetUser = users.FirstOrDefault(u => u.Email.Equals(kw, StringComparison.OrdinalIgnoreCase)
+            || u.FullName.Contains(kw, StringComparison.OrdinalIgnoreCase));
+        if (targetUser == null) return Fail($"Không tìm thấy thành viên '{kw}' trong dự án.");
+        if (targetUser.Id == project.CreatedBy) return Fail("Không thể xóa người tạo dự án.");
+
+        var mem = members.First(m => m.UserId == targetUser.Id);
+        _context.ProjectMembers.Remove(mem);
+        await _context.SaveChangesAsync();
+        return Ok(new { removed = true, memberName = targetUser.FullName, project = project.Name, url = $"/Project/Details/{project.Id}" });
     }
 }

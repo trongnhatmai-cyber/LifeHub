@@ -35,7 +35,7 @@ public sealed partial class AiAssistantToolService
 
         new(
             "update_goal",
-            "Cập nhật trạng thái (active/paused/completed), hạn mục tiêu hoặc mô tả của một Goal hiện có.",
+            "Cập nhật tên, lĩnh vực, loại, trạng thái (active/paused/completed), hạn mục tiêu hoặc mô tả của một Goal hiện có.",
             new
             {
                 type = "object",
@@ -43,9 +43,54 @@ public sealed partial class AiAssistantToolService
                 {
                     goal_id = new { type = "integer", description = "ID mục tiêu." },
                     title_keyword = new { type = "string", description = "Từ khóa tên mục tiêu." },
+                    new_title = new { type = "string", description = "Tên mục tiêu mới." },
+                    category = new { type = "string", @enum = new[] { "study", "career", "health", "finance", "personal" }, description = "Lĩnh vực mới." },
+                    goal_type = new { type = "string", @enum = new[] { "short", "long" }, description = "Ngắn hạn (short) hoặc dài hạn (long)." },
                     status = new { type = "string", @enum = new[] { "active", "paused", "completed" }, description = "Trạng thái mới." },
                     target_date = new { type = "string", description = "Ngày đích mới yyyy-MM-dd." },
                     description = new { type = "string", description = "Mô tả mới." }
+                }
+            }),
+
+        new(
+            "delete_goal",
+            "Xóa một Mục tiêu (Goal) và các Key Result bên trong.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    goal_id = new { type = "integer", description = "ID mục tiêu." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên mục tiêu." }
+                }
+            }),
+
+        new(
+            "update_key_result",
+            "Sửa tên, giá trị đích hoặc đơn vị đo của một Key Result.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    key_result_id = new { type = "integer", description = "ID Key Result." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên Key Result." },
+                    new_title = new { type = "string", description = "Tên mới." },
+                    target_value = new { type = "number", description = "Giá trị đích mới (> 0)." },
+                    unit = new { type = "string", description = "Đơn vị đo mới." }
+                }
+            }),
+
+        new(
+            "delete_key_result",
+            "Xóa một Key Result khỏi mục tiêu (tự động tính lại % mục tiêu cha).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    key_result_id = new { type = "integer", description = "ID Key Result." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên Key Result." }
                 }
             }),
 
@@ -163,9 +208,72 @@ public sealed partial class AiAssistantToolService
                     activity_name = new { type = "string", description = "Tên hoạt động chính trong kế hoạch." },
                     activity_time = new { type = "string", description = "Giờ thực hiện HH:mm (mặc định 07:00)." },
                     duration_minutes = new { type = "integer", description = "Thời lượng hoạt động (phút, mặc định 30)." },
-                    reminder_minutes = new { type = "integer", description = "Số phút nhắc trước hoạt động (VD: 5, 15, 30; mặc định 0 = không nhắc)." }
+                    reminder_minutes = new { type = "integer", description = "Số phút nhắc trước hoạt động (VD: 5, 15, 30; mặc định 0 = không nhắc)." },
+                    days = new { type = "array", items = new { type = "integer" }, description = "Danh sách các thứ trong tuần lặp lại (0=CN, 1=T2 .. 6=T7; mặc định cả tuần)." }
                 },
                 required = new[] { "name", "activity_name" }
+            }),
+
+        new(
+            "update_habit",
+            "Chỉnh sửa tên, tần suất, mục tiêu mỗi kỳ hoặc giờ nhắc nhở của một Thói quen.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    habit_id = new { type = "integer", description = "ID thói quen." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên thói quen." },
+                    new_title = new { type = "string", description = "Tên mới." },
+                    frequency = new { type = "string", @enum = new[] { "daily", "weekly", "monthly" }, description = "Tần suất mới." },
+                    target_per_period = new { type = "integer", description = "Số lần mục tiêu mỗi kỳ (1-31)." },
+                    reminder_time = new { type = "string", description = "Giờ nhắc nhở mới HH:mm (truyền chuỗi rỗng để tắt nhắc)." }
+                }
+            }),
+
+        new(
+            "delete_habit",
+            "Xóa một Thói quen và lịch sử check-in liên quan.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    habit_id = new { type = "integer", description = "ID thói quen." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên thói quen." }
+                }
+            }),
+
+        new(
+            "update_lifestyle_plan",
+            "Sửa tên, mô tả, ngày bắt đầu/kết thúc, tần suất hoặc bật/tắt một Kế hoạch sinh hoạt.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    plan_id = new { type = "integer", description = "ID kế hoạch." },
+                    name_keyword = new { type = "string", description = "Tên kế hoạch hiện tại." },
+                    new_name = new { type = "string", description = "Tên kế hoạch mới." },
+                    description = new { type = "string", description = "Mô tả mới." },
+                    start_date = new { type = "string", description = "Ngày bắt đầu mới yyyy-MM-dd." },
+                    end_date = new { type = "string", description = "Ngày kết thúc mới yyyy-MM-dd." },
+                    frequency = new { type = "string", @enum = new[] { "daily", "weekly", "custom" }, description = "Tần suất mới." },
+                    is_active = new { type = "boolean", description = "True = đang bật, False = tạm dừng." }
+                }
+            }),
+
+        new(
+            "delete_lifestyle_plan",
+            "Xóa một Kế hoạch sinh hoạt khỏi phân hệ Lối sống.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    plan_id = new { type = "integer", description = "ID kế hoạch." },
+                    name_keyword = new { type = "string", description = "Tên kế hoạch." }
+                }
             }),
 
         new(
@@ -246,6 +354,19 @@ public sealed partial class AiAssistantToolService
     {
         var goal = await ResolveGoalAsync(userId, args);
         if (goal == null) return Fail("Không tìm thấy mục tiêu cần cập nhật.");
+
+        var newTitle = GetString(args, "new_title")?.Trim();
+        if (newTitle != null)
+        {
+            if (newTitle.Length is < 1 or > 200) return Fail("Tên mục tiêu phải từ 1 đến 200 ký tự.");
+            goal.Title = newTitle;
+        }
+
+        var cat = GetString(args, "category")?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrWhiteSpace(cat) && GoalCategories.Labels.ContainsKey(cat)) goal.Category = cat;
+
+        var gType = GetString(args, "goal_type")?.Trim().ToLowerInvariant();
+        if (gType is "short" or "long") goal.GoalType = gType;
 
         var status = GetString(args, "status")?.Trim().ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(status))
@@ -531,6 +652,17 @@ public sealed partial class AiAssistantToolService
         if (!TryParseTime(GetString(args, "activity_time") ?? "07:00", out var actTime))
             actTime = new TimeOnly(7, 0);
 
+        var daysList = new List<int>();
+        if (args.TryGetProperty("days", out var daysEl) && daysEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var d in daysEl.EnumerateArray())
+            {
+                if (d.TryGetInt32(out var dv) && dv is >= 0 and <= 6 && !daysList.Contains(dv))
+                    daysList.Add(dv);
+            }
+        }
+        if (daysList.Count == 0) daysList = new List<int> { 1, 2, 3, 4, 5, 6, 0 };
+
         var (planId, error) = await _lifestyleService.SavePlanAsync(userId, new SavePlanInput
         {
             Name = name,
@@ -545,7 +677,7 @@ public sealed partial class AiAssistantToolService
                     Name = actName,
                     Time = actTime,
                     DurationMin = Math.Clamp(GetInt(args, "duration_minutes") ?? 30, 0, 600),
-                    Days = new List<int> { 1, 2, 3, 4, 5, 6, 0 },
+                    Days = daysList,
                     ReminderMin = Math.Clamp(GetInt(args, "reminder_minutes") ?? 0, 0, 1440)
                 }
             }
@@ -574,5 +706,162 @@ public sealed partial class AiAssistantToolService
             planScheduledToday = ov.PlanScheduled,
             url = "/Lifestyle"
         });
+    }
+
+    private async Task<object> DeleteGoalAsync(int userId, JsonElement args)
+    {
+        var goal = await ResolveGoalAsync(userId, args);
+        if (goal == null) return Fail("Không tìm thấy mục tiêu cần xóa.");
+
+        var krs = await _context.KeyResults.Where(k => k.GoalId == goal.Id).ToListAsync();
+        if (krs.Count > 0) _context.KeyResults.RemoveRange(krs);
+        _context.Goals.Remove(goal);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, goalId = goal.Id, title = goal.Title, url = "/Goal/GoalList" });
+    }
+
+    private async Task<KeyResult?> ResolveKeyResultAsync(int userId, JsonElement args)
+    {
+        var krId = GetInt(args, "key_result_id");
+        if (krId.HasValue && krId.Value > 0)
+            return await _context.KeyResults.FirstOrDefaultAsync(k => k.Id == krId.Value && _context.Goals.Any(g => g.Id == k.GoalId && g.UserId == userId));
+
+        var kw = GetString(args, "title_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.KeyResults.Where(k => _context.Goals.Any(g => g.Id == k.GoalId && g.UserId == userId)).ToListAsync();
+        return list.FirstOrDefault(k => k.Title.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateKeyResultAsync(int userId, JsonElement args)
+    {
+        var kr = await ResolveKeyResultAsync(userId, args);
+        if (kr == null) return Fail("Không tìm thấy Key Result.");
+
+        var newTitle = GetString(args, "new_title")?.Trim();
+        if (newTitle != null)
+        {
+            if (newTitle.Length is < 1 or > 200) return Fail("Tên Key Result phải từ 1 đến 200 ký tự.");
+            kr.Title = newTitle;
+        }
+        var target = GetDecimal(args, "target_value");
+        if (target.HasValue)
+        {
+            if (target.Value <= 0) return Fail("Giá trị đích phải lớn hơn 0.");
+            kr.TargetValue = target.Value;
+        }
+        var unit = GetString(args, "unit")?.Trim();
+        if (unit != null) kr.Unit = unit.Length == 0 ? null : (unit.Length > 30 ? unit[..30] : unit);
+
+        kr.IsCompleted = kr.TargetValue > 0 && kr.CurrentValue >= kr.TargetValue;
+        await _context.SaveChangesAsync();
+        var goal = await _context.Goals.FirstOrDefaultAsync(g => g.Id == kr.GoalId);
+        if (goal != null) await RefreshGoalProgressAsync(goal, userId);
+        return Ok(new { keyResultId = kr.Id, title = kr.Title, targetValue = kr.TargetValue, unit = kr.Unit, url = "/Goal/GoalList" });
+    }
+
+    private async Task<object> DeleteKeyResultAsync(int userId, JsonElement args)
+    {
+        var kr = await ResolveKeyResultAsync(userId, args);
+        if (kr == null) return Fail("Không tìm thấy Key Result.");
+        var gid = kr.GoalId;
+        _context.KeyResults.Remove(kr);
+        await _context.SaveChangesAsync();
+        var goal = await _context.Goals.FirstOrDefaultAsync(g => g.Id == gid);
+        if (goal != null) await RefreshGoalProgressAsync(goal, userId);
+        return Ok(new { deleted = true, keyResultId = kr.Id, title = kr.Title, url = "/Goal/GoalList" });
+    }
+
+    private async Task<object> UpdateHabitAsync(int userId, JsonElement args)
+    {
+        var habitId = await ResolveHabitIdAsync(userId, args, activeOnly: false);
+        var habit = habitId.HasValue ? await _context.Habits.FirstOrDefaultAsync(h => h.Id == habitId.Value && h.UserId == userId) : null;
+        if (habit == null) return Fail("Không tìm thấy thói quen cần sửa.");
+
+        var newTitle = GetString(args, "new_title")?.Trim();
+        if (newTitle != null)
+        {
+            if (newTitle.Length is < 1 or > 150) return Fail("Tên thói quen phải từ 1 đến 150 ký tự.");
+            habit.Title = newTitle;
+        }
+        var freq = GetString(args, "frequency")?.Trim().ToLowerInvariant();
+        if (freq is "daily" or "weekly" or "monthly") habit.Frequency = freq;
+        var target = GetInt(args, "target_per_period");
+        if (target.HasValue) habit.TargetPerPeriod = Math.Clamp(target.Value, 1, 31);
+        var remRaw = GetString(args, "reminder_time");
+        if (remRaw != null)
+        {
+            if (remRaw.Trim().Length == 0) habit.ReminderTime = null;
+            else if (TryParseTime(remRaw, out var rt)) habit.ReminderTime = rt;
+            else return Fail("Giờ nhắc nhở không hợp lệ (cần HH:mm).");
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(new { habitId = habit.Id, title = habit.Title, frequency = habit.Frequency, target = habit.TargetPerPeriod, url = "/Habit/HabitList" });
+    }
+
+    private async Task<object> DeleteHabitAsync(int userId, JsonElement args)
+    {
+        var habitId = await ResolveHabitIdAsync(userId, args, activeOnly: false);
+        var habit = habitId.HasValue ? await _context.Habits.FirstOrDefaultAsync(h => h.Id == habitId.Value && h.UserId == userId) : null;
+        if (habit == null) return Fail("Không tìm thấy thói quen cần xóa.");
+
+        var err = await _habitService.DeleteAsync(userId, habit.Id);
+        if (err != null) return Fail(err);
+        return Ok(new { deleted = true, habitId = habit.Id, title = habit.Title, url = "/Habit/HabitList" });
+    }
+
+    private async Task<LifeHub.Models.LifestyleManagement.LifestylePlan?> ResolveLifestylePlanAsync(int userId, JsonElement args)
+    {
+        var pid = GetInt(args, "plan_id");
+        if (pid.HasValue && pid.Value > 0)
+            return await _context.LifestylePlans.FirstOrDefaultAsync(p => p.Id == pid.Value && p.UserId == userId);
+
+        var kw = GetString(args, "name_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.LifestylePlans.Where(p => p.UserId == userId).ToListAsync();
+        return list.FirstOrDefault(p => p.Name.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateLifestylePlanAsync(int userId, JsonElement args)
+    {
+        var plan = await ResolveLifestylePlanAsync(userId, args);
+        if (plan == null) return Fail("Không tìm thấy kế hoạch sinh hoạt.");
+
+        var newName = GetString(args, "new_name")?.Trim();
+        if (newName != null)
+        {
+            if (newName.Length is < 1 or > 120) return Fail("Tên kế hoạch phải từ 1 đến 120 ký tự.");
+            plan.Name = newName;
+        }
+        var desc = GetString(args, "description")?.Trim();
+        if (desc != null) plan.Description = desc.Length == 0 ? null : (desc.Length > 255 ? desc[..255] : desc);
+        if (!string.IsNullOrWhiteSpace(GetString(args, "start_date")))
+        {
+            if (!TryParseDate(GetString(args, "start_date"), out var sd)) return Fail("Ngày bắt đầu không hợp lệ.");
+            plan.StartDate = sd;
+        }
+        if (!string.IsNullOrWhiteSpace(GetString(args, "end_date")))
+        {
+            if (!TryParseDate(GetString(args, "end_date"), out var ed)) return Fail("Ngày kết thúc không hợp lệ.");
+            plan.EndDate = ed;
+        }
+        if (plan.EndDate.HasValue && plan.EndDate < plan.StartDate) return Fail("Ngày kết thúc phải sau ngày bắt đầu.");
+        var freq = GetString(args, "frequency")?.Trim().ToLowerInvariant();
+        if (freq is "daily" or "weekly" or "custom") plan.Frequency = freq;
+        var active = GetBool(args, "is_active");
+        if (active.HasValue) plan.IsActive = active.Value;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { planId = plan.Id, name = plan.Name, isActive = plan.IsActive, url = "/Lifestyle/Plan" });
+    }
+
+    private async Task<object> DeleteLifestylePlanAsync(int userId, JsonElement args)
+    {
+        var plan = await ResolveLifestylePlanAsync(userId, args);
+        if (plan == null) return Fail("Không tìm thấy kế hoạch sinh hoạt.");
+
+        var err = await _lifestyleService.DeletePlanAsync(userId, plan.Id);
+        if (err != null) return Fail(err);
+        return Ok(new { deleted = true, planId = plan.Id, name = plan.Name, url = "/Lifestyle/Plan" });
     }
 }

@@ -197,6 +197,7 @@ builder.Services.AddSingleton<IMarkdownRenderer, MarkdownRenderer>();
 builder.Services.AddSingleton<AppLogQueue>();
 builder.Services.AddSingleton<ILoggerProvider, DbLoggerProvider>();
 builder.Services.AddHostedService<AppLogWriter>();
+builder.Services.AddHostedService<ReminderBackgroundService>();
 
 // Dịch vụ nghiệp vụ
 builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));

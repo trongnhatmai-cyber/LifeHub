@@ -25,7 +25,7 @@ public class UserSettings
 
     public int PomodoroLongBreakMin { get; set; } = 15;
 
-    public bool NotifyEmail { get; set; } = true;
+    public bool NotifyEmail { get; set; } = false;
 
     public bool NotifyPush { get; set; } = true;
 

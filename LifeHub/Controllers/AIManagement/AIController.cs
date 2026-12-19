@@ -801,6 +801,7 @@ namespace LifeHub.Controllers
             sb.AppendLine("- TUYỆT ĐỐI KHÔNG nhét thông tin nhắc nhở (như 'nhắc trước 15 phút'), ngày giờ, địa điểm hay lặp lại vào ô description/notes khi tool đã có tham số riêng. Nếu không có ghi chú phụ nào khác thì để description trống/null.");
             sb.AppendLine("- Ví dụ chuẩn: User nói 'Đặt lịch đá banh 8h tối mai, nhắc trước 15 phút' -> gọi create_event(title='Đá banh', start_datetime='<ngày mai>T20:00', event_type='life', reminder_minutes=15), KHÔNG điền description.");
             sb.AppendLine("- Nếu user nói giờ chưa rõ sáng/tối (VD '8 giờ'), hãy suy luận hợp lý theo giờ hiện tại/ngữ cảnh hoặc nêu rõ đã đặt 08:00 hay 20:00 trong câu trả lời.");
+            sb.AppendLine("- Với các tool XÓA (delete_*, remove_project_member): nếu yêu cầu chưa rõ mục nào hoặc có thể gây mất nhiều dữ liệu (như xóa dự án/môn học/học kỳ), hãy hỏi xác nhận lại tên mục trước khi xóa.");
 
             return sb.ToString();
         }

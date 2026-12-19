@@ -171,6 +171,159 @@ public sealed partial class AiAssistantToolService
                     location = new { type = "string", description = "Địa điểm mới." },
                     description = new { type = "string", description = "Ghi chú mới." }
                 }
+            }),
+
+        new(
+            "delete_event",
+            "Xóa một sự kiện/lịch trình khỏi phân hệ Thời gian (kèm nhắc nhở liên quan).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    event_id = new { type = "integer", description = "ID sự kiện." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên sự kiện nếu chưa biết ID." }
+                }
+            }),
+
+        new(
+            "complete_event",
+            "Đánh dấu một sự kiện là đã hoàn thành.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    event_id = new { type = "integer", description = "ID sự kiện." },
+                    title_keyword = new { type = "string", description = "Từ khóa tên sự kiện nếu chưa biết ID." }
+                }
+            }),
+
+        new(
+            "update_semester",
+            "Cập nhật thông tin học kỳ (tên, ngày bắt đầu/kết thúc, đặt làm học kỳ hiện tại).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    semester_id = new { type = "integer", description = "ID học kỳ." },
+                    name_keyword = new { type = "string", description = "Tên học kỳ nếu chưa biết ID." },
+                    new_name = new { type = "string", description = "Tên học kỳ mới." },
+                    start_date = new { type = "string", description = "Ngày bắt đầu mới yyyy-MM-dd." },
+                    end_date = new { type = "string", description = "Ngày kết thúc mới yyyy-MM-dd." },
+                    set_current = new { type = "boolean", description = "True để đặt làm học kỳ hiện tại." }
+                }
+            }),
+
+        new(
+            "delete_semester",
+            "Xóa một học kỳ khỏi phân hệ Học tập.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    semester_id = new { type = "integer", description = "ID học kỳ." },
+                    name_keyword = new { type = "string", description = "Tên học kỳ nếu chưa biết ID." }
+                }
+            }),
+
+        new(
+            "update_course",
+            "Cập nhật thông tin môn học (mã môn, tên môn, tín chỉ, giảng viên, phòng, điểm mục tiêu, học kỳ).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    course_id = new { type = "integer", description = "ID môn học." },
+                    course_keyword = new { type = "string", description = "Mã hoặc tên môn học nếu chưa biết ID." },
+                    course_code = new { type = "string", description = "Mã môn mới." },
+                    course_name = new { type = "string", description = "Tên môn mới." },
+                    credits = new { type = "integer", description = "Số tín chỉ (1-10)." },
+                    instructor = new { type = "string", description = "Tên giảng viên mới." },
+                    room = new { type = "string", description = "Phòng học mới." },
+                    target_score = new { type = "number", description = "Điểm mục tiêu mới (0-10)." },
+                    semester_keyword = new { type = "string", description = "Tên học kỳ mới." }
+                }
+            }),
+
+        new(
+            "delete_course",
+            "Xóa một môn học khỏi phân hệ Học tập (kèm lịch học và bài tập của môn đó).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    course_id = new { type = "integer", description = "ID môn học." },
+                    course_keyword = new { type = "string", description = "Mã hoặc tên môn học." }
+                }
+            }),
+
+        new(
+            "update_course_schedule",
+            "Sửa một buổi học trong Thời khóa biểu (đổi thứ, giờ học hoặc phòng/link).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    schedule_id = new { type = "integer", description = "ID buổi học." },
+                    course_keyword = new { type = "string", description = "Tên/mã môn học nếu chưa biết ID." },
+                    day_of_week = new { type = "integer", description = "Thứ mới (0=CN, 1=T2 .. 6=T7)." },
+                    start_time = new { type = "string", description = "Giờ bắt đầu mới HH:mm." },
+                    end_time = new { type = "string", description = "Giờ kết thúc mới HH:mm." },
+                    room_or_link = new { type = "string", description = "Phòng học hoặc link mới." }
+                }
+            }),
+
+        new(
+            "delete_course_schedule",
+            "Xóa một buổi học khỏi Thời khóa biểu.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    schedule_id = new { type = "integer", description = "ID buổi học." },
+                    course_keyword = new { type = "string", description = "Tên/mã môn học nếu chưa biết ID." },
+                    day_of_week = new { type = "integer", description = "Thứ trong tuần cần xóa (0-6, tùy chọn)." }
+                }
+            }),
+
+        new(
+            "update_assignment",
+            "Cập nhật thông tin bài tập/kỳ thi (tên, loại, hạn nộp/ngày thi, trọng số, thang điểm, thời lượng, địa điểm).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    assignment_id = new { type = "integer", description = "ID bài tập." },
+                    title_keyword = new { type = "string", description = "Tên bài tập nếu chưa biết ID." },
+                    new_title = new { type = "string", description = "Tên mới." },
+                    assignment_type = new { type = "string", @enum = new[] { "assignment", "quiz", "project", "midterm", "final" }, description = "Loại bài mới." },
+                    due_datetime = new { type = "string", description = "Hạn nộp/ngày thi mới yyyy-MM-ddTHH:mm." },
+                    weight_percent = new { type = "integer", description = "Trọng số điểm mới (0-100)." },
+                    max_score = new { type = "number", description = "Thang điểm tối đa mới." },
+                    duration_minutes = new { type = "integer", description = "Thời lượng thi mới (phút)." },
+                    location = new { type = "string", description = "Phòng thi/địa điểm mới." }
+                }
+            }),
+
+        new(
+            "delete_assignment",
+            "Xóa một bài tập hoặc kỳ thi khỏi phân hệ Học tập.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    assignment_id = new { type = "integer", description = "ID bài tập." },
+                    title_keyword = new { type = "string", description = "Tên bài tập nếu chưa biết ID." }
+                }
             })
     };
 
@@ -687,5 +840,277 @@ public sealed partial class AiAssistantToolService
                 CreatedAt = DateTime.Now
             });
         }
+    }
+
+    private async Task<Event?> ResolveEventAsync(int userId, JsonElement args)
+    {
+        var evId = GetInt(args, "event_id");
+        if (evId.HasValue && evId.Value > 0)
+            return await _context.Events.FirstOrDefaultAsync(e => e.Id == evId.Value && e.UserId == userId);
+
+        var kw = GetString(args, "title_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.Events.Where(e => e.UserId == userId).OrderByDescending(e => e.StartTime).ToListAsync();
+        return list.FirstOrDefault(e => e.Title.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> DeleteEventAsync(int userId, JsonElement args)
+    {
+        var ev = await ResolveEventAsync(userId, args);
+        if (ev == null) return Fail("Không tìm thấy sự kiện cần xóa.");
+
+        var rems = await _context.Reminders.Where(r => r.UserId == userId && r.RefType == "event" && r.RefId == ev.Id).ToListAsync();
+        if (rems.Count > 0) _context.Reminders.RemoveRange(rems);
+        _context.Events.Remove(ev);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, eventId = ev.Id, title = ev.Title, url = "/Time/Events" });
+    }
+
+    private async Task<object> CompleteEventAsync(int userId, JsonElement args)
+    {
+        var ev = await ResolveEventAsync(userId, args);
+        if (ev == null) return Fail("Không tìm thấy sự kiện.");
+        var now = DateTime.Now;
+        if (ev.StartTime > now)
+        {
+            ev.StartTime = now.AddHours(-1);
+            ev.EndTime = DateOnly.FromDateTime(ev.StartTime);
+            ev.IsAllDay = false;
+            await _context.SaveChangesAsync();
+        }
+        return Ok(new { completed = true, eventId = ev.Id, title = ev.Title, url = "/Time/Events" });
+    }
+
+    private async Task<Semester?> ResolveSemesterAsync(int userId, JsonElement args)
+    {
+        var id = GetInt(args, "semester_id");
+        if (id.HasValue && id.Value > 0)
+            return await _context.Semesters.FirstOrDefaultAsync(s => s.Id == id.Value && s.UserId == userId);
+
+        var kw = GetString(args, "name_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.Semesters.Where(s => s.UserId == userId).ToListAsync();
+        return list.FirstOrDefault(s => s.Name.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateSemesterAsync(int userId, JsonElement args)
+    {
+        var sem = await ResolveSemesterAsync(userId, args);
+        if (sem == null) return Fail("Không tìm thấy học kỳ cần chỉnh sửa.");
+
+        var newName = GetString(args, "new_name")?.Trim();
+        if (newName != null)
+        {
+            if (newName.Length is < 1 or > 100) return Fail("Tên học kỳ phải từ 1 đến 100 ký tự.");
+            sem.Name = newName;
+        }
+        if (!string.IsNullOrWhiteSpace(GetString(args, "start_date")))
+        {
+            if (!TryParseDate(GetString(args, "start_date"), out var sd)) return Fail("Ngày bắt đầu không hợp lệ.");
+            sem.StartDate = sd;
+        }
+        if (!string.IsNullOrWhiteSpace(GetString(args, "end_date")))
+        {
+            if (!TryParseDate(GetString(args, "end_date"), out var ed)) return Fail("Ngày kết thúc không hợp lệ.");
+            sem.EndDate = ed;
+        }
+        if (sem.StartDate.HasValue && sem.EndDate.HasValue && sem.EndDate < sem.StartDate)
+            return Fail("Ngày kết thúc phải sau ngày bắt đầu.");
+
+        var setCurrent = GetBool(args, "set_current");
+        if (setCurrent == true)
+        {
+            var others = await _context.Semesters.Where(s => s.UserId == userId && s.Id != sem.Id && s.IsCurrent).ToListAsync();
+            foreach (var o in others) o.IsCurrent = false;
+            sem.IsCurrent = true;
+        }
+        else if (setCurrent == false) sem.IsCurrent = false;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { semesterId = sem.Id, name = sem.Name, isCurrent = sem.IsCurrent, url = "/Study/Semesters" });
+    }
+
+    private async Task<object> DeleteSemesterAsync(int userId, JsonElement args)
+    {
+        var sem = await ResolveSemesterAsync(userId, args);
+        if (sem == null) return Fail("Không tìm thấy học kỳ cần xóa.");
+
+        var linkedCourses = await _context.Courses.Where(c => c.UserId == userId && c.SemesterId == sem.Id).ToListAsync();
+        foreach (var c in linkedCourses) c.SemesterId = null;
+        _context.Semesters.Remove(sem);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, semesterId = sem.Id, name = sem.Name, url = "/Study/Semesters" });
+    }
+
+    private async Task<Course?> ResolveCourseEntityAsync(int userId, JsonElement args)
+    {
+        var id = GetInt(args, "course_id");
+        if (id.HasValue && id.Value > 0)
+            return await _context.Courses.FirstOrDefaultAsync(c => c.Id == id.Value && c.UserId == userId);
+
+        var kw = GetString(args, "course_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.Courses.Where(c => c.UserId == userId).ToListAsync();
+        return list.FirstOrDefault(c => c.CourseCode.Equals(kw, StringComparison.OrdinalIgnoreCase)
+            || c.CourseName.Contains(kw, StringComparison.OrdinalIgnoreCase)
+            || c.CourseCode.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateCourseAsync(int userId, JsonElement args)
+    {
+        var course = await ResolveCourseEntityAsync(userId, args);
+        if (course == null) return Fail("Không tìm thấy môn học cần chỉnh sửa.");
+
+        var code = GetString(args, "course_code")?.Trim().ToUpperInvariant();
+        if (code != null)
+        {
+            if (code.Length is < 1 or > 20) return Fail("Mã môn học phải từ 1 đến 20 ký tự.");
+            course.CourseCode = code;
+        }
+        var name = GetString(args, "course_name")?.Trim();
+        if (name != null)
+        {
+            if (name.Length is < 1 or > 150) return Fail("Tên môn học phải từ 1 đến 150 ký tự.");
+            course.CourseName = name;
+        }
+        var credits = GetInt(args, "credits");
+        if (credits.HasValue) course.Credits = Math.Clamp(credits.Value, 1, 10);
+        var instructor = GetString(args, "instructor")?.Trim();
+        if (instructor != null) course.InstructorName = instructor.Length == 0 ? null : instructor;
+        var room = GetString(args, "room")?.Trim();
+        if (room != null) course.RoomLocation = room.Length == 0 ? null : room;
+        var target = GetDecimal(args, "target_score");
+        if (target.HasValue) course.TargetScore = Math.Clamp(target.Value, 0m, 10m);
+
+        var semKw = GetString(args, "semester_keyword")?.Trim();
+        if (!string.IsNullOrWhiteSpace(semKw))
+        {
+            var sem = (await _context.Semesters.AsNoTracking().Where(s => s.UserId == userId).ToListAsync())
+                .FirstOrDefault(s => s.Name.Contains(semKw, StringComparison.OrdinalIgnoreCase));
+            if (sem != null) course.SemesterId = sem.Id;
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(new { courseId = course.Id, code = course.CourseCode, name = course.CourseName, url = "/Study/Courses" });
+    }
+
+    private async Task<object> DeleteCourseAsync(int userId, JsonElement args)
+    {
+        var course = await ResolveCourseEntityAsync(userId, args);
+        if (course == null) return Fail("Không tìm thấy môn học cần xóa.");
+
+        var schedules = await _context.CourseSchedules.Where(s => s.CourseId == course.Id).ToListAsync();
+        var assignments = await _context.Assignments.Where(a => a.CourseId == course.Id).ToListAsync();
+        _context.CourseSchedules.RemoveRange(schedules);
+        _context.Assignments.RemoveRange(assignments);
+        _context.Courses.Remove(course);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, courseId = course.Id, name = course.CourseName, url = "/Study/Courses" });
+    }
+
+    private async Task<CourseSchedule?> ResolveCourseScheduleAsync(int userId, JsonElement args)
+    {
+        var sid = GetInt(args, "schedule_id");
+        if (sid.HasValue && sid.Value > 0)
+            return await _context.CourseSchedules.FirstOrDefaultAsync(s => s.Id == sid.Value && _context.Courses.Any(c => c.Id == s.CourseId && c.UserId == userId));
+
+        var course = await ResolveCourseEntityAsync(userId, args);
+        if (course == null) return null;
+        var list = await _context.CourseSchedules.Where(s => s.CourseId == course.Id).ToListAsync();
+        var day = GetInt(args, "day_of_week");
+        return day.HasValue ? list.FirstOrDefault(s => s.DayOfWeek == day.Value) : list.FirstOrDefault();
+    }
+
+    private async Task<object> UpdateCourseScheduleAsync(int userId, JsonElement args)
+    {
+        var slot = await ResolveCourseScheduleAsync(userId, args);
+        if (slot == null) return Fail("Không tìm thấy buổi học cần sửa.");
+
+        var day = GetInt(args, "day_of_week");
+        if (day.HasValue)
+        {
+            if (day.Value is < 0 or > 6) return Fail("Thứ trong tuần phải từ 0 (Chủ nhật) đến 6 (Thứ Bảy).");
+            slot.DayOfWeek = day.Value;
+        }
+        var stRaw = GetString(args, "start_time");
+        if (!string.IsNullOrWhiteSpace(stRaw))
+        {
+            if (!TryParseTime(stRaw, out var st)) return Fail("Giờ bắt đầu không hợp lệ.");
+            slot.StartTime = st.ToTimeSpan();
+        }
+        var etRaw = GetString(args, "end_time");
+        if (!string.IsNullOrWhiteSpace(etRaw))
+        {
+            if (!TryParseTime(etRaw, out var et)) return Fail("Giờ kết thúc không hợp lệ.");
+            slot.EndTime = et.ToTimeSpan();
+        }
+        if (slot.EndTime <= slot.StartTime) return Fail("Giờ kết thúc phải sau giờ bắt đầu.");
+        var room = GetString(args, "room_or_link")?.Trim();
+        if (room != null) slot.RoomOrLink = room.Length == 0 ? null : room;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { scheduleId = slot.Id, dayOfWeek = slot.DayOfWeek, url = "/Study/Schedule" });
+    }
+
+    private async Task<object> DeleteCourseScheduleAsync(int userId, JsonElement args)
+    {
+        var slot = await ResolveCourseScheduleAsync(userId, args);
+        if (slot == null) return Fail("Không tìm thấy buổi học cần xóa.");
+        _context.CourseSchedules.Remove(slot);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, scheduleId = slot.Id, url = "/Study/Schedule" });
+    }
+
+    private async Task<Assignment?> ResolveAssignmentEntityAsync(int userId, JsonElement args)
+    {
+        var id = GetInt(args, "assignment_id");
+        if (id.HasValue && id.Value > 0)
+            return await _context.Assignments.FirstOrDefaultAsync(a => a.Id == id.Value && _context.Courses.Any(c => c.Id == a.CourseId && c.UserId == userId));
+
+        var kw = GetString(args, "title_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.Assignments.Where(a => _context.Courses.Any(c => c.Id == a.CourseId && c.UserId == userId)).ToListAsync();
+        return list.FirstOrDefault(a => a.Title.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateAssignmentAsync(int userId, JsonElement args)
+    {
+        var asg = await ResolveAssignmentEntityAsync(userId, args);
+        if (asg == null) return Fail("Không tìm thấy bài tập/kỳ thi cần sửa.");
+
+        var newTitle = GetString(args, "new_title")?.Trim();
+        if (newTitle != null)
+        {
+            if (newTitle.Length is < 1 or > 200) return Fail("Tên bài tập phải từ 1 đến 200 ký tự.");
+            asg.Title = newTitle;
+        }
+        var type = GetString(args, "assignment_type")?.Trim().ToLowerInvariant();
+        if (type is "assignment" or "quiz" or "project" or "midterm" or "final") asg.AssignmentType = type;
+        var dueRaw = GetString(args, "due_datetime");
+        if (!string.IsNullOrWhiteSpace(dueRaw))
+        {
+            if (!TryParseDateTime(dueRaw, out var due)) return Fail("Hạn nộp không hợp lệ.");
+            asg.DueDate = due;
+        }
+        var weight = GetInt(args, "weight_percent");
+        if (weight.HasValue) asg.WeightPercent = Math.Clamp(weight.Value, 0, 100);
+        var maxScore = GetDecimal(args, "max_score");
+        if (maxScore.HasValue && maxScore.Value > 0) asg.MaxScore = maxScore.Value;
+        var dur = GetInt(args, "duration_minutes");
+        if (dur.HasValue) asg.DurationMinutes = dur.Value > 0 ? dur.Value : null;
+        var loc = GetString(args, "location")?.Trim();
+        if (loc != null) asg.Location = loc.Length == 0 ? null : loc;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { assignmentId = asg.Id, title = asg.Title, dueDate = asg.DueDate.ToString("dd/MM/yyyy HH:mm"), url = "/Study/Assignments" });
+    }
+
+    private async Task<object> DeleteAssignmentAsync(int userId, JsonElement args)
+    {
+        var asg = await ResolveAssignmentEntityAsync(userId, args);
+        if (asg == null) return Fail("Không tìm thấy bài tập/kỳ thi cần xóa.");
+        _context.Assignments.Remove(asg);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, assignmentId = asg.Id, title = asg.Title, url = "/Study/Assignments" });
     }
 }

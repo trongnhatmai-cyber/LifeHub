@@ -127,7 +127,7 @@ public sealed partial class AiAssistantToolService
 
         new(
             "update_note",
-            "Cập nhật nội dung hoặc nối thêm đoạn mới vào một ghi chú đã có.",
+            "Cập nhật tiêu đề, liên kết môn học/dự án, trạng thái ghim hoặc nội dung ghi chú đã có.",
             new
             {
                 type = "object",
@@ -135,9 +135,130 @@ public sealed partial class AiAssistantToolService
                 {
                     note_id = new { type = "integer", description = "ID ghi chú." },
                     title_keyword = new { type = "string", description = "Từ khóa tiêu đề ghi chú." },
+                    new_title = new { type = "string", description = "Tiêu đề mới (nếu đổi)." },
                     append_content = new { type = "string", description = "Nội dung nối thêm vào cuối ghi chú." },
                     replace_content = new { type = "string", description = "Nội dung thay thế toàn bộ (nếu không dùng append)." },
+                    course_keyword = new { type = "string", description = "Môn học liên kết mới (tùy chọn)." },
+                    project_keyword = new { type = "string", description = "Dự án liên kết mới (tùy chọn)." },
                     is_pinned = new { type = "boolean", description = "Đặt trạng thái ghim." }
+                }
+            }),
+
+        new(
+            "delete_note",
+            "Xóa một ghi chú khỏi phân hệ Kiến thức & Tài liệu.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    note_id = new { type = "integer", description = "ID ghi chú." },
+                    title_keyword = new { type = "string", description = "Từ khóa tiêu đề ghi chú." }
+                }
+            }),
+
+        new(
+            "update_transaction",
+            "Chỉnh sửa một giao dịch Thu/Chi đã ghi nhận (tự động cân đối lại số dư ví).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    transaction_id = new { type = "integer", description = "ID giao dịch." },
+                    note_keyword = new { type = "string", description = "Từ khóa nội dung giao dịch nếu chưa biết ID." },
+                    transaction_type = new { type = "string", @enum = new[] { "Income", "Expense" }, description = "Loại giao dịch mới." },
+                    amount = new { type = "number", description = "Số tiền mới (> 0)." },
+                    transaction_date = new { type = "string", description = "Ngày giao dịch mới yyyy-MM-dd." },
+                    note = new { type = "string", description = "Nội dung ghi chú mới." },
+                    wallet_keyword = new { type = "string", description = "Tên ví mới." },
+                    category_keyword = new { type = "string", description = "Tên danh mục thu/chi mới." }
+                }
+            }),
+
+        new(
+            "delete_transaction",
+            "Xóa một giao dịch Thu/Chi (tự động hoàn lại số dư ví).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    transaction_id = new { type = "integer", description = "ID giao dịch." },
+                    note_keyword = new { type = "string", description = "Từ khóa nội dung giao dịch nếu chưa biết ID." }
+                }
+            }),
+
+        new(
+            "update_wallet",
+            "Cập nhật tên, số dư hoặc trạng thái bật/tắt của một ví tiền.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    wallet_id = new { type = "integer", description = "ID ví." },
+                    wallet_keyword = new { type = "string", description = "Tên ví hiện tại." },
+                    new_name = new { type = "string", description = "Tên ví mới." },
+                    balance = new { type = "number", description = "Số dư mới (>= 0)." },
+                    is_active = new { type = "boolean", description = "True = đang bật, False = ẩn." }
+                }
+            }),
+
+        new(
+            "delete_wallet",
+            "Xóa một ví tiền (chỉ xóa được khi ví chưa có giao dịch).",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    wallet_id = new { type = "integer", description = "ID ví." },
+                    wallet_keyword = new { type = "string", description = "Tên ví." }
+                }
+            }),
+
+        new(
+            "delete_budget",
+            "Xóa hạn mức ngân sách chi tiêu của một danh mục.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    budget_id = new { type = "integer", description = "ID ngân sách." },
+                    category_keyword = new { type = "string", description = "Tên danh mục chi tiêu." },
+                    month = new { type = "integer", description = "Tháng (mặc định tháng hiện tại)." },
+                    year = new { type = "integer", description = "Năm (mặc định năm hiện tại)." }
+                }
+            }),
+
+        new(
+            "update_savings_goal",
+            "Cập nhật tên, số tiền mục tiêu hoặc hạn của một mục tiêu tiết kiệm.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    savings_goal_id = new { type = "integer", description = "ID mục tiêu tiết kiệm." },
+                    savings_goal_keyword = new { type = "string", description = "Tên mục tiêu tiết kiệm hiện tại." },
+                    new_title = new { type = "string", description = "Tên mới." },
+                    target_amount = new { type = "number", description = "Số tiền mục tiêu mới (> 0)." },
+                    deadline = new { type = "string", description = "Hạn mới yyyy-MM-dd." }
+                }
+            }),
+
+        new(
+            "delete_savings_goal",
+            "Xóa một mục tiêu tiết kiệm.",
+            new
+            {
+                type = "object",
+                properties = new
+                {
+                    savings_goal_id = new { type = "integer", description = "ID mục tiêu tiết kiệm." },
+                    savings_goal_keyword = new { type = "string", description = "Tên mục tiêu tiết kiệm." }
                 }
             }),
 
@@ -439,6 +560,27 @@ public sealed partial class AiAssistantToolService
 
         if (note == null) return Fail("Không tìm thấy ghi chú thuộc tài khoản của bạn.");
 
+        var newTitle = GetString(args, "new_title")?.Trim();
+        if (newTitle != null)
+        {
+            if (newTitle.Length is < 1 or > 200) return Fail("Tiêu đề ghi chú phải từ 1 đến 200 ký tự.");
+            note.Title = newTitle;
+        }
+
+        var courseKw = GetString(args, "course_keyword");
+        if (!string.IsNullOrWhiteSpace(courseKw))
+        {
+            var cid = await FindCourseIdAsync(userId, courseKw);
+            if (cid.HasValue) note.CourseId = cid;
+        }
+
+        var projectKw = GetString(args, "project_keyword");
+        if (!string.IsNullOrWhiteSpace(projectKw))
+        {
+            var pid = await FindVisibleProjectIdAsync(userId, projectKw);
+            if (pid.HasValue) note.ProjectId = pid;
+        }
+
         var append = GetString(args, "append_content")?.Trim();
         var replace = GetString(args, "replace_content")?.Trim();
         if (!string.IsNullOrWhiteSpace(append))
@@ -505,4 +647,229 @@ public sealed partial class AiAssistantToolService
         string.Join("",
             body.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(line => $"<p>{WebUtility.HtmlEncode(line.Trim())}</p>"));
+
+    private async Task<object> DeleteNoteAsync(int userId, JsonElement args)
+    {
+        var noteId = GetInt(args, "note_id");
+        var kw = GetString(args, "title_keyword")?.Trim();
+        Note? note = null;
+        if (noteId.HasValue && noteId.Value > 0)
+            note = await _context.Notes.FirstOrDefaultAsync(n => n.Id == noteId.Value && n.UserId == userId);
+        else if (!string.IsNullOrWhiteSpace(kw))
+        {
+            var list = await _context.Notes.Where(n => n.UserId == userId).OrderByDescending(n => n.UpdatedAt ?? n.CreatedAt).ToListAsync();
+            note = list.FirstOrDefault(n => n.Title.Contains(kw, StringComparison.OrdinalIgnoreCase));
+        }
+        if (note == null) return Fail("Không tìm thấy ghi chú cần xóa.");
+
+        _context.Notes.Remove(note);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, noteId = note.Id, title = note.Title, url = "/Knowledge" });
+    }
+
+    private async Task<Transaction?> ResolveTransactionAsync(int userId, JsonElement args)
+    {
+        var tid = GetInt(args, "transaction_id");
+        if (tid.HasValue && tid.Value > 0)
+            return await _context.Transactions.FirstOrDefaultAsync(t => t.Id == tid.Value && t.UserId == userId);
+
+        var kw = GetString(args, "note_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.Transactions.Where(t => t.UserId == userId).OrderByDescending(t => t.TransactionDate).ThenByDescending(t => t.Id).Take(50).ToListAsync();
+        return list.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.Note) && t.Note.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateTransactionAsync(int userId, JsonElement args)
+    {
+        var tr = await ResolveTransactionAsync(userId, args);
+        if (tr == null) return Fail("Không tìm thấy giao dịch cần sửa.");
+
+        var typeRaw = GetString(args, "transaction_type")?.Trim();
+        var type = string.IsNullOrWhiteSpace(typeRaw) ? tr.TransactionType
+            : typeRaw.Equals("Income", StringComparison.OrdinalIgnoreCase) ? "Income"
+            : typeRaw.Equals("Expense", StringComparison.OrdinalIgnoreCase) ? "Expense" : "";
+        if (type is not ("Income" or "Expense")) return Fail("Loại giao dịch phải là Income hoặc Expense.");
+
+        var amount = GetDecimal(args, "amount") ?? tr.Amount;
+        if (amount <= 0) return Fail("Số tiền phải lớn hơn 0.");
+
+        var date = tr.TransactionDate;
+        var dateRaw = GetString(args, "transaction_date");
+        if (!string.IsNullOrWhiteSpace(dateRaw) && !TryParseDate(dateRaw, out date))
+            return Fail("Ngày giao dịch không hợp lệ (cần yyyy-MM-dd).");
+
+        var walletId = tr.WalletId;
+        var walletKw = GetString(args, "wallet_keyword")?.Trim();
+        if (!string.IsNullOrWhiteSpace(walletKw))
+        {
+            var w = await ResolveWalletAsync(userId, walletKw);
+            if (w != null) walletId = w.Id;
+        }
+
+        var categoryId = tr.CategoryId;
+        var catKw = GetString(args, "category_keyword")?.Trim();
+        if (!string.IsNullOrWhiteSpace(catKw))
+        {
+            var cats = await _context.Categories.AsNoTracking()
+                .Where(c => (c.UserId == null || c.UserId == userId) && c.Type == type)
+                .ToListAsync();
+            categoryId = cats.FirstOrDefault(c => c.Name.Contains(catKw, StringComparison.OrdinalIgnoreCase))?.Id;
+        }
+
+        var note = GetString(args, "note")?.Trim();
+        var name = !string.IsNullOrWhiteSpace(note) ? note : (!string.IsNullOrWhiteSpace(tr.Note) ? tr.Note! : (type == "Income" ? "Thu nhập" : "Chi tiêu"));
+
+        var ok = await _transactionService.UpdateAsync(userId, new LifeHub.Models.ViewModels.FinanceModules.SaveTransactionInput
+        {
+            Id = tr.Id,
+            Name = name,
+            Type = type,
+            Amount = amount,
+            Date = date.ToDateTime(TimeOnly.MinValue),
+            WalletId = walletId,
+            CategoryId = categoryId
+        });
+        if (!ok) return Fail("Không thể cập nhật giao dịch (kiểm tra lại số dư ví hoặc danh mục).");
+
+        return Ok(new { transactionId = tr.Id, type, amount, date = date.ToString("dd/MM/yyyy"), note = name, url = "/Transaction" });
+    }
+
+    private async Task<object> DeleteTransactionAsync(int userId, JsonElement args)
+    {
+        var tr = await ResolveTransactionAsync(userId, args);
+        if (tr == null) return Fail("Không tìm thấy giao dịch cần xóa.");
+
+        var ok = await _transactionService.DeleteAsync(userId, tr.Id);
+        if (!ok) return Fail("Không thể xóa giao dịch (số dư ví sau hoàn tác sẽ âm).");
+        return Ok(new { deleted = true, transactionId = tr.Id, amount = tr.Amount, url = "/Transaction" });
+    }
+
+    private async Task<Wallet?> ResolveWalletForEditAsync(int userId, JsonElement args)
+    {
+        var wid = GetInt(args, "wallet_id");
+        if (wid.HasValue && wid.Value > 0)
+            return await _context.Wallets.FirstOrDefaultAsync(w => w.Id == wid.Value && w.UserId == userId);
+
+        var kw = GetString(args, "wallet_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.Wallets.Where(w => w.UserId == userId).ToListAsync();
+        return list.FirstOrDefault(w => w.Name.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateWalletAsync(int userId, JsonElement args)
+    {
+        var wallet = await ResolveWalletForEditAsync(userId, args);
+        if (wallet == null) return Fail("Không tìm thấy ví tiền.");
+
+        var newName = GetString(args, "new_name")?.Trim();
+        if (newName != null)
+        {
+            if (newName.Length is < 1 or > 100) return Fail("Tên ví phải từ 1 đến 100 ký tự.");
+            wallet.Name = newName;
+        }
+        var bal = GetDecimal(args, "balance");
+        if (bal.HasValue)
+        {
+            if (bal.Value < 0) return Fail("Số dư ví không được âm.");
+            wallet.InitialBalance = bal.Value;
+        }
+        var active = GetBool(args, "is_active");
+        if (active.HasValue) wallet.IsActive = active.Value;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { walletId = wallet.Id, name = wallet.Name, balance = wallet.InitialBalance, isActive = wallet.IsActive, url = "/Wallet" });
+    }
+
+    private async Task<object> DeleteWalletAsync(int userId, JsonElement args)
+    {
+        var wallet = await ResolveWalletForEditAsync(userId, args);
+        if (wallet == null) return Fail("Không tìm thấy ví tiền.");
+
+        var hasTx = await _context.Transactions.AnyAsync(t => t.UserId == userId && (t.WalletId == wallet.Id || t.ToWalletId == wallet.Id));
+        if (hasTx) return Fail("Ví đã có giao dịch phát sinh nên không thể xóa; bạn có thể ẩn ví bằng cách đặt is_active = false.");
+
+        _context.Wallets.Remove(wallet);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, walletId = wallet.Id, name = wallet.Name, url = "/Wallet" });
+    }
+
+    private async Task<object> DeleteBudgetAsync(int userId, JsonElement args)
+    {
+        var bid = GetInt(args, "budget_id");
+        Budget? budget = null;
+        if (bid.HasValue && bid.Value > 0)
+        {
+            budget = await _context.Budgets.FirstOrDefaultAsync(b => b.Id == bid.Value && b.UserId == userId);
+        }
+        else
+        {
+            var catKw = GetString(args, "category_keyword")?.Trim();
+            if (!string.IsNullOrWhiteSpace(catKw))
+            {
+                var now = DateTime.Today;
+                var month = Math.Clamp(GetInt(args, "month") ?? now.Month, 1, 12);
+                var year = Math.Clamp(GetInt(args, "year") ?? now.Year, 2000, 2100);
+                var cats = await _context.Categories.AsNoTracking().Where(c => (c.UserId == null || c.UserId == userId) && c.Type == "Expense").ToListAsync();
+                var cat = cats.FirstOrDefault(c => c.Name.Contains(catKw, StringComparison.OrdinalIgnoreCase));
+                if (cat != null)
+                    budget = await _context.Budgets.FirstOrDefaultAsync(b => b.UserId == userId && b.CategoryId == cat.Id && b.Month == month && b.Year == year);
+            }
+        }
+        if (budget == null) return Fail("Không tìm thấy ngân sách cần xóa.");
+
+        _context.Budgets.Remove(budget);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, budgetId = budget.Id, url = "/Finance" });
+    }
+
+    private async Task<SavingsGoal?> ResolveSavingsGoalAsync(int userId, JsonElement args)
+    {
+        var sid = GetInt(args, "savings_goal_id");
+        if (sid.HasValue && sid.Value > 0)
+            return await _context.SavingsGoals.FirstOrDefaultAsync(g => g.Id == sid.Value && g.UserId == userId);
+
+        var kw = GetString(args, "savings_goal_keyword")?.Trim();
+        if (string.IsNullOrWhiteSpace(kw)) return null;
+        var list = await _context.SavingsGoals.Where(g => g.UserId == userId).ToListAsync();
+        return list.FirstOrDefault(g => g.Title.Contains(kw, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<object> UpdateSavingsGoalAsync(int userId, JsonElement args)
+    {
+        var sg = await ResolveSavingsGoalAsync(userId, args);
+        if (sg == null) return Fail("Không tìm thấy mục tiêu tiết kiệm.");
+
+        var newTitle = GetString(args, "new_title")?.Trim();
+        if (newTitle != null)
+        {
+            if (newTitle.Length is < 1 or > 150) return Fail("Tên mục tiêu tiết kiệm phải từ 1 đến 150 ký tự.");
+            sg.Title = newTitle;
+        }
+        var target = GetDecimal(args, "target_amount");
+        if (target.HasValue)
+        {
+            if (target.Value <= 0) return Fail("Số tiền mục tiêu phải lớn hơn 0.");
+            sg.TargetAmount = target.Value;
+            sg.IsAchieved = (sg.CurrentAmount ?? 0m) >= sg.TargetAmount;
+        }
+        var dlRaw = GetString(args, "deadline");
+        if (!string.IsNullOrWhiteSpace(dlRaw))
+        {
+            if (!TryParseDate(dlRaw, out var dl)) return Fail("Hạn mục tiêu không hợp lệ (cần yyyy-MM-dd).");
+            sg.Deadline = dl;
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(new { savingsGoalId = sg.Id, title = sg.Title, targetAmount = sg.TargetAmount, url = "/SavingGoal" });
+    }
+
+    private async Task<object> DeleteSavingsGoalAsync(int userId, JsonElement args)
+    {
+        var sg = await ResolveSavingsGoalAsync(userId, args);
+        if (sg == null) return Fail("Không tìm thấy mục tiêu tiết kiệm.");
+
+        _context.SavingsGoals.Remove(sg);
+        await _context.SaveChangesAsync();
+        return Ok(new { deleted = true, savingsGoalId = sg.Id, title = sg.Title, url = "/SavingGoal" });
+    }
 }
